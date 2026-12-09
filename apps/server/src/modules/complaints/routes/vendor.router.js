@@ -1,0 +1,15 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const auth_1 = require("../../../middleware/auth");
+const requireRole_1 = require("../../../middleware/requireRole");
+const vendor_controller_1 = require("../controllers/vendor.controller");
+const router = (0, express_1.Router)();
+router.use(auth_1.authenticate);
+router.get('/suggested', vendor_controller_1.getSuggestedVendorsHandler);
+router.get('/clash-check', vendor_controller_1.checkClashHandler);
+router.get('/local', (0, requireRole_1.requireRole)('president'), vendor_controller_1.getLocalVendorsHandler);
+router.post('/local', (0, requireRole_1.requireRole)('president'), vendor_controller_1.createLocalVendorHandler);
+router.put('/local/:id', (0, requireRole_1.requireRole)('president'), vendor_controller_1.updateLocalVendorHandler);
+router.get('/batching', (0, requireRole_1.requireRole)('president'), vendor_controller_1.getBatchingOpportunitiesHandler);
+exports.default = router;
