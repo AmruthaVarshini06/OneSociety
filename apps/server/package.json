@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "nodemon --watch src --ext ts --exec ts-node src/server.ts",
-    "build": "tsc",
-    "start": "node dist/server.js",
+    "dev": "nodemon --watch src --ext js --exec node src/server.js",
+    "build": "node -e \"console.log('Server is pure JavaScript; no build needed')\"",
+    "start": "node src/server.js",
     "test": "jest --forceExit --detectOpenHandles",
-    "seed": "ts-node --project tsconfig.json scripts/seed-supabase.ts"
+    "seed": "node scripts/seed-supabase.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
