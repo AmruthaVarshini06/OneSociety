@@ -1,0 +1,14 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const auth_1 = require("../../middleware/auth");
+const requireRole_1 = require("../../middleware/requireRole");
+const auth_controller_1 = require("./auth.controller");
+const router = (0, express_1.Router)();
+router.post('/login', auth_controller_1.loginHandler);
+router.post('/refresh', auth_controller_1.refreshHandler);
+router.post('/logout', auth_1.authenticate, auth_controller_1.logoutHandler);
+router.post('/change-password', auth_1.authenticate, auth_controller_1.changePasswordHandler);
+router.post('/fcm-token', auth_1.authenticate, auth_controller_1.updateFcmTokenHandler);
+router.post('/create-account', auth_1.authenticate, (0, requireRole_1.requireRole)('president'), auth_controller_1.createAccountHandler);
+exports.default = router;
