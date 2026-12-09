@@ -1,0 +1,12 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const auth_1 = require("../../../middleware/auth");
+const events_controller_1 = require("../controllers/events.controller");
+const router = (0, express_1.Router)();
+router.use(auth_1.authenticate);
+router.post('/', events_controller_1.createEventHandler);
+router.get('/', events_controller_1.getEventsDashboardHandler);
+router.get('/dashboard', events_controller_1.getEventsDashboardHandler);
+router.post('/:eventId/note', events_controller_1.addPresidentNoteHandler);
+exports.default = router;
