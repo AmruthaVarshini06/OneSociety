@@ -1,0 +1,12 @@
+import apiClient from '../api/client';
+export const getVerificationQueue = () => apiClient.get('/api/v1/services/admin/verification-queue');
+export const getAllAdminProviders = (filters) => apiClient.get('/api/v1/services/admin/providers', { params: filters });
+export const getAdminReports = () => apiClient.get('/api/v1/services/admin/reports');
+export const createExternalAccount = (data) => apiClient.post('/api/v1/services/admin/external-accounts', data);
+export const deactivateExternalAccount = (id) => apiClient.patch(`/api/v1/services/admin/external-accounts/${id}/deactivate`);
+export const convertExternalToPermanent = (id) => apiClient.post(`/api/v1/services/admin/external-accounts/${id}/convert-permanent`);
+export const getAdminComplaints = (status) => apiClient.get('/api/v1/services/admin/complaints', { params: { status } });
+export const resolveComplaint = (id, data) => apiClient.patch(`/api/v1/services/complaints/${id}/resolve`, data);
+export const listCategories = () => apiClient.get('/api/v1/services/categories');
+export const getCategory = (slug) => apiClient.get(`/api/v1/services/categories/${slug}`);
+export const createCategory = (data) => apiClient.post('/api/v1/services/categories', data);
