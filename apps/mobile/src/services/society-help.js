@@ -1,0 +1,55 @@
+import apiClient from '../api/client';
+export const getMyFamilyPass = () => apiClient.get('/api/v1/society-help/gate/passes/family');
+export const getMyPresidentPass = () => apiClient.get('/api/v1/society-help/gate/passes/president');
+export const getMyProviderPass = () => apiClient.get('/api/v1/society-help/gate/passes/provider');
+export const listMyPasses = () => apiClient.get('/api/v1/society-help/gate/passes/my-passes');
+export const createVisitorPass = (data) => apiClient.post('/api/v1/society-help/gate/passes/visitor', data);
+export const getVisitorPassByCode = (passCode) => apiClient.get(`/api/v1/society-help/gate/passes/code/${passCode}`);
+export const revokePass = (passId, reason) => apiClient.post(`/api/v1/society-help/gate/passes/${passId}/revoke`, { reason });
+export const scanPass = (passCode) => apiClient.post('/api/v1/society-help/gate/scan', { passCode });
+export const confirmScan = (data) => apiClient.post('/api/v1/society-help/gate/scan/confirm', data);
+export const getLiveGateDashboard = () => apiClient.get('/api/v1/society-help/gate/dashboard');
+export const logManualVisitor = (data) => apiClient.post('/api/v1/society-help/gate/manual-visitor', data);
+export const markManualVisitorExit = (logId) => apiClient.post(`/api/v1/society-help/gate/manual-visitor/${logId}/exit`, {});
+export const getCurrentlyInside = () => apiClient.get('/api/v1/society-help/gate/inside');
+export const recordHandover = (data) => apiClient.post('/api/v1/society-help/gate/handover', data);
+export const getPresenceStatus = () => apiClient.get('/api/v1/society-help/gate/presence');
+export const updatePresenceStatus = (data) => apiClient.post('/api/v1/society-help/gate/presence', data);
+export const searchFlatPresence = (flatCode) => apiClient.get('/api/v1/society-help/gate/presence/search', {
+    params: { flatCode },
+});
+export const getMaintenancePlan = () => apiClient.get('/api/v1/society-help/maintenance/plan');
+export const getMaintenanceAccounts = () => apiClient.get('/api/v1/society-help/maintenance/accounts');
+export const getMaintenanceDues = (month) => apiClient.get('/api/v1/society-help/maintenance/dues', {
+    params: { month },
+});
+export const payMaintenanceDue = (dueId, amountPaise) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/pay`, {
+    amountPaise,
+});
+export const recordOfflineMaintenancePayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/offline`, data);
+export const recordExpense = (data) => apiClient.post('/api/v1/society-help/maintenance/expenses', data);
+export const recordOtherIncome = (data) => apiClient.post('/api/v1/society-help/maintenance/incomes', data);
+export const recordWatchmanSalary = (data) => apiClient.post('/api/v1/society-help/maintenance/payroll/watchman', data);
+export const getGuardSalaryRecords = () => apiClient.get('/api/v1/society-help/maintenance/payroll/guard');
+export const linkComplaintExpense = (complaintClusterId) => apiClient.post('/api/v1/society-help/maintenance/expenses/link-complaint', {
+    complaintClusterId,
+});
+export const raiseExpenseQuery = (ledgerEntryId, question) => apiClient.post(`/api/v1/society-help/maintenance/ledger/${ledgerEntryId}/query`, {
+    question,
+});
+export const getExpenseQueries = (ledgerEntryId) => apiClient.get(`/api/v1/society-help/maintenance/ledger/${ledgerEntryId}/queries`);
+export const replyExpenseQuery = (queryId, answer) => apiClient.post(`/api/v1/society-help/maintenance/queries/${queryId}/reply`, {
+    answer,
+});
+export const createCommunityEvent = (data) => apiClient.post('/api/v1/society-help/events', data);
+export const getEventsDashboard = () => apiClient.get('/api/v1/society-help/events/dashboard');
+export const addPresidentEventNote = (eventId, note) => apiClient.post(`/api/v1/society-help/events/${eventId}/note`, { note });
+export const triggerEmergencyAlert = (notes) => apiClient.post('/api/v1/society-help/emergency/trigger', { notes });
+export const acknowledgeEmergencyAlert = (alertId, notes) => apiClient.post(`/api/v1/society-help/emergency/alert/${alertId}/ack`, {
+    notes,
+});
+export const cancelEmergencyAlert = (alertId, reason) => apiClient.post(`/api/v1/society-help/emergency/alert/${alertId}/cancel`, { reason });
+export const getActiveEmergencyAlerts = () => apiClient.get('/api/v1/society-help/emergency/active');
+export const getEmergencyAlertHistory = (limit) => apiClient.get('/api/v1/society-help/emergency/history', {
+    params: { limit },
+});
