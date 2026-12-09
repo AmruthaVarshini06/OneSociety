@@ -1,0 +1,13 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const auth_1 = require("../../../middleware/auth");
+const emergency_controller_1 = require("../controllers/emergency.controller");
+const router = (0, express_1.Router)();
+router.use(auth_1.authenticate);
+router.post('/trigger', emergency_controller_1.triggerEmergencyHandler);
+router.post('/:alertId/ack', emergency_controller_1.acknowledgeEmergencyHandler);
+router.post('/:alertId/cancel', emergency_controller_1.cancelEmergencyHandler);
+router.get('/active', emergency_controller_1.getActiveAlertsHandler);
+router.get('/history', emergency_controller_1.getAlertHistoryHandler);
+exports.default = router;
