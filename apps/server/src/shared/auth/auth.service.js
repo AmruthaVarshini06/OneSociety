@@ -1,0 +1,131 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.login = login;
+exports.refreshAccessToken = refreshAccessToken;
+exports.logout = logout;
+exports.changePassword = changePassword;
+exports.createAccount = createAccount;
+exports.updateFcmToken = updateFcmToken;
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const argon2_1 = __importDefault(require("argon2"));
+const supabase_1 = require("../../config/supabase");
+function createHttpError(statusCode, message) {
+    const err = new Error(message);
+    err.statusCode = statusCode;
+    return err;
+}
+function getAccessSecret() {
+    const s = process.env.JWT_ACCESS_SECRET;
+    if (!s)
+        throw new Error('JWT_ACCESS_SECRET not set');
+    return s;
+}
+function getRefreshSecret() {
+    const s = process.env.JWT_REFRESH_SECRET;
+    if (!s)
+        throw new Error('JWT_REFRESH_SECRET not set');
+    return s;
+}
+function signAccessToken(payload) {
+    return jsonwebtoken_1.default.sign(payload, getAccessSecret(), {
+        expiresIn: (process.env.JWT_ACCESS_EXPIRES_IN ?? '15m'),
+    });
+}
+function signRefreshToken(payload) {
+    return jsonwebtoken_1.default.sign(payload, getRefreshSecret(), {
+        expiresIn: (process.env.JWT_REFRESH_EXPIRES_IN ?? '7d'),
+    });
+}
+async function login(username, password, societyId) {
+    let sql = 'SELECT * FROM users WHERE LOWER(username) = LOWER($1) AND is_active = TRUE';
+    const params = [username.trim()];
+    if (societyId) {
+        sql += ' AND society_id = $2';
+        params.push(societyId);
+    }
+    const { rows } = await (0, supabase_1.query)(sql, params);
+    const user = rows[0];
+    if (!user) {
+        throw createHttpError(401, 'Invalid credentials');
+    }
+    const passwordValid = await argon2_1.default.verify(user.password_hash, password);
+    if (!passwordValid) {
+        throw createHttpError(401, 'Invalid credentials');
+    }
+    const accessToken = signAccessToken({
+        userId: user.id,
+        role: user.role,
+        societyId: user.society_id,
+    });
+    const refreshToken = signRefreshToken({ userId: user.id });
+    return {
+        accessToken,
+        refreshToken,
+        mustChangePassword: user.must_change_password || false,
+        role: user.role,
+        user,
+    };
+}
+async function refreshAccessToken(refreshToken) {
+    let payload;
+    try {
+        payload = jsonwebtoken_1.default.verify(refreshToken, getRefreshSecret());
+    }
+    catch {
+        throw createHttpError(401, 'Invalid or expired refresh token');
+    }
+    const { rows } = await (0, supabase_1.query)('SELECT * FROM users WHERE id = $1 AND is_active = TRUE', [payload.userId]);
+    const user = rows[0];
+    if (!user) {
+        throw createHttpError(401, 'Refresh token revoked or user not found');
+    }
+    const accessToken = signAccessToken({
+        userId: user.id,
+        role: user.role,
+        societyId: user.society_id,
+    });
+    return { accessToken };
+}
+async function logout(userId) {
+    console.info(`[SUPABASE AUTH] User ${userId} logged out`);
+}
+async function changePassword(userId, currentPassword, newPassword) {
+    const { rows } = await (0, supabase_1.query)('SELECT * FROM users WHERE id = $1', [userId]);
+    const user = rows[0];
+    if (!user) {
+        throw createHttpError(404, 'User not found');
+    }
+    const valid = await argon2_1.default.verify(user.password_hash, currentPassword);
+    if (!valid) {
+        throw createHttpError(400, 'Current password incorrect');
+    }
+    const newHash = await argon2_1.default.hash(newPassword);
+    await (0, supabase_1.query)('UPDATE users SET password_hash = $1, must_change_password = FALSE WHERE id = $2', [
+        newHash,
+        userId,
+    ]);
+}
+async function createAccount(input, societyId) {
+    const generatedPassword = input.password || 'Initial@1234';
+    const passwordHash = await argon2_1.default.hash(generatedPassword);
+    const { rows } = await (0, supabase_1.query)(`INSERT INTO users (username, email, password_hash, role, society_id, flat_id, must_change_password)
+     VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+     RETURNING id, username, email, role, society_id, flat_id, must_change_password, created_at;`, [
+        input.username.toLowerCase().trim(),
+        input.email?.toLowerCase().trim() || null,
+        passwordHash,
+        input.role,
+        societyId,
+        input.flatId || null,
+    ]);
+    return {
+        user: rows[0],
+        initialPassword: generatedPassword,
+    };
+}
+async function updateFcmToken(userId, fcmToken) {
+    console.info(`[AUTH] Updated FCM token for user ${userId}`);
+}
