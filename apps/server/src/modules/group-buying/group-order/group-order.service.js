@@ -1,0 +1,167 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.assertGroupOrderTransition = assertGroupOrderTransition;
+exports.createGroupOrder = createGroupOrder;
+exports.listGroupOrders = listGroupOrders;
+exports.getGroupOrderById = getGroupOrderById;
+exports.cancelGroupOrder = cancelGroupOrder;
+exports.closeDemandWindow = closeDemandWindow;
+exports.getDemandSummary = getDemandSummary;
+exports.emitDemandUpdate = emitDemandUpdate;
+const supabase_1 = require("../../../config/supabase");
+const agenda_1 = require("../../../config/agenda");
+const audit_service_1 = require("../../../shared/audit/audit.service");
+const notification_service_1 = require("../../../shared/notifications/notification.service");
+const socket_1 = require("../../../config/socket");
+function httpError(status, msg) {
+    const e = new Error(msg);
+    e.statusCode = status;
+    return e;
+}
+const VALID_TRANSITIONS = {
+    DEMAND_OPEN: ['OFFERS_OPEN', 'CANCELLED'],
+    OFFERS_OPEN: ['SUPPLIER_SELECTED', 'CANCELLED'],
+    SUPPLIER_SELECTED: ['GROUP_ORDER_OPEN', 'CANCELLED'],
+    GROUP_ORDER_OPEN: ['PAYMENT_WINDOW', 'CANCELLED'],
+    PAYMENT_WINDOW: ['DELIVERY_PENDING', 'FAILED', 'CANCELLED'],
+    DELIVERY_PENDING: ['DISPATCHED', 'DELIVERED'],
+    DISPATCHED: ['DELIVERING', 'DELIVERED'],
+    DELIVERING: ['DELIVERED'],
+    DELIVERED: ['COMPLETED'],
+};
+function assertGroupOrderTransition(from, to) {
+    const allowed = VALID_TRANSITIONS[from] ?? [];
+    if (!allowed.includes(to)) {
+        throw httpError(409, `Cannot transition group order from ${from} to ${to}`);
+    }
+}
+function emitDemandUpdate(societyId, groupOrderId, totalDemandedQuantity, minimumQuantity) {
+    if (!socket_1.io)
+        return;
+    socket_1.io.to(`society:${societyId}`).emit('grouporder:demand_updated', {
+        groupOrderId,
+        totalDemandedQuantity,
+        minimumQuantity,
+    });
+}
+function mapOrder(row) {
+    const tiers = Array.isArray(row.pricing_tiers) ? row.pricing_tiers : typeof row.pricing_tiers === 'string' ? JSON.parse(row.pricing_tiers) : [];
+    return {
+        id: row.id,
+        _id: row.id,
+        societyId: row.society_id,
+        createdBy: row.created_by || row.society_id,
+        productName: row.title || row.product_name,
+        productCategory: row.category || row.product_category,
+        description: row.description || '',
+        productImageUrl: row.product_image_url,
+        unit: row.unit_name || row.unit || 'kg',
+        minimumQuantity: Number(row.minimum_quantity || 1),
+        status: (row.status || 'DEMAND_OPEN'),
+        demandOpenAt: new Date(row.created_at),
+        demandCloseAt: new Date(row.demand_close_at || row.created_at),
+        totalDemandedQuantity: Number(row.total_demanded_quantity || 0),
+        tiers,
+        supplierId: row.selected_supplier_id,
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.created_at),
+    };
+}
+async function createGroupOrder(data, presidentId, societyId) {
+    const res = await (0, supabase_1.query)(`INSERT INTO group_orders (
+      society_id, title, category, description, unit_name,
+      status, demand_close_at, total_demanded_quantity
+    ) VALUES ($1, $2, $3, $4, $5, 'DEMAND_OPEN', $6, 0)
+    RETURNING *`, [
+        societyId,
+        data.productName,
+        data.productCategory,
+        data.description || null,
+        data.unit,
+        new Date(data.demandCloseAt).toISOString(),
+    ]);
+    const order = mapOrder(res.rows[0]);
+    await (0, agenda_1.scheduleJob)('group-buy-demand-close', new Date(data.demandCloseAt), {
+        groupOrderId: order.id,
+        societyId,
+    });
+    await (0, notification_service_1.sendSocietyNotification)(societyId, `New Group Buy: ${data.productName}`, `Express your demand by ${new Date(data.demandCloseAt).toLocaleDateString('en-IN')}`, 'grouporder.demand_open');
+    (0, audit_service_1.log)(presidentId, societyId, 'grouporder.create', order.id, 'GroupOrder', {
+        productName: data.productName,
+        minimumQuantity: data.minimumQuantity,
+    });
+    return order;
+}
+async function listGroupOrders(societyId, filterQuery) {
+    let whereClauses = [`society_id = $1`];
+    const params = [societyId];
+    let pIdx = 2;
+    if (filterQuery.status) {
+        whereClauses.push(`status = $${pIdx}`);
+        params.push(filterQuery.status);
+        pIdx++;
+    }
+    const whereStr = whereClauses.join(' AND ');
+    const page = filterQuery.page || 1;
+    const limit = filterQuery.limit || 20;
+    const offset = (page - 1) * limit;
+    const countRes = await (0, supabase_1.query)(`SELECT COUNT(*)::int as total FROM group_orders WHERE ${whereStr}`, params);
+    const total = countRes.rows[0]?.total || 0;
+    const listRes = await (0, supabase_1.query)(`SELECT * FROM group_orders
+     WHERE ${whereStr}
+     ORDER BY demand_close_at ASC
+     LIMIT $${pIdx} OFFSET $${pIdx + 1}`, [...params, limit, offset]);
+    return { orders: listRes.rows.map(mapOrder), total };
+}
+async function getGroupOrderById(orderId, societyId) {
+    const res = await (0, supabase_1.query)('SELECT * FROM group_orders WHERE id = $1 AND society_id = $2', [orderId, societyId]);
+    if (!res.rows[0])
+        throw httpError(404, 'Group order not found');
+    return mapOrder(res.rows[0]);
+}
+async function cancelGroupOrder(orderId, presidentId, societyId, data) {
+    const check = await (0, supabase_1.query)('SELECT * FROM group_orders WHERE id = $1 AND society_id = $2', [orderId, societyId]);
+    const order = check.rows[0];
+    if (!order)
+        throw httpError(404, 'Group order not found');
+    assertGroupOrderTransition(order.status, 'CANCELLED');
+    const res = await (0, supabase_1.query)(`UPDATE group_orders SET status = 'CANCELLED' WHERE id = $1 RETURNING *`, [orderId]);
+    const updated = mapOrder(res.rows[0]);
+    await (0, notification_service_1.sendSocietyNotification)(societyId, `Group Buy Cancelled: ${updated.productName}`, `Reason: ${data.reason}`, 'grouporder.cancelled');
+    (0, audit_service_1.log)(presidentId, societyId, 'grouporder.cancel', orderId, 'GroupOrder', {
+        reason: data.reason,
+        previousStatus: order.status,
+    });
+    return updated;
+}
+async function closeDemandWindow(orderId) {
+    const res = await (0, supabase_1.query)(`UPDATE group_orders SET status = 'OFFERS_OPEN' WHERE id = $1 AND status = 'DEMAND_OPEN' RETURNING *`, [orderId]);
+    const order = res.rows[0];
+    if (!order)
+        return;
+    const productName = order.title || order.product_name;
+    await (0, notification_service_1.sendSocietyNotification)(order.society_id.toString(), `Demand Window Closed: ${productName}`, `Total demand: ${order.total_demanded_quantity} ${order.unit_name}. Waiting for supplier offers.`, 'grouporder.offers_open');
+    socket_1.io?.to(`society:${order.society_id}`).emit('grouporder:status_changed', {
+        groupOrderId: orderId,
+        newStatus: 'OFFERS_OPEN',
+        totalDemandedQuantity: Number(order.total_demanded_quantity),
+    });
+}
+async function getDemandSummary(orderId, societyId) {
+    const res = await (0, supabase_1.query)(`SELECT di.*, f.number as flat_number, u.username as user_username
+     FROM demand_items di
+     LEFT JOIN flats f ON f.id = di.flat_id
+     LEFT JOIN users u ON u.id = di.user_id
+     WHERE di.group_order_id = $1
+     ORDER BY di.quantity DESC`, [orderId]);
+    const items = res.rows.map((row) => ({
+        id: row.id,
+        _id: row.id,
+        groupOrderId: row.group_order_id,
+        flatId: { number: row.flat_number, id: row.flat_id },
+        userId: { username: row.user_username, id: row.user_id },
+        quantityWanted: Number(row.quantity),
+    }));
+    const total = items.reduce((sum, i) => sum + i.quantityWanted, 0);
+    return { items, total };
+}
