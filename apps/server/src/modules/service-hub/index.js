@@ -1,0 +1,28 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const service_category_router_1 = __importDefault(require("./categories/service-category.router"));
+const provider_router_1 = __importDefault(require("./providers/provider.router"));
+const service_request_router_1 = __importDefault(require("./requests/service-request.router"));
+const service_chat_router_1 = __importDefault(require("./chat/service-chat.router"));
+const service_agreement_router_1 = __importDefault(require("./agreements/service-agreement.router"));
+const service_visit_router_1 = __importDefault(require("./visits/service-visit.router"));
+const service_payment_router_1 = __importDefault(require("./payments/service-payment.router"));
+const service_review_router_1 = __importDefault(require("./reviews/service-review.router"));
+const service_complaint_router_1 = __importDefault(require("./complaints/service-complaint.router"));
+const admin_router_1 = __importDefault(require("./admin/admin.router"));
+const router = (0, express_1.Router)();
+router.use('/categories', service_category_router_1.default);
+router.use('/providers', provider_router_1.default);
+router.use('/requests', service_request_router_1.default);
+router.use('/chat', service_chat_router_1.default);
+router.use('/agreements', service_agreement_router_1.default);
+router.use('/visits', service_visit_router_1.default);
+router.use('/payments', service_payment_router_1.default);
+router.use('/reviews', service_review_router_1.default);
+router.use('/complaints', service_complaint_router_1.default);
+router.use('/admin', admin_router_1.default);
+exports.default = router;
