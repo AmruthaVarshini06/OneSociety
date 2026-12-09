@@ -1,0 +1,17 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const auth_1 = require("../../../middleware/auth");
+const complaint_controller_1 = require("../controllers/complaint.controller");
+const router = (0, express_1.Router)();
+router.use(auth_1.authenticate);
+router.post('/scope-check', complaint_controller_1.checkScopeHandler);
+router.post('/similar', complaint_controller_1.getSimilarHandler);
+router.post('/', complaint_controller_1.submitComplaintHandler);
+router.get('/feed', complaint_controller_1.getFeedHandler);
+router.get('/cluster/:id', complaint_controller_1.getClusterDetailsHandler);
+router.put('/:id/edit', complaint_controller_1.editComplaintHandler);
+router.post('/:id/withdraw', complaint_controller_1.withdrawComplaintHandler);
+router.post('/cluster/:id/reopen', complaint_controller_1.reopenIssueHandler);
+router.post('/cluster/:id/confirm-fixed', complaint_controller_1.confirmFixedHandler);
+exports.default = router;
