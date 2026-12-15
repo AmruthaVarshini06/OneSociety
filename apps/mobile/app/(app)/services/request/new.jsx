@@ -1,41 +1,57 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Alert } from 'react-native';
-import { Card, Text, Button, TextInput, SegmentedButtons, Chip, HelperText } from 'react-native-paper';
+import { StyleSheet, ScrollView, View, TouchableOpacity, Modal } from 'react-native';
+import { Card, Text, Button, TextInput, Chip, Divider, Avatar } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { createRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
+import { useTranslation } from 'react-i18next';
 const DAYS = [
-    { label: 'M', value: 1 },
-    { label: 'T', value: 2 },
-    { label: 'W', value: 3 },
-    { label: 'T', value: 4 },
-    { label: 'F', value: 5 },
-    { label: 'S', value: 6 },
-    { label: 'S', value: 0 },
+    { label: 'Mon', value: 1 },
+    { label: 'Tue', value: 2 },
+    { label: 'Wed', value: 3 },
+    { label: 'Thu', value: 4 },
+    { label: 'Fri', value: 5 },
+    { label: 'Sat', value: 6 },
+    { label: 'Sun', value: 0 },
 ];
+function getLocalDateStr(offsetDays = 0) {
+    const d = new Date(Date.now() + offsetDays * 86400000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 export default function NewServiceRequestScreen() {
+    const { t } = useTranslation();
     const { providerId, providerName, categorySlug, options } = useLocalSearchParams();
     const router = useRouter();
     const user = useAuthStore((s) => s.user);
     const parsedOptions = options ? JSON.parse(options) : [];
+    const todayStr = getLocalDateStr(0);
     const [selectedOption, setSelectedOption] = useState(parsedOptions[0] || 'General Service');
     const [workType, setWorkType] = useState('TEMPORARY');
     const [isOngoing, setIsOngoing] = useState(false);
-    const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
-    const [endDate, setEndDate] = useState(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+    const [startDate, setStartDate] = useState(todayStr);
+    const [endDate, setEndDate] = useState(getLocalDateStr(7));
     const [timeFrom, setTimeFrom] = useState('10:00');
     const [timeTo, setTimeTo] = useState('14:00');
     const [selectedDays, setSelectedDays] = useState([1, 2, 3, 4, 5]);
-    const [flatNumber, setFlatNumber] = useState('A-101');
+    const [flatNumber, setFlatNumber] = useState(user?.flatCode || 'A-102');
     const [requirementsText, setRequirementsText] = useState('');
     const [proposedBudgetRs, setProposedBudgetRs] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
     const [peopleCount, setPeopleCount] = useState('4');
     const [dietPreference, setDietPreference] = useState('VEG');
     const [subjectOrClass, setSubjectOrClass] = useState('Class 8 Maths');
+    const [createdRequest, setCreatedRequest] = useState(null);
     const createMutation = useMutation({
         mutationFn: async () => {
+            setErrorMsg('');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate.trim())) {
+                throw new Error(t('Please enter a valid date in YYYY-MM-DD format.'));
+            }
+            if (startDate.trim() < todayStr) {
+                throw new Error(t('Past dates are not allowed. Please select today or a future date.'));
+            }
             const extraFieldValues = {};
             if (categorySlug?.includes('domestic') || categorySlug?.includes('maid')) {
                 extraFieldValues.numberOfPeople = parseInt(peopleCount, 10) || 4;
@@ -51,8 +67,8 @@ export default function NewServiceRequestScreen() {
                 optionSlug: selectedOption.toLowerCase().replace(/\s+/g, '-'),
                 workType,
                 isOngoing: workType === 'PERMANENT' ? isOngoing : false,
-                startDate: new Date(startDate),
-                endDate: workType === 'PERMANENT' && isOngoing ? undefined : new Date(endDate),
+                startDate: new Date(`${startDate.trim()}T00:00:00`),
+                endDate: workType === 'PERMANENT' && isOngoing ? undefined : new Date(`${endDate.trim()}T23:59:59`),
                 dailyTimeSlot: { from: timeFrom, to: timeTo },
                 daysOfWeek: selectedDays,
                 flatNumber,
@@ -64,12 +80,11 @@ export default function NewServiceRequestScreen() {
             return res.data;
         },
         onSuccess: (data) => {
-            Alert.alert('Request Sent!', `Your request has been sent to ${providerName || 'the provider'}. They will be notified to accept and discuss terms.`, [{ text: 'View Request', onPress: () => router.replace(`/(app)/services/request/${data._id}`) }]);
+            setCreatedRequest(data);
         },
         onError: (err) => {
-            const msg = err.response?.data?.message || err.message || 'Failed to send request';
+            const msg = err.response?.data?.message || err.response?.data?.error || err.message || t('Failed to send request');
             setErrorMsg(msg);
-            Alert.alert('Booking Error', msg);
         },
     });
     const toggleDay = (day) => {
@@ -82,101 +97,179 @@ export default function NewServiceRequestScreen() {
             setSelectedDays([...selectedDays, day].sort());
         }
     };
+    const initials = String(providerName || 'PR').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Card style={styles.card} mode="elevated">
-        <Card.Title title={`Booking with ${providerName || 'Provider'}`} subtitle="Fill in your schedule and service requirements"/>
-        <Card.Content style={{ gap: 14 }}>
-          
-          <Text variant="labelMedium" style={styles.sectionLabel}>Select Service Option</Text>
-          <View style={styles.chipRow}>
-            {parsedOptions.map((opt) => (<Chip key={opt} selected={selectedOption === opt} onPress={() => setSelectedOption(opt)} style={styles.optionChip}>
-                {opt}
-              </Chip>))}
-          </View>
+      <View style={styles.innerWrap}>
+        <Card style={styles.heroCard} mode="elevated">
+          <Card.Content style={styles.heroRow}>
+            <Avatar.Text size={52} label={initials} style={{ backgroundColor: '#2563EB' }} color="#FFFFFF"/>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleLarge" style={styles.heroTitle}>
+                {t('Booking with {{name}}', { name: providerName || t('Provider') })}
+              </Text>
+              <Text variant="bodySmall" style={styles.heroSub}>
+                {t('Fill in your schedule and service requirements')}
+              </Text>
+            </View>
+          </Card.Content>
+        </Card>
 
-          
-          <Text variant="labelMedium" style={styles.sectionLabel}>Duration Type</Text>
-          <SegmentedButtons value={workType} onValueChange={(v) => {
-            setWorkType(v);
-            if (v === 'PERMANENT')
-                setIsOngoing(true);
-        }} buttons={[
-            { value: 'TEMPORARY', label: 'Temporary (Days/Weeks)' },
-            { value: 'PERMANENT', label: 'Permanent (Monthly/Ongoing)' },
-        ]}/>
+        {errorMsg ? (<View style={styles.errorBox}>
+            <MaterialCommunityIcons name="alert-circle" size={18} color="#DC2626"/>
+            <Text style={styles.errorText}>{errorMsg}</Text>
+          </View>) : null}
 
-          
-          <View style={styles.row}>
-            <TextInput label="Start Date (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} style={[styles.input, { flex: 1 }]} mode="outlined"/>
-            {(!isOngoing || workType === 'TEMPORARY') && (<TextInput label="End Date (YYYY-MM-DD)" value={endDate} onChangeText={setEndDate} style={[styles.input, { flex: 1 }]} mode="outlined"/>)}
-          </View>
+        <Card style={styles.card} mode="elevated">
+          <Card.Content style={{ gap: 14 }}>
+            <Text style={styles.sectionTitle}>{t('Select Service Option')}</Text>
+            <View style={styles.chipRow}>
+              {(parsedOptions.length > 0 ? parsedOptions : ['General Service']).map((opt) => (<TouchableOpacity key={opt} style={[styles.selectPill, selectedOption === opt && styles.selectPillActive]} onPress={() => setSelectedOption(opt)}>
+                  <Text style={[styles.selectPillText, selectedOption === opt && styles.selectPillTextActive]}>
+                    {opt}
+                  </Text>
+                </TouchableOpacity>))}
+            </View>
 
-          {workType === 'PERMANENT' && (<View style={styles.ongoingRow}>
-              <Chip selected={isOngoing} onPress={() => setIsOngoing(!isOngoing)} icon={isOngoing ? 'check' : 'circle-outline'}>
-                Ongoing Monthly Service (no fixed end date)
-              </Chip>
-            </View>)}
+            <Divider />
 
-          
-          <Text variant="labelMedium" style={styles.sectionLabel}>Daily Time Slot</Text>
-          <View style={styles.row}>
-            <TextInput label="From (HH:MM)" value={timeFrom} onChangeText={setTimeFrom} style={[styles.input, { flex: 1 }]} mode="outlined" placeholder="10:00"/>
-            <TextInput label="To (HH:MM)" value={timeTo} onChangeText={setTimeTo} style={[styles.input, { flex: 1 }]} mode="outlined" placeholder="14:00"/>
-          </View>
+            <Text style={styles.sectionTitle}>{t('Duration Type')}</Text>
+            <View style={styles.pillRow}>
+              {[
+            { value: 'TEMPORARY', label: t('Temporary (Days/Weeks)') },
+            { value: 'PERMANENT', label: t('Permanent (Monthly/Ongoing)') },
+        ].map((item) => (<TouchableOpacity key={item.value} style={[styles.durationPill, workType === item.value && styles.durationPillActive]} onPress={() => setWorkType(item.value)}>
+                  <Text style={[styles.durationText, workType === item.value && styles.durationTextActive]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>))}
+            </View>
 
-          
-          <Text variant="labelMedium" style={styles.sectionLabel}>Working Days</Text>
-          <View style={styles.daysRow}>
-            {DAYS.map((d, i) => {
+            {workType === 'PERMANENT' && (<Chip selected={isOngoing} onPress={() => setIsOngoing(!isOngoing)} icon={isOngoing ? 'check-circle' : 'circle-outline'} style={{ alignSelf: 'flex-start', backgroundColor: isOngoing ? '#DCFCE7' : '#F1F5F9' }}>
+                {t('Ongoing Monthly Service (no fixed end date)')}
+              </Chip>)}
+          </Card.Content>
+        </Card>
+
+        <Card style={styles.card} mode="elevated">
+          <Card.Content style={{ gap: 14 }}>
+            <Text style={styles.sectionTitle}>{t('Daily Time Slot')}</Text>
+
+            <View style={styles.row}>
+              <TextInput label={t('Start Date (YYYY-MM-DD)')} value={startDate} onChangeText={setStartDate} mode="outlined" dense style={styles.halfInput}/>
+              {!(workType === 'PERMANENT' && isOngoing) && (<TextInput label={t('End Date (YYYY-MM-DD)')} value={endDate} onChangeText={setEndDate} mode="outlined" dense style={styles.halfInput}/>)}
+            </View>
+
+            <View style={styles.row}>
+              <TextInput label={t('From (HH:MM)')} value={timeFrom} onChangeText={setTimeFrom} mode="outlined" dense style={styles.halfInput}/>
+              <TextInput label={t('To (HH:MM)')} value={timeTo} onChangeText={setTimeTo} mode="outlined" dense style={styles.halfInput}/>
+            </View>
+
+            <View>
+              <Text style={[styles.sectionTitle, { marginBottom: 8 }]}>{t('Working Days')}</Text>
+              <View style={styles.daysRow}>
+                {DAYS.map((d) => {
             const active = selectedDays.includes(d.value);
-            return (<Chip key={i} selected={active} onPress={() => toggleDay(d.value)} style={[styles.dayChip, active && styles.activeDayChip]}>
-                  {d.label}
-                </Chip>);
+            return (<TouchableOpacity key={d.value} style={[styles.dayPill, active && styles.dayPillActive]} onPress={() => toggleDay(d.value)}>
+                      <Text style={[styles.dayPillText, active && styles.dayPillTextActive]}>{t(d.label)}</Text>
+                    </TouchableOpacity>);
         })}
+              </View>
+            </View>
+          </Card.Content>
+        </Card>
+
+        <Card style={styles.card} mode="elevated">
+          <Card.Content style={{ gap: 12 }}>
+            <Text style={styles.sectionTitle}>{t('Domestic Details')}</Text>
+            <View style={styles.row}>
+              <TextInput label={t('Flat / Unit Number')} value={flatNumber} onChangeText={setFlatNumber} mode="outlined" dense style={styles.halfInput}/>
+              <TextInput label={t('Proposed Budget (₹, optional)')} value={proposedBudgetRs} onChangeText={setProposedBudgetRs} keyboardType="numeric" mode="outlined" dense left={<TextInput.Affix text="₹ "/>} style={styles.halfInput}/>
+            </View>
+
+            {(categorySlug?.includes('domestic') || categorySlug?.includes('maid')) && (<View style={styles.extraBox}>
+                <TextInput label={t('Number of People in Household')} value={peopleCount} onChangeText={setPeopleCount} keyboardType="numeric" mode="outlined" dense style={{ backgroundColor: '#FFFFFF' }}/>
+                <View style={styles.pillRow}>
+                  {[
+                { value: 'VEG', label: t('Vegetarian Only') },
+                { value: 'NON_VEG', label: t('Veg & Non-Veg') },
+            ].map((d) => (<TouchableOpacity key={d.value} style={[styles.durationPill, dietPreference === d.value && styles.durationPillActive]} onPress={() => setDietPreference(d.value)}>
+                      <Text style={[styles.durationText, dietPreference === d.value && styles.durationTextActive]}>{d.label}</Text>
+                    </TouchableOpacity>))}
+                </View>
+              </View>)}
+
+            {(categorySlug?.includes('education') || categorySlug?.includes('tutor')) && (<TextInput label={t('Subject & Class / Standard')} value={subjectOrClass} onChangeText={setSubjectOrClass} mode="outlined" dense placeholder={t('e.g. Class 10 ICSE Physics, 3 days/week')} style={{ backgroundColor: '#FFFFFF' }}/>)}
+
+            <TextInput label={t('Specific Requirements / Scope of Work')} value={requirementsText} onChangeText={setRequirementsText} mode="outlined" multiline numberOfLines={3} placeholder={t('e.g. Deep clean 3BHK, wash utensils twice daily, prefer morning slot...')} style={{ backgroundColor: '#FFFFFF' }}/>
+          </Card.Content>
+        </Card>
+
+        <Button mode="contained" icon="send" buttonColor="#1E3A8A" contentStyle={{ paddingVertical: 6 }} style={styles.submitBtn} loading={createMutation.isPending} onPress={() => createMutation.mutate()}>
+          {t('Send Service Request')}
+        </Button>
+      </View>
+
+      <Modal visible={!!createdRequest} transparent animationType="fade">
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <View style={styles.successIcon}>
+              <MaterialCommunityIcons name="check-decagram" size={38} color="#15803D"/>
+            </View>
+            <Text style={styles.modalTitle}>{t('Request Sent!')}</Text>
+            <Text style={styles.modalSub}>
+              {t('Your request has been sent to {{name}}. They will be notified to accept and discuss terms.', { name: providerName || t('the provider') })}
+            </Text>
+            <Button mode="contained" buttonColor="#1E3A8A" style={{ width: '100%', marginTop: 14 }} onPress={() => {
+            const reqId = createdRequest?.id || createdRequest?._id;
+            setCreatedRequest(null);
+            if (reqId) {
+                router.replace(`/(app)/services/request/${reqId}`);
+            }
+            else {
+                router.replace('/(app)/services/my-services');
+            }
+        }}>
+              {t('View Request')}
+            </Button>
           </View>
-
-          
-          <TextInput label="Flat / Unit Number" value={flatNumber} onChangeText={setFlatNumber} mode="outlined"/>
-
-          
-          {(categorySlug?.includes('domestic') || categorySlug?.includes('maid')) && (<View style={{ gap: 10 }}>
-              <Text variant="labelMedium" style={styles.sectionLabel}>Domestic Details</Text>
-              <TextInput label="Number of People in Household" value={peopleCount} onChangeText={setPeopleCount} keyboardType="numeric" mode="outlined"/>
-              <SegmentedButtons value={dietPreference} onValueChange={(v) => setDietPreference(v)} buttons={[
-                { value: 'VEG', label: 'Vegetarian Only' },
-                { value: 'NON_VEG', label: 'Veg & Non-Veg' },
-            ]}/>
-            </View>)}
-
-          {(categorySlug?.includes('education') || categorySlug?.includes('tutor')) && (<TextInput label="Subject & Class / Standard" value={subjectOrClass} onChangeText={setSubjectOrClass} mode="outlined" placeholder="e.g. Class 10 ICSE Physics, 3 days/week"/>)}
-
-          
-          <TextInput label="Specific Requirements / Scope of Work" value={requirementsText} onChangeText={setRequirementsText} mode="outlined" multiline numberOfLines={3} placeholder="e.g. Deep clean 3BHK, wash utensils twice daily, prefer morning slot..."/>
-
-          
-          <TextInput label="Proposed Budget (₹, optional)" value={proposedBudgetRs} onChangeText={setProposedBudgetRs} keyboardType="numeric" mode="outlined" placeholder="e.g. 5000" left={<TextInput.Affix text="₹"/>}/>
-
-          {errorMsg ? <HelperText type="error">{errorMsg}</HelperText> : null}
-
-          <Button mode="contained" style={styles.submitBtn} loading={createMutation.isPending} disabled={createMutation.isPending} onPress={() => createMutation.mutate()}>
-            Send Service Request
-          </Button>
-        </Card.Content>
-      </Card>
+        </View>
+      </Modal>
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
-    content: { padding: 16 },
-    card: { borderRadius: 12, backgroundColor: '#ffffff', elevation: 2 },
-    sectionLabel: { fontWeight: '600', color: '#37474F' },
-    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    optionChip: { backgroundColor: '#E0F2F1' },
-    row: { flexDirection: 'row', gap: 10 },
-    input: { backgroundColor: '#ffffff' },
-    ongoingRow: { marginTop: -4 },
-    daysRow: { flexDirection: 'row', justifyContent: 'space-between' },
-    dayChip: { backgroundColor: '#ECEFF1' },
-    activeDayChip: { backgroundColor: '#C8E6C9' },
-    submitBtn: { marginTop: 8, borderRadius: 8, paddingVertical: 4 },
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    content: { padding: 16, paddingBottom: 36 },
+    innerWrap: { width: '100%', maxWidth: 780, alignSelf: 'center', gap: 14 },
+    heroCard: { backgroundColor: '#1E3A8A', borderRadius: 20 },
+    heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+    heroTitle: { fontWeight: '900', color: '#FFFFFF' },
+    heroSub: { color: '#BFDBFE', marginTop: 2 },
+    errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', padding: 12, borderRadius: 12 },
+    errorText: { color: '#991B1B', fontSize: 13, fontWeight: '700', flex: 1 },
+    card: { borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
+    sectionTitle: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    selectPill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' },
+    selectPillActive: { backgroundColor: '#1E3A8A', borderColor: '#1E3A8A' },
+    selectPillText: { fontSize: 13, fontWeight: '700', color: '#334155' },
+    selectPillTextActive: { color: '#FFFFFF' },
+    pillRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    durationPill: { flex: 1, minWidth: 160, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center' },
+    durationPillActive: { backgroundColor: '#1E3A8A', borderColor: '#1E3A8A' },
+    durationText: { fontSize: 13, fontWeight: '700', color: '#334155' },
+    durationTextActive: { color: '#FFFFFF' },
+    row: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+    halfInput: { flex: 1, minWidth: 180, backgroundColor: '#FFFFFF' },
+    daysRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    dayPill: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1' },
+    dayPillActive: { backgroundColor: '#DCFCE7', borderColor: '#16A34A' },
+    dayPillText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    dayPillTextActive: { color: '#15803D' },
+    extraBox: { backgroundColor: '#F8FAFC', padding: 12, borderRadius: 12, gap: 10, borderWidth: 1, borderColor: '#E2E8F0' },
+    submitBtn: { borderRadius: 14 },
+    modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+    modalCard: { width: '100%', maxWidth: 420, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 24, alignItems: 'center' },
+    successIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#DCFCE7', justifyContent: 'center', alignItems: 'center', marginBottom: 12 },
+    modalTitle: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+    modalSub: { fontSize: 13, color: '#475569', textAlign: 'center', marginTop: 6 },
 });

@@ -4,10 +4,12 @@ import { Text, Button, Card, Chip, TextInput, RadioButton, ActivityIndicator, Di
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getMyDeliveryPass } from '../../../src/services/delivery';
 import { reportIssue, listIssues, escalateIssue } from '../../../src/services/disputes';
 export default function ReportIssueScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -42,38 +44,38 @@ export default function ReportIssueScreen() {
         onSuccess: () => {
             setDescription('');
             queryClient.invalidateQueries({ queryKey: ['order-issues', id] });
-            Alert.alert('Issue Reported', 'Your dispute was submitted. The supplier has been notified.');
+            Alert.alert(t('Issue Reported'), t('Your dispute was submitted. The supplier has been notified.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to report issue');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to report issue'));
         },
     });
     const escalateMutation = useMutation({
         mutationFn: (issueId) => escalateIssue(id, issueId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['order-issues', id] });
-            Alert.alert('Escalated', 'Dispute escalated to society President for resolution.');
+            Alert.alert(t('Escalated'), t('Dispute escalated to society President for resolution.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to escalate issue');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to escalate issue'));
         },
     });
     if (isOrderLoading || isPassLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading issue details...</Text>
+        <Text style={styles.subtext}>{t('Loading issue details...')}</Text>
       </SafeAreaView>);
     }
     if (!order || !pass || pass.status !== 'DELIVERED') {
         return (<SafeAreaView style={styles.center}>
         <Text variant="titleMedium" style={styles.title}>
-          Delivery Not Confirmed
+          {t('Delivery Not Confirmed')}
         </Text>
         <Text style={[styles.subtext, { textAlign: 'center', marginTop: 8 }]}>
-          Issues can only be reported after package pickup is confirmed.
+          {t('Issues can only be reported after package pickup is confirmed.')}
         </Text>
         <Button mode="outlined" onPress={() => router.back()} style={{ marginTop: 24 }}>
-          Go Back
+          {t('Go Back')}
         </Button>
       </SafeAreaView>);
     }
@@ -90,13 +92,13 @@ export default function ReportIssueScreen() {
           <Card.Content>
             <Text variant="titleSmall" style={{ fontWeight: 'bold', color: isWindowClosed ? '#C62828' : '#F57F17' }}>
               {isWindowClosed
-            ? '24-Hour Issue Window Closed'
-            : `24-Hour Dispute Window: ${hoursLeft}h ${minsLeft}m left`}
+            ? t('24-Hour Issue Window Closed')
+            : t('24-Hour Dispute Window: {{hours}}h {{mins}}m left', { hours: hoursLeft, mins: minsLeft })}
             </Text>
             <Text style={[styles.subtext, { marginTop: 4 }]}>
               {isWindowClosed
-            ? 'The 24-hour window to report issues has expired. Delivery is finalized.'
-            : 'Report any damaged items, quantity discrepancies, or quality issues before escrow is released.'}
+            ? t('The 24-hour window to report issues has expired. Delivery is finalized.')
+            : t('Report any damaged items, quantity discrepancies, or quality issues before escrow is released.')}
             </Text>
           </Card.Content>
         </Card>
@@ -105,47 +107,47 @@ export default function ReportIssueScreen() {
         {!isWindowClosed && (<Card style={styles.card}>
             <Card.Content>
               <Text variant="titleMedium" style={styles.title}>
-                Report an Issue: {order.productName}
+                {t('Report an Issue: {{productName}}', { productName: order.productName })}
               </Text>
               <Divider style={styles.divider}/>
 
               <Text variant="labelLarge" style={styles.fieldLabel}>
-                Issue Type
+                {t('Issue Type')}
               </Text>
               <RadioButton.Group onValueChange={(val) => setIssueType(val)} value={issueType}>
                 <View style={styles.radioRow}>
                   <RadioButton value="QUALITY"/>
-                  <Text>Quality Issue / Damaged</Text>
+                  <Text>{t('Quality Issue / Damaged')}</Text>
                 </View>
                 <View style={styles.radioRow}>
                   <RadioButton value="QUANTITY_SHORT"/>
-                  <Text>Quantity Short / Less Delivered</Text>
+                  <Text>{t('Quantity Short / Less Delivered')}</Text>
                 </View>
                 <View style={styles.radioRow}>
                   <RadioButton value="MISSING_ITEM"/>
-                  <Text>Missing Item Entirely</Text>
+                  <Text>{t('Missing Item Entirely')}</Text>
                 </View>
               </RadioButton.Group>
 
-              <TextInput label={`Quantity Affected (${order.unit})`} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" mode="outlined" style={styles.input}/>
+              <TextInput label={t('Quantity Affected ({{unit}})', { unit: order.unit })} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" mode="outlined" style={styles.input}/>
 
-              <TextInput label="Detailed Description" value={description} onChangeText={setDescription} mode="outlined" multiline numberOfLines={3} style={styles.input} placeholder="Describe the issue clearly for the supplier..."/>
+              <TextInput label={t('Detailed Description')} value={description} onChangeText={setDescription} mode="outlined" multiline numberOfLines={3} style={styles.input} placeholder={t('Describe the issue clearly for the supplier...')}/>
 
               <Button mode="contained" style={styles.submitBtn} loading={reportMutation.isPending} disabled={reportMutation.isPending || description.length < 10} onPress={() => reportMutation.mutate()}>
-                Submit Issue to Supplier
+                {t('Submit Issue to Supplier')}
               </Button>
             </Card.Content>
           </Card>)}
 
         
         <Text variant="titleMedium" style={styles.sectionHeader}>
-          Reported Issues ({issues.length})
+          {t('Reported Issues ({{count}})', { count: issues.length })}
         </Text>
 
         {issues.length === 0 ? (<Card style={styles.card}>
             <Card.Content>
               <Text style={[styles.subtext, { textAlign: 'center' }]}>
-                No issues reported for your flat.
+                {t('No issues reported for your flat.')}
               </Text>
             </Card.Content>
           </Card>) : (issues.map((iss) => {
@@ -180,20 +182,20 @@ export default function ReportIssueScreen() {
 
                   {iss.supplierResponse && (<View style={styles.responseBox}>
                       <Text style={{ fontWeight: 'bold', fontSize: 12 }}>
-                        Supplier Action: {iss.supplierResponse.action}
+                        {t('Supplier Action: {{action}}', { action: iss.supplierResponse.action })}
                       </Text>
-                      {iss.supplierResponse.note && (<Text style={styles.subtext}>Note: {iss.supplierResponse.note}</Text>)}
+                      {iss.supplierResponse.note && (<Text style={styles.subtext}>{t('Note: {{note}}', { note: iss.supplierResponse.note })}</Text>)}
                     </View>)}
 
                   {iss.presidentResolution && (<View style={[styles.responseBox, { backgroundColor: '#EDE7F6' }]}>
                       <Text style={{ fontWeight: 'bold', fontSize: 12, color: '#512DA8' }}>
-                        President Ruling: {iss.presidentResolution.decision}
+                        {t('President Ruling: {{decision}}', { decision: iss.presidentResolution.decision })}
                       </Text>
-                      {iss.presidentResolution.note && (<Text style={styles.subtext}>Note: {iss.presidentResolution.note}</Text>)}
+                      {iss.presidentResolution.note && (<Text style={styles.subtext}>{t('Note: {{note}}', { note: iss.presidentResolution.note })}</Text>)}
                     </View>)}
 
                   {iss.status === 'OPEN' && (<Button mode="outlined" textColor="#512DA8" style={{ marginTop: 8 }} loading={escalateMutation.isPending} onPress={() => escalateMutation.mutate(iss._id)}>
-                      Escalate to President
+                      {t('Escalate to President')}
                     </Button>)}
                 </Card.Content>
               </Card>);

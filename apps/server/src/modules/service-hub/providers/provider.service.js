@@ -15,39 +15,155 @@ exports.reviewProvider = reviewProvider;
 exports.reviewDocument = reviewDocument;
 const supabase_1 = require("../../../config/supabase");
 const argon2_1 = __importDefault(require("argon2"));
+function matchesCategorySlug(category, slug) {
+    if (!slug)
+        return true;
+    const c = String(category || '').toLowerCase();
+    const s = String(slug).toLowerCase();
+    if (s.includes('domestic') || s.includes('maid') || s.includes('cook'))
+        return c.includes('domestic') || c.includes('maid') || c.includes('cook');
+    if (s.includes('tutor') || s.includes('education'))
+        return c.includes('tuition') || c.includes('education') || c.includes('tutor');
+    if (s.includes('electric'))
+        return c.includes('electric');
+    if (s.includes('plumb'))
+        return c.includes('plumb');
+    if (s.includes('repair'))
+        return c.includes('repair');
+    if (s.includes('music') || s.includes('dance'))
+        return c.includes('music') || c.includes('dance');
+    if (s.includes('fitness') || s.includes('yoga') || s.includes('gym'))
+        return c.includes('fitness') || c.includes('yoga') || c.includes('gym');
+    if (s.includes('beauty') || s.includes('salon'))
+        return c.includes('beauty') || c.includes('salon');
+    return c.includes(s.replace(/-/g, ' '));
+}
+
 async function listProviders(q) {
-    let sql = 'SELECT * FROM service_providers WHERE society_id = $1';
+    let sql = `SELECT sp.*, u.role AS user_role, COALESCE(f.flat_number, f.number) AS flat_number, b.name AS block_name,
+                      COALESCE(rev.avg_rating, 0) AS avg_rating,
+                      COALESCE(rev.review_count, 0) AS review_count
+               FROM service_providers sp
+               LEFT JOIN users u ON sp.user_id = u.id
+               LEFT JOIN flats f ON u.flat_id = f.id
+               LEFT JOIN blocks b ON f.block_id = b.id
+               LEFT JOIN (
+                   SELECT provider_profile_id, ROUND(AVG(overall_rating)::numeric, 1) AS avg_rating, COUNT(*)::int AS review_count
+                   FROM service_reviews
+                   WHERE is_removed_by_president IS NOT TRUE
+                   GROUP BY provider_profile_id
+               ) rev ON rev.provider_profile_id = sp.id
+               WHERE sp.society_id = $1`;
     const params = [q.societyId];
     if (q.onlyVerified) {
-        sql += " AND status = 'VERIFIED'";
+        sql += " AND sp.status = 'VERIFIED'";
     }
-    sql += ' ORDER BY name ASC';
+    sql += ' ORDER BY sp.name ASC';
     const res = await (0, supabase_1.query)(sql, params);
-    return res.rows.map(r => ({
-        _id: r.id,
-        id: r.id,
-        societyId: r.society_id,
-        userId: r.user_id,
-        name: r.name,
-        phone: r.phone,
-        category: r.category,
-        categorySlug: (r.category || '').toLowerCase().replace(/\s+/g, '-'),
-        optionsOffered: [r.category || 'Service Provider'],
-        status: r.status,
-        hourlyRatePaise: Number(r.hourly_rate_paise) || 0,
-        dailyRatePaise: Number(r.daily_rate_paise) || 0,
-        monthlyRatePaise: Number(r.monthly_rate_paise) || 0,
-        ratingAverage: 4.8,
-        reviewCount: 15,
-        profilePhotoUrl: r.profile_photo_url,
-        availability: 'AVAILABLE',
-    }));
+    const mapped = res.rows.map(r => {
+        const providerType = (r.account_type === 'INTERNAL' || r.user_role === 'provider_internal') ? 'INTERNAL' : 'EXTERNAL';
+        const isTemp = String(r.category || '').toLowerCase().includes('temporary');
+        const accountType = providerType === 'INTERNAL' ? 'Neighbour' : (isTemp ? 'Temporary' : 'Permanent');
+        const flatCode = r.flat_number && r.block_name ? `${r.block_name}-${r.flat_number}` : undefined;
+        const monthlyPaise = Number(r.monthly_rate_paise) || 0;
+        const dailyPaise = Number(r.daily_rate_paise) || 0;
+        const hourlyPaise = Number(r.hourly_rate_paise) || 0;
+        const indicativeRate = monthlyPaise > 0
+            ? { amountPaise: monthlyPaise, unit: 'mo' }
+            : dailyPaise > 0
+                ? { amountPaise: dailyPaise, unit: 'day' }
+                : hourlyPaise > 0
+                    ? { amountPaise: hourlyPaise, unit: 'hr' }
+                    : null;
+        const ratingCount = Number(r.review_count) || 0;
+        const averageRating = ratingCount > 0 ? Number(r.avg_rating) : null;
+        return {
+            _id: r.id,
+            id: r.id,
+            societyId: r.society_id,
+            userId: r.user_id,
+            name: r.name,
+            phone: r.phone,
+            category: r.category,
+            categorySlug: (r.category || '').toLowerCase().replace(/\s+/g, '-'),
+            optionsOffered: [r.category || 'Service Provider'],
+            providerType,
+            accountType,
+            flatCode,
+            status: r.status,
+            hourlyRatePaise: hourlyPaise,
+            dailyRatePaise: dailyPaise,
+            monthlyRatePaise: monthlyPaise,
+            indicativeRate,
+            averageRating,
+            ratingAverage: averageRating,
+            ratingCount,
+            reviewCount: ratingCount,
+            experienceYears: Number(r.experience_years) || 0,
+            trustScore: 100,
+            profilePhotoUrl: r.profile_photo_url,
+            availability: 'AVAILABLE',
+        };
+    });
+    return mapped.filter(p => {
+        if (q.providerType && p.providerType !== q.providerType)
+            return false;
+        if (q.categorySlug && !matchesCategorySlug(p.category, q.categorySlug))
+            return false;
+        const catLower = String(p.category || '').toLowerCase();
+        const isExplicitTemp = catLower.includes('temporary');
+        const isExplicitPerm = catLower.includes('permanent');
+        if (q.workType === 'TEMPORARY') {
+            if (isExplicitPerm)
+                return false;
+            if (!isExplicitTemp && p.dailyRatePaise <= 0 && p.hourlyRatePaise <= 0)
+                return false;
+        }
+        if (q.workType === 'PERMANENT') {
+            if (isExplicitTemp)
+                return false;
+            if (!isExplicitPerm && p.monthlyRatePaise <= 0)
+                return false;
+        }
+        if (q.minRating && (!p.averageRating || p.averageRating < q.minRating))
+            return false;
+        return true;
+    });
 }
 async function getProviderById(id) {
-    const res = await (0, supabase_1.query)('SELECT * FROM service_providers WHERE id = $1', [id]);
+    const res = await (0, supabase_1.query)(`SELECT sp.*, u.role AS user_role, COALESCE(f.flat_number, f.number) AS flat_number, b.name AS block_name,
+              COALESCE(rev.avg_rating, 0) AS avg_rating,
+              COALESCE(rev.review_count, 0) AS review_count
+       FROM service_providers sp
+       LEFT JOIN users u ON sp.user_id = u.id
+       LEFT JOIN flats f ON u.flat_id = f.id
+       LEFT JOIN blocks b ON f.block_id = b.id
+       LEFT JOIN (
+           SELECT provider_profile_id, ROUND(AVG(overall_rating)::numeric, 1) AS avg_rating, COUNT(*)::int AS review_count
+           FROM service_reviews
+           WHERE is_removed_by_president IS NOT TRUE
+           GROUP BY provider_profile_id
+       ) rev ON rev.provider_profile_id = sp.id
+       WHERE sp.id = $1 OR sp.user_id = $1`, [id]);
     if (res.rows.length === 0)
         return null;
     const r = res.rows[0];
+    const providerType = (r.account_type === 'INTERNAL' || r.user_role === 'provider_internal') ? 'INTERNAL' : 'EXTERNAL';
+    const isTemp = String(r.category || '').toLowerCase().includes('temporary');
+    const accountType = providerType === 'INTERNAL' ? 'Neighbour' : (isTemp ? 'Temporary' : 'Permanent');
+    const flatCode = r.flat_number && r.block_name ? `${r.block_name}-${r.flat_number}` : undefined;
+    const monthlyPaise = Number(r.monthly_rate_paise) || 0;
+    const dailyPaise = Number(r.daily_rate_paise) || 0;
+    const hourlyPaise = Number(r.hourly_rate_paise) || 0;
+    const indicativeRate = monthlyPaise > 0
+        ? { amountPaise: monthlyPaise, unit: 'mo' }
+        : dailyPaise > 0
+            ? { amountPaise: dailyPaise, unit: 'day' }
+            : hourlyPaise > 0
+                ? { amountPaise: hourlyPaise, unit: 'hr' }
+                : null;
+    const ratingCount = Number(r.review_count) || 0;
+    const averageRating = ratingCount > 0 ? Number(r.avg_rating) : null;
     return {
         _id: r.id,
         id: r.id,
@@ -56,20 +172,47 @@ async function getProviderById(id) {
         name: r.name,
         phone: r.phone,
         category: r.category,
+        categorySlug: (r.category || '').toLowerCase().replace(/\s+/g, '-'),
+        providerType,
+        accountType,
+        flatCode,
         status: r.status,
-        hourlyRatePaise: Number(r.hourly_rate_paise) || 0,
-        dailyRatePaise: Number(r.daily_rate_paise) || 0,
-        monthlyRatePaise: Number(r.monthly_rate_paise) || 0,
-        ratingAverage: 4.8,
-        reviewCount: 15,
+        hourlyRatePaise: hourlyPaise,
+        dailyRatePaise: dailyPaise,
+        monthlyRatePaise: monthlyPaise,
+        indicativeRate,
+        averageRating,
+        ratingAverage: averageRating,
+        ratingCount,
+        reviewCount: ratingCount,
+        experienceYears: Number(r.experience_years) || 0,
+        trustScore: 100,
         profilePhotoUrl: r.profile_photo_url,
         optionsOffered: [r.category || 'Service Provider'],
     };
 }
 async function registerInternalProvider(data) {
-    const res = await (0, supabase_1.query)(`INSERT INTO service_providers (society_id, user_id, account_type, name, phone, category, status)
-     VALUES ($1, $2, 'PERMANENT', $3, $4, $5, 'VERIFIED')
-     RETURNING *`, [data.societyId, data.userId, data.name || 'Resident Provider', data.phone || '', data.category || 'Other']);
+    const existing = await (0, supabase_1.query)('SELECT id FROM service_providers WHERE user_id = $1 LIMIT 1', [data.userId]);
+    const hourlyPaise = Number(data.hourlyRatePaise) || 25000;
+    const dailyPaise = Number(data.dailyRatePaise) || 100000;
+    const monthlyPaise = Number(data.monthlyRatePaise) || 300000;
+    const expYears = Number(data.experienceYears) || 2;
+    if (existing.rows.length > 0) {
+        const res = await (0, supabase_1.query)(`UPDATE service_providers
+         SET name = COALESCE(NULLIF($1, ''), name),
+             phone = COALESCE(NULLIF($2, ''), phone),
+             category = COALESCE(NULLIF($3, ''), category),
+             experience_years = $4,
+             hourly_rate_paise = $5,
+             daily_rate_paise = $6,
+             monthly_rate_paise = $7
+         WHERE id = $8
+         RETURNING *`, [data.name || '', data.phone || '', data.category || '', expYears, hourlyPaise, dailyPaise, monthlyPaise, existing.rows[0].id]);
+        return res.rows[0];
+    }
+    const res = await (0, supabase_1.query)(`INSERT INTO service_providers (society_id, user_id, account_type, name, phone, category, status, hourly_rate_paise, daily_rate_paise, monthly_rate_paise, experience_years)
+     VALUES ($1, $2, 'INTERNAL', $3, $4, $5, 'VERIFIED', $6, $7, $8, $9)
+     RETURNING *`, [data.societyId, data.userId, data.name || 'Resident Provider', data.phone || '', data.category || 'Education & Tutoring', hourlyPaise, dailyPaise, monthlyPaise, expYears]);
     return res.rows[0];
 }
 async function createExternalProviderAccount(data) {

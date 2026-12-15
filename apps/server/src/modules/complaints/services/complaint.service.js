@@ -92,18 +92,75 @@ async function submitComplaint(dto) {
         },
     };
 }
+function categoryPatterns(cat) {
+    const c = String(cat || '').toLowerCase();
+    if (c.includes('lift'))
+        return ['%lift%'];
+    if (c.includes('water'))
+        return ['%water%'];
+    if (c.includes('electric'))
+        return ['%electric%'];
+    if (c.includes('drain') || c.includes('plumb'))
+        return ['%drain%', '%plumb%'];
+    if (c.includes('secur'))
+        return ['%secur%'];
+    if (c.includes('clean') || c.includes('garb'))
+        return ['%clean%', '%garb%'];
+    if (c.includes('park'))
+        return ['%park%'];
+    if (c.includes('garden') || c.includes('landscap'))
+        return ['%garden%', '%landscap%'];
+    if (c.includes('fire'))
+        return ['%fire%'];
+    if (c.includes('structur'))
+        return ['%structur%'];
+    if (c.includes('clubhouse') || c.includes('gym') || c.includes('pool'))
+        return ['%clubhouse%', '%gym%', '%pool%'];
+    return [`%${c}%`];
+}
+
 async function getComplaintsFeed(societyId, filters) {
-    let sql = 'SELECT * FROM issue_clusters WHERE society_id = $1';
+    let sql = `SELECT ic.*, v.name AS assigned_vendor_name,
+                      COALESCE(cnt.report_count, 1)::int AS report_count,
+                      COALESCE(cnt.resident_count, 1)::int AS resident_count
+               FROM issue_clusters ic
+               LEFT JOIN vendors v ON ic.assigned_vendor_id = v.id
+               LEFT JOIN (
+                   SELECT cluster_id, COUNT(*) AS report_count, COUNT(DISTINCT resident_id) AS resident_count
+                   FROM complaints
+                   GROUP BY cluster_id
+               ) cnt ON cnt.cluster_id = ic.id
+               WHERE ic.society_id = $1`;
     const params = [societyId];
     if (filters.status && filters.status !== 'ALL') {
         params.push(filters.status);
-        sql += ` AND status = $${params.length}`;
+        sql += ` AND UPPER(ic.status) = UPPER($${params.length})`;
     }
     if (filters.category && filters.category !== 'ALL') {
-        params.push(filters.category);
-        sql += ` AND category = $${params.length}`;
+        const pats = categoryPatterns(filters.category);
+        const clauses = pats.map((p) => {
+            params.push(p);
+            return `ic.category ILIKE $${params.length}`;
+        });
+        sql += ` AND (${clauses.join(' OR ')})`;
     }
-    sql += ' ORDER BY created_at DESC';
+    if (filters.block && filters.block !== 'ALL') {
+        params.push(`%Block ${filters.block}%`);
+        const bIdx = params.length;
+        params.push(`${filters.block}-%`);
+        const fIdx = params.length;
+        sql += ` AND (ic.location ILIKE $${bIdx} OR ic.title ILIKE $${bIdx} OR EXISTS (SELECT 1 FROM complaints comp WHERE comp.cluster_id = ic.id AND comp.flat_code ILIKE $${fIdx}))`;
+    }
+    if (filters.myComplaintsOnly && filters.residentId) {
+        params.push(filters.residentId);
+        sql += ` AND EXISTS (SELECT 1 FROM complaints comp WHERE comp.cluster_id = ic.id AND comp.resident_id = $${params.length})`;
+    }
+    if (filters.search && String(filters.search).trim()) {
+        params.push(`%${String(filters.search).trim()}%`);
+        const sIdx = params.length;
+        sql += ` AND (ic.title ILIKE $${sIdx} OR ic.location ILIKE $${sIdx} OR ic.category ILIKE $${sIdx})`;
+    }
+    sql += ' ORDER BY ic.created_at DESC';
     const res = await (0, supabase_1.query)(sql, params);
     return res.rows.map(c => ({
         _id: c.id,
@@ -115,24 +172,38 @@ async function getComplaintsFeed(societyId, filters) {
         status: c.status || 'NEW',
         priorityLevel: c.priority || 'MEDIUM',
         priorityScore: 75,
-        reportCount: 1,
-        affectedResidentsCount: 1,
+        reportCount: Number(c.report_count) || 1,
+        affectedResidentsCount: Number(c.resident_count) || 1,
         firstReportedAt: c.created_at,
-        daysOpen: 1,
+        daysOpen: Math.max(0, Math.floor((Date.now() - new Date(c.created_at).getTime()) / 86400000)),
         photos: [],
         description: c.title,
-        reportersCount: 1,
+        reportersCount: Number(c.resident_count) || 1,
         assignedVendorsCount: c.assigned_vendor_id ? 1 : 0,
+        assignedVendorName: c.assigned_vendor_name || undefined,
         costsTotalPaise: 0,
         isPaid: false,
     }));
 }
 async function getClusterDetails(clusterId, societyId, isPresident) {
-    const cRes = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1 AND society_id = $2', [clusterId, societyId]);
+    const cRes = await (0, supabase_1.query)(`SELECT ic.*, v.name AS vendor_name, v.service_type AS vendor_trade, v.phone AS vendor_phone
+         FROM issue_clusters ic
+         LEFT JOIN vendors v ON ic.assigned_vendor_id = v.id
+         WHERE ic.id = $1 AND ic.society_id = $2`, [clusterId, societyId]);
     if (cRes.rows.length === 0)
         throw new Error('Issue not found');
     const cluster = cRes.rows[0];
-    const compsRes = await (0, supabase_1.query)('SELECT * FROM complaints WHERE cluster_id = $1', [clusterId]);
+    const compsRes = await (0, supabase_1.query)('SELECT * FROM complaints WHERE cluster_id = $1 ORDER BY created_at ASC', [clusterId]);
+    const uniqueResidents = new Set(compsRes.rows.map(r => String(r.resident_id || '')).filter(Boolean)).size;
+    const priorityScore = cluster.priority === 'CRITICAL' ? 95 : cluster.priority === 'HIGH' ? 85 : cluster.priority === 'MEDIUM' ? 75 : 50;
+    const assignedVendors = cluster.vendor_name ? [{
+        vendorName: cluster.vendor_name,
+        trade: cluster.vendor_trade || cluster.category,
+        vendorPhone: isPresident ? cluster.vendor_phone : undefined,
+        vendorType: 'LOCAL_VENDOR',
+        status: cluster.status === 'SOLVED' ? 'COMPLETED' : 'ASSIGNED',
+        contactedAt: cluster.created_at,
+    }] : [];
     return {
         _id: cluster.id,
         id: cluster.id,
@@ -140,17 +211,22 @@ async function getClusterDetails(clusterId, societyId, isPresident) {
         title: cluster.title,
         category: cluster.category,
         location: { specificArea: cluster.location },
-        status: cluster.status,
-        priorityLevel: cluster.priority,
+        status: cluster.status || 'NEW',
+        priorityLevel: cluster.priority || 'MEDIUM',
+        priorityScore,
+        reportCount: compsRes.rows.length || 1,
+        affectedResidentsCount: uniqueResidents || 1,
+        firstReportedAt: cluster.created_at,
         complaintIds: compsRes.rows.map(r => ({
             _id: r.id,
             id: r.id,
+            residentId: r.resident_id,
             description: r.description,
-            photos: r.photos,
+            photos: Array.isArray(r.photos) ? r.photos : [],
             flatCode: r.flat_code,
             createdAt: r.created_at,
         })),
-        assignedVendors: [],
+        assignedVendors,
     };
 }
 async function editOwnComplaint(complaintId, residentId, societyId, updates) {

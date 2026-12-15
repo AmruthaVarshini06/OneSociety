@@ -2,7 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-native';
 import { Text, Card, Button, Chip, TextInput, Portal, Dialog, ActivityIndicator, FAB, Divider, } from 'react-native-paper';
 import { getLocalVendors, createLocalVendor, updateLocalVendor } from '../../../../src/services/complaints';
+import { useTranslation } from 'react-i18next';
 export default function LocalVendorsDirectoryScreen() {
+    const { t } = useTranslation();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [vendors, setVendors] = useState([]);
@@ -19,7 +21,7 @@ export default function LocalVendorsDirectoryScreen() {
             setVendors(res.data.vendors || []);
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to load vendors');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to load vendors'));
         }
         finally {
             setLoading(false);
@@ -51,7 +53,7 @@ export default function LocalVendorsDirectoryScreen() {
     };
     const handleSave = async () => {
         if (!name.trim() || !phone.trim() || !trade.trim()) {
-            Alert.alert('Required Fields', 'Name, phone, and trade are required.');
+            Alert.alert(t('Required Fields'), t('Name, phone, and trade are required.'));
             return;
         }
         setSaving(true);
@@ -63,7 +65,7 @@ export default function LocalVendorsDirectoryScreen() {
                     trade: trade.trim(),
                     notes: notes.trim(),
                 });
-                Alert.alert('Saved', 'Vendor details updated.');
+                Alert.alert(t('Saved'), t('Vendor details updated.'));
             }
             else {
                 await createLocalVendor({
@@ -72,13 +74,13 @@ export default function LocalVendorsDirectoryScreen() {
                     trade: trade.trim(),
                     notes: notes.trim(),
                 });
-                Alert.alert('Created', 'New local vendor registered.');
+                Alert.alert(t('Created'), t('New local vendor registered.'));
             }
             setDialogVisible(false);
             fetchVendors();
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to save vendor');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to save vendor'));
         }
         finally {
             setSaving(false);
@@ -93,16 +95,16 @@ export default function LocalVendorsDirectoryScreen() {
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
         <Card style={styles.infoCard} mode="contained">
           <Card.Content>
-            <Text style={styles.infoTitle}>📋 Reusable Society Vendor Directory</Text>
+            <Text style={styles.infoTitle}>{t('📋 Reusable Society Vendor Directory')}</Text>
             <Text style={styles.infoSubtitle}>
-              Vendors saved here can be immediately assigned to common area repairs when no resident ServiceHub provider is available.
+              {t('Vendors saved here can be immediately assigned to common area repairs when no resident ServiceHub provider is available.')}
             </Text>
           </Card.Content>
         </Card>
 
         {vendors.length === 0 ? (<Card style={styles.emptyCard} mode="contained">
             <Card.Content style={styles.emptyContent}>
-              <Text style={styles.emptyText}>No local vendors registered yet.</Text>
+              <Text style={styles.emptyText}>{t('No local vendors registered yet.')}</Text>
             </Card.Content>
           </Card>) : (vendors.map(v => (<Card key={v._id} style={styles.vendorCard} mode="elevated">
               <Card.Content>
@@ -112,7 +114,7 @@ export default function LocalVendorsDirectoryScreen() {
                     <Text style={styles.vendorTrade}>🛠️ {v.trade}</Text>
                   </View>
                   <Button mode="outlined" compact onPress={() => openEditDialog(v)}>
-                    Edit
+                    {t('Edit')}
                   </Button>
                 </View>
 
@@ -123,31 +125,31 @@ export default function LocalVendorsDirectoryScreen() {
 
                 <View style={styles.footerRow}>
                   <Chip icon="check-all" style={styles.chipStat} compact>
-                    {v.jobsCompleted || 0} jobs completed
+                    {t('{{count}} jobs completed', { count: v.jobsCompleted || 0 })}
                   </Chip>
                   <Chip style={styles.chipActive} compact>
-                    {v.isActive ? 'Active' : 'Inactive'}
+                    {v.isActive ? t('Active') : t('Inactive')}
                   </Chip>
                 </View>
               </Card.Content>
             </Card>)))}
       </ScrollView>
 
-      <FAB icon="plus" label="Add Vendor" style={styles.fab} onPress={openAddDialog}/>
+      <FAB icon="plus" label={t('Add Vendor')} style={styles.fab} onPress={openAddDialog}/>
 
       <Portal>
         <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
-          <Dialog.Title>{editingVendor ? 'Edit Vendor' : 'Add Local Vendor'}</Dialog.Title>
+          <Dialog.Title>{editingVendor ? t('Edit Vendor') : t('Add Local Vendor')}</Dialog.Title>
           <Dialog.Content>
-            <TextInput label="Vendor / Agency Name *" value={name} onChangeText={setName} mode="outlined" style={styles.dialogInput}/>
-            <TextInput label="Phone Number *" value={phone} onChangeText={setPhone} keyboardType="phone-pad" mode="outlined" style={styles.dialogInput}/>
-            <TextInput label="Trade / Specialty * (e.g. Lift maintenance, Plumber)" value={trade} onChangeText={setTrade} mode="outlined" style={styles.dialogInput}/>
-            <TextInput label="Notes (rates, contacts, availability)" value={notes} onChangeText={setNotes} mode="outlined" multiline numberOfLines={2} style={styles.dialogInput}/>
+            <TextInput label={t('Vendor / Agency Name *')} value={name} onChangeText={setName} mode="outlined" style={styles.dialogInput}/>
+            <TextInput label={t('Phone Number *')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" mode="outlined" style={styles.dialogInput}/>
+            <TextInput label={t('Trade / Specialty * (e.g. Lift maintenance, Plumber)')} value={trade} onChangeText={setTrade} mode="outlined" style={styles.dialogInput}/>
+            <TextInput label={t('Notes (rates, contacts, availability)')} value={notes} onChangeText={setNotes} mode="outlined" multiline numberOfLines={2} style={styles.dialogInput}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" onPress={handleSave} loading={saving} disabled={saving}>
-              Save
+              {t('Save')}
             </Button>
           </Dialog.Actions>
         </Dialog>

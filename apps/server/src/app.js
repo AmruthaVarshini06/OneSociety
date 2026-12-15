@@ -8,11 +8,13 @@ const express_1 = __importDefault(require("express"));
 const helmet_1 = __importDefault(require("helmet"));
 const cors_1 = __importDefault(require("cors"));
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
+const path_1 = __importDefault(require("path"));
 const auth_router_1 = __importDefault(require("./shared/auth/auth.router"));
 const society_router_1 = __importDefault(require("./shared/society/society.router"));
 const notification_router_1 = __importDefault(require("./shared/notifications/notification.router"));
 const upload_router_1 = __importDefault(require("./shared/uploads/upload.router"));
 const qr_router_1 = __importDefault(require("./shared/qr/qr.router"));
+const translate_router_1 = __importDefault(require("./shared/translate/translate.router"));
 const index_1 = __importDefault(require("./modules/group-buying/index"));
 const index_2 = __importDefault(require("./modules/share-rent/index"));
 const index_3 = __importDefault(require("./modules/service-hub/index"));
@@ -20,11 +22,12 @@ const index_4 = __importDefault(require("./modules/complaints/index"));
 const index_5 = __importDefault(require("./modules/society-help/index"));
 const errorHandler_1 = require("./middleware/errorHandler");
 const app = (0, express_1.default)();
-app.use((0, helmet_1.default)());
+app.use((0, helmet_1.default)({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use((0, cors_1.default)({
     origin: process.env.NODE_ENV === 'production' ? false : '*',
     credentials: true,
 }));
+app.use('/proofs', express_1.default.static(path_1.default.join(__dirname, '../public/proofs')));
 app.use(express_1.default.json());
 app.use((0, cookie_parser_1.default)());
 app.use((req, res, next) => {
@@ -47,6 +50,7 @@ app.use('/api/v1/society', society_router_1.default);
 app.use('/api/v1/notifications', notification_router_1.default);
 app.use('/api/v1/uploads', upload_router_1.default);
 app.use('/api/v1/qr', qr_router_1.default);
+app.use('/api/v1/translate', translate_router_1.default);
 app.use('/api/v1/group-buying', index_1.default);
 app.use('/api/v1/rentals', index_2.default);
 app.use('/api/v1/services', index_3.default);

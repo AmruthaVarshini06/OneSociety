@@ -31,8 +31,20 @@ async function getMaintenanceDues(societyId, user, month) {
         queryText += ` AND billing_month = $${params.length}`;
     }
     if (user.role === 'resident') {
-        params.push(user.userId);
-        queryText += ` AND resident_user_id = $${params.length}`;
+        const uRes = await (0, supabase_1.query)(`SELECT COALESCE(f.flat_number, f.number) as flat_number, b.name as block_name
+       FROM users u
+       LEFT JOIN flats f ON u.flat_id = f.id
+       LEFT JOIN blocks b ON f.block_id = b.id
+       WHERE u.id = $1`, [user.userId]);
+        const row = uRes.rows[0];
+        if (row?.flat_number && row?.block_name) {
+            params.push(`${row.block_name}-${row.flat_number}`);
+            queryText += ` AND flat_code = $${params.length}`;
+        }
+        else {
+            params.push(user.userId);
+            queryText += ` AND resident_user_id = $${params.length}`;
+        }
     }
     queryText += ' ORDER BY billing_month DESC, flat_code ASC';
     const res = await (0, supabase_1.query)(queryText, params);

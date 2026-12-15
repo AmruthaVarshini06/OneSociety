@@ -5,8 +5,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAgreement, proposeRevision, respondToRevision, terminateAgreement } from '../../../../src/services/service-hub-agreements';
 import { useAuthStore } from '../../../../src/store/auth';
+import { useTranslation } from 'react-i18next';
 const DAYS_MAP = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default function ServiceAgreementScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -32,10 +34,10 @@ export default function ServiceAgreementScreen() {
         onSuccess: () => {
             setRevisionVisible(false);
             queryClient.invalidateQueries({ queryKey: ['service-agreement', id] });
-            Alert.alert('Revision Proposed', 'The other party will be notified to accept or reject the revised terms.');
+            Alert.alert(t('Revision Proposed'), t('The other party will be notified to accept or reject the revised terms.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message || err.message);
+            Alert.alert(t('Error'), err.response?.data?.message || err.message);
         },
     });
     const respondRevisionMutation = useMutation({
@@ -44,7 +46,7 @@ export default function ServiceAgreementScreen() {
         },
         onSuccess: (_, action) => {
             queryClient.invalidateQueries({ queryKey: ['service-agreement', id] });
-            Alert.alert('Revision Responded', `You ${action.toLowerCase()}ed the proposed revision.`);
+            Alert.alert(t('Revision Responded'), action === 'ACCEPT' ? t('You accepted the proposed revision.') : t('You rejected the proposed revision.'));
         },
     });
     const terminateMutation = useMutation({
@@ -54,7 +56,7 @@ export default function ServiceAgreementScreen() {
         onSuccess: () => {
             setTerminateVisible(false);
             queryClient.invalidateQueries({ queryKey: ['service-agreement', id] });
-            Alert.alert('Terminated', 'The agreement has been marked for termination with notice period.');
+            Alert.alert(t('Terminated'), t('The agreement has been marked for termination with notice period.'));
         },
     });
     if (isLoading) {
@@ -64,19 +66,19 @@ export default function ServiceAgreementScreen() {
     }
     if (!agreement) {
         return (<View style={styles.center}>
-        <Text variant="titleMedium">Agreement not found</Text>
+        <Text variant="titleMedium">{t('Agreement not found')}</Text>
       </View>);
     }
     const isSeeker = agreement.seekerId?.toString() === currentUser?.userId;
     const isProvider = agreement.providerUserId?.toString() === currentUser?.userId;
     const priceRs = (agreement.pricePaise / 100).toFixed(0);
-    const scheduleDays = agreement.schedule?.daysOfWeek?.map((d) => DAYS_MAP[d]).join(', ');
+    const scheduleDays = agreement.schedule?.daysOfWeek?.map((d) => t(DAYS_MAP[d])).join(', ');
     const pw = agreement.paymentWindow;
     const paymentWindowDesc = pw?.type === 'SAME_DAY_HOURS'
-        ? `Same Day: ${pw.sameDayHours?.from} - ${pw.sameDayHours?.to}`
+        ? t('Same Day: {{from}} - {{to}}', { from: pw.sameDayHours?.from, to: pw.sameDayHours?.to })
         : pw?.type === 'MONTHLY_DATE_RANGE'
-            ? `Monthly: ${pw.monthlyDateRange?.fromDay}th to ${pw.monthlyDateRange?.toDay}th`
-            : `Within ${pw?.daysAfterJob ?? 2} days of completion`;
+            ? t('Monthly: {{from}}th to {{to}}th', { from: pw.monthlyDateRange?.fromDay, to: pw.monthlyDateRange?.toDay })
+            : t('Within {{days}} days of completion', { days: pw?.daysAfterJob ?? 2 });
     const pendingRevision = agreement.revisionProposal;
     const isProposer = pendingRevision?.proposedBy?.toString() === currentUser?.userId;
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -84,13 +86,13 @@ export default function ServiceAgreementScreen() {
       <Card style={styles.statusCard} mode="elevated">
         <Card.Content>
           <View style={styles.statusRow}>
-            <Text variant="titleMedium" style={styles.agreementTitle}>SERVICE AGREEMENT</Text>
+            <Text variant="titleMedium" style={styles.agreementTitle}>{t('SERVICE AGREEMENT')}</Text>
             <Chip compact style={styles.statusChip}>
-              {agreement.status}
+              {t(agreement.status)}
             </Chip>
           </View>
           <Text variant="bodySmall" style={{ color: '#37474F', marginTop: 4 }}>
-            Binding terms agreed between Seeker (Flat {agreement.seekerFlatCode}) and Provider.
+            {t('Binding terms agreed between Seeker (Flat {{flatCode}}) and Provider.', { flatCode: agreement.seekerFlatCode })}
           </Text>
         </Card.Content>
       </Card>
@@ -99,42 +101,42 @@ export default function ServiceAgreementScreen() {
       {pendingRevision && pendingRevision.status === 'PENDING' && (<Card style={styles.revisionCard} mode="elevated">
           <Card.Content style={{ gap: 6 }}>
             <Text variant="titleSmall" style={{ color: '#E65100', fontWeight: '700' }}>
-              ⚠️ Proposed Terms Revision
+              {t('⚠️ Proposed Terms Revision')}
             </Text>
             <Text variant="bodyMedium">
-              New Price Proposed: ₹{(pendingRevision.newPricePaise / 100).toFixed(0)}
+              {t('New Price Proposed: ₹{{price}}', { price: (pendingRevision.newPricePaise / 100).toFixed(0) })}
             </Text>
             <Text variant="bodySmall" style={{ color: '#616161' }}>
-              Reason: {pendingRevision.reason}
+              {t('Reason: {{reason}}', { reason: pendingRevision.reason })}
             </Text>
 
             {!isProposer && (<View style={styles.revisionBtnRow}>
                 <Button mode="contained" buttonColor="#2E7D32" compact onPress={() => respondRevisionMutation.mutate('ACCEPT')}>
-                  Accept New Price
+                  {t('Accept New Price')}
                 </Button>
                 <Button mode="outlined" textColor="#D32F2F" compact onPress={() => respondRevisionMutation.mutate('REJECT')}>
-                  Reject
+                  {t('Reject')}
                 </Button>
               </View>)}
             {isProposer && (<Text variant="labelSmall" style={{ color: '#78909C' }}>
-                Waiting for the other party to approve your revision request.
+                {t('Waiting for the other party to approve your revision request.')}
               </Text>)}
           </Card.Content>
         </Card>)}
 
       
       <Card style={styles.card} mode="elevated">
-        <Card.Title title="Locked Terms"/>
+        <Card.Title title={t('Locked Terms')}/>
         <Card.Content style={{ gap: 10 }}>
           <View style={styles.detailRow}>
-            <Text variant="labelMedium" style={styles.detailKey}>Agreed Price:</Text>
+            <Text variant="labelMedium" style={styles.detailKey}>{t('Agreed Price:')}</Text>
             <Text variant="titleMedium" style={styles.priceHighlight}>
               ₹{priceRs} / {agreement.billingUnit?.toLowerCase()}
             </Text>
           </View>
 
           <View style={styles.detailRow}>
-            <Text variant="labelMedium" style={styles.detailKey}>Payment Window:</Text>
+            <Text variant="labelMedium" style={styles.detailKey}>{t('Payment Window:')}</Text>
             <Text variant="bodyMedium" style={{ fontWeight: '600', color: '#1565C0' }}>
               {paymentWindowDesc}
             </Text>
@@ -143,37 +145,37 @@ export default function ServiceAgreementScreen() {
           <Divider />
 
           <View style={styles.detailRow}>
-            <Text variant="labelMedium" style={styles.detailKey}>Schedule Slot:</Text>
+            <Text variant="labelMedium" style={styles.detailKey}>{t('Schedule Slot:')}</Text>
             <Text variant="bodyMedium">
               {agreement.schedule?.dailyTimeSlot?.from} - {agreement.schedule?.dailyTimeSlot?.to}
             </Text>
           </View>
 
           <View style={styles.detailRow}>
-            <Text variant="labelMedium" style={styles.detailKey}>Days of Week:</Text>
+            <Text variant="labelMedium" style={styles.detailKey}>{t('Days of Week:')}</Text>
             <Text variant="bodyMedium">{scheduleDays}</Text>
           </View>
 
           <View style={styles.detailRow}>
-            <Text variant="labelMedium" style={styles.detailKey}>Work Duration:</Text>
+            <Text variant="labelMedium" style={styles.detailKey}>{t('Work Duration:')}</Text>
             <Text variant="bodyMedium">
               {new Date(agreement.schedule?.startDate).toDateString()}
               {agreement.schedule?.isOngoing
-            ? ' (Ongoing Monthly)'
+            ? ` ${t('(Ongoing Monthly)')}`
             : agreement.schedule?.endDate
-                ? ` to ${new Date(agreement.schedule.endDate).toDateString()}`
+                ? ` ${t('to')} ${new Date(agreement.schedule.endDate).toDateString()}`
                 : ''}
             </Text>
           </View>
 
           <View style={styles.detailRow}>
-            <Text variant="labelMedium" style={styles.detailKey}>Notice Period:</Text>
-            <Text variant="bodyMedium">{agreement.noticePeriodDays || 7} days</Text>
+            <Text variant="labelMedium" style={styles.detailKey}>{t('Notice Period:')}</Text>
+            <Text variant="bodyMedium">{t('{{days}} days', { days: agreement.noticePeriodDays || 7 })}</Text>
           </View>
 
           <Divider />
 
-          <Text variant="labelMedium" style={styles.detailKey}>Requirements / Scope:</Text>
+          <Text variant="labelMedium" style={styles.detailKey}>{t('Requirements / Scope:')}</Text>
           <Text variant="bodyMedium" style={{ color: '#424242' }}>
             {agreement.requirementsSummary}
           </Text>
@@ -183,50 +185,50 @@ export default function ServiceAgreementScreen() {
       
       <View style={{ gap: 10, marginTop: 4 }}>
         <Button mode="contained" icon="credit-card" buttonColor="#1565C0" onPress={() => router.push('/(app)/services/payments')}>
-          View Payments & Pay
+          {t('View Payments & Pay')}
         </Button>
 
         {agreement.status === 'LOCKED' && (<Button mode="outlined" icon="pencil" onPress={() => setRevisionVisible(true)}>
-            Propose Terms Revision
+            {t('Propose Terms Revision')}
           </Button>)}
 
         {agreement.status !== 'TERMINATED' && agreement.status !== 'COMPLETED' && (<Button mode="text" textColor="#D32F2F" icon="cancel" onPress={() => setTerminateVisible(true)}>
-            End / Terminate Agreement ({agreement.noticePeriodDays || 7} Days Notice)
+            {t('End / Terminate Agreement ({{days}} Days Notice)', { days: agreement.noticePeriodDays || 7 })}
           </Button>)}
       </View>
 
       
       <Portal>
         <Dialog visible={revisionVisible} onDismiss={() => setRevisionVisible(false)}>
-          <Dialog.Title>Propose Price Revision</Dialog.Title>
+          <Dialog.Title>{t('Propose Price Revision')}</Dialog.Title>
           <Dialog.Content style={{ gap: 12 }}>
             <Text variant="bodySmall">
-              Both seeker and provider must agree before the revision takes effect.
+              {t('Both seeker and provider must agree before the revision takes effect.')}
             </Text>
-            <TextInput label="New Price (₹)" value={newPriceRs} onChangeText={setNewPriceRs} keyboardType="numeric" mode="outlined" left={<TextInput.Affix text="₹"/>}/>
-            <TextInput label="Reason for Revision" value={revisionReason} onChangeText={setRevisionReason} mode="outlined" placeholder="e.g. Scope increase, additional room, schedule change..."/>
+            <TextInput label={t('New Price (₹)')} value={newPriceRs} onChangeText={setNewPriceRs} keyboardType="numeric" mode="outlined" left={<TextInput.Affix text="₹"/>}/>
+            <TextInput label={t('Reason for Revision')} value={revisionReason} onChangeText={setRevisionReason} mode="outlined" placeholder={t('e.g. Scope increase, additional room, schedule change...')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setRevisionVisible(false)}>Cancel</Button>
+            <Button onPress={() => setRevisionVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" loading={proposeMutation.isPending} disabled={!newPriceRs || !revisionReason} onPress={() => proposeMutation.mutate()}>
-              Submit Proposal
+              {t('Submit Proposal')}
             </Button>
           </Dialog.Actions>
         </Dialog>
 
         
         <Dialog visible={terminateVisible} onDismiss={() => setTerminateVisible(false)}>
-          <Dialog.Title>Terminate Agreement</Dialog.Title>
+          <Dialog.Title>{t('Terminate Agreement')}</Dialog.Title>
           <Dialog.Content style={{ gap: 10 }}>
             <Text variant="bodySmall" style={{ color: '#D32F2F' }}>
-              Notice period of {agreement.noticePeriodDays || 7} days will apply before services formally end.
+              {t('Notice period of {{days}} days will apply before services formally end.', { days: agreement.noticePeriodDays || 7 })}
             </Text>
-            <TextInput label="Reason for Termination" value={terminateReason} onChangeText={setTerminateReason} mode="outlined" placeholder="e.g. Moving out, schedule conflict, requirements ended..."/>
+            <TextInput label={t('Reason for Termination')} value={terminateReason} onChangeText={setTerminateReason} mode="outlined" placeholder={t('e.g. Moving out, schedule conflict, requirements ended...')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setTerminateVisible(false)}>Cancel</Button>
+            <Button onPress={() => setTerminateVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" buttonColor="#D32F2F" loading={terminateMutation.isPending} disabled={!terminateReason} onPress={() => terminateMutation.mutate()}>
-              Confirm Termination
+              {t('Confirm Termination')}
             </Button>
           </Dialog.Actions>
         </Dialog>

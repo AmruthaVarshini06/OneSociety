@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Alert, } from 'react-native';
 import { recordExpense, recordWatchmanSalary, linkComplaintExpense, } from '../../../../src/services/society-help';
+import { useTranslation } from 'react-i18next';
 export default function MaintenanceControlScreen() {
+    const { t } = useTranslation();
     const [activeTab, setActiveTab] = useState('EXPENSE');
     const [expenseCategory, setExpenseCategory] = useState('Electricity for common areas');
     const [expenseAmount, setExpenseAmount] = useState('8500');
@@ -18,11 +20,11 @@ export default function MaintenanceControlScreen() {
     const [linkingComplaint, setLinkingComplaint] = useState(false);
     const handleRecordExpense = async () => {
         if (!expenseCategory || !expenseAmount || !expensePayee) {
-            Alert.alert('Required', 'Please fill all expense fields.');
+            Alert.alert(t('Required'), t('Please fill all expense fields.'));
             return;
         }
         if (!expenseProof.trim()) {
-            Alert.alert('Mandatory Proof Required', 'An expense cannot be recorded without a photo of the bill or work done.');
+            Alert.alert(t('Mandatory Proof Required'), t('An expense cannot be recorded without a photo of the bill or work done.'));
             return;
         }
         try {
@@ -34,12 +36,12 @@ export default function MaintenanceControlScreen() {
                 description: expenseDesc,
                 proofPhotos: [expenseProof],
             });
-            Alert.alert('Expense Recorded', `₹${expenseAmount} recorded under ${expenseCategory} with verified proof.`);
+            Alert.alert(t('Expense Recorded'), t('₹{{amount}} recorded under {{category}} with verified proof.', { amount: expenseAmount, category: t(expenseCategory) }));
             setExpenseAmount('');
             setExpensePayee('');
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to record expense.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to record expense.'));
         }
         finally {
             setSavingExpense(false);
@@ -47,7 +49,7 @@ export default function MaintenanceControlScreen() {
     };
     const handleDisburseSalary = async () => {
         if (!salaryMonth || !salaryAmount) {
-            Alert.alert('Required', 'Please specify month and salary amount.');
+            Alert.alert(t('Required'), t('Please specify month and salary amount.'));
             return;
         }
         try {
@@ -59,10 +61,10 @@ export default function MaintenanceControlScreen() {
                 reference: salaryRef,
                 proofPhoto: expenseProof,
             });
-            Alert.alert('Salary Disbursed', `₹${salaryAmount} watchman salary recorded for ${salaryMonth}. Guard can now view this in their portal.`);
+            Alert.alert(t('Salary Disbursed'), t('₹{{amount}} watchman salary recorded for {{month}}. Guard can now view this in their portal.', { amount: salaryAmount, month: salaryMonth }));
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to record salary.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to record salary.'));
         }
         finally {
             setPayingSalary(false);
@@ -70,26 +72,26 @@ export default function MaintenanceControlScreen() {
     };
     const handleLinkComplaint = async () => {
         if (!complaintClusterId.trim()) {
-            Alert.alert('Required', 'Please enter Complaint Cluster ID.');
+            Alert.alert(t('Required'), t('Please enter Complaint Cluster ID.'));
             return;
         }
         try {
             setLinkingComplaint(true);
             await linkComplaintExpense(complaintClusterId.trim());
-            Alert.alert('Linked Successfully', 'Complaint repair cost linked to maintenance ledger.');
+            Alert.alert(t('Linked Successfully'), t('Complaint repair cost linked to maintenance ledger.'));
             setComplaintClusterId('');
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to link complaint.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to link complaint.'));
         }
         finally {
             setLinkingComplaint(false);
         }
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.screenTitle}>President Financial Management</Text>
+      <Text style={styles.screenTitle}>{t('President Financial Management')}</Text>
       <Text style={styles.screenSubtitle}>
-        Every transaction must be accounted for with mandatory proof photos.
+        {t('Every transaction must be accounted for with mandatory proof photos.')}
       </Text>
 
       
@@ -97,22 +99,22 @@ export default function MaintenanceControlScreen() {
         {['EXPENSE', 'SALARY', 'COMPLAINT'].map((tab) => (<TouchableOpacity key={tab} style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]} onPress={() => setActiveTab(tab)}>
             <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
               {tab === 'EXPENSE'
-                ? 'Society Expense'
+                ? t('Society Expense')
                 : tab === 'SALARY'
-                    ? 'Watchman Salary'
-                    : 'Link Complaint'}
+                    ? t('Watchman Salary')
+                    : t('Link Complaint')}
             </Text>
           </TouchableOpacity>))}
       </View>
 
       
       {activeTab === 'EXPENSE' ? (<View style={styles.card}>
-          <Text style={styles.cardTitle}>Record Society Expense</Text>
+          <Text style={styles.cardTitle}>{t('Record Society Expense')}</Text>
           <Text style={styles.ruleNotice}>
-            Mandatory Rule: At least one photo of the bill or work is required! Expenses cannot be deleted.
+            {t('Mandatory Rule: At least one photo of the bill or work is required! Expenses cannot be deleted.')}
           </Text>
 
-          <Text style={styles.label}>Expense Category *</Text>
+          <Text style={styles.label}>{t('Expense Category *')}</Text>
           <View style={styles.chipRow}>
             {[
                 'Electricity for common areas',
@@ -124,61 +126,61 @@ export default function MaintenanceControlScreen() {
                 'Repairs and emergency work',
             ].map((cat) => (<TouchableOpacity key={cat} style={[styles.chip, expenseCategory === cat && styles.chipActive]} onPress={() => setExpenseCategory(cat)}>
                 <Text style={[styles.chipText, expenseCategory === cat && styles.chipTextActive]}>
-                  {cat}
+                  {t(cat)}
                 </Text>
               </TouchableOpacity>))}
           </View>
 
-          <Text style={styles.label}>Amount in Rupees (₹) *</Text>
-          <TextInput style={styles.input} keyboardType="number-pad" value={expenseAmount} onChangeText={setExpenseAmount} placeholder="e.g. 5000"/>
+          <Text style={styles.label}>{t('Amount in Rupees (₹) *')}</Text>
+          <TextInput style={styles.input} keyboardType="number-pad" value={expenseAmount} onChangeText={setExpenseAmount} placeholder={t('e.g. 5000')}/>
 
-          <Text style={styles.label}>Paid To (Vendor / Staff / Utility) *</Text>
-          <TextInput style={styles.input} value={expensePayee} onChangeText={setExpensePayee} placeholder="e.g. Otis Lift AMC / Ramu Electrician"/>
+          <Text style={styles.label}>{t('Paid To (Vendor / Staff / Utility) *')}</Text>
+          <TextInput style={styles.input} value={expensePayee} onChangeText={setExpensePayee} placeholder={t('e.g. Otis Lift AMC / Ramu Electrician')}/>
 
-          <Text style={styles.label}>Description of Work</Text>
-          <TextInput style={styles.input} value={expenseDesc} onChangeText={setExpenseDesc} placeholder="e.g. Motor capacitor replacement"/>
+          <Text style={styles.label}>{t('Description of Work')}</Text>
+          <TextInput style={styles.input} value={expenseDesc} onChangeText={setExpenseDesc} placeholder={t('e.g. Motor capacitor replacement')}/>
 
-          <Text style={styles.label}>Bill Photo / Receipt URL (Mandatory) *</Text>
-          <TextInput style={styles.input} value={expenseProof} onChangeText={setExpenseProof} placeholder="https://... photo url"/>
+          <Text style={styles.label}>{t('Bill Photo / Receipt URL (Mandatory) *')}</Text>
+          <TextInput style={styles.input} value={expenseProof} onChangeText={setExpenseProof} placeholder={t('https://... photo url')}/>
 
           <TouchableOpacity style={styles.actionBtn} onPress={handleRecordExpense} disabled={savingExpense}>
-            {savingExpense ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.actionBtnText}>Save Expense to Ledger</Text>)}
+            {savingExpense ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.actionBtnText}>{t('Save Expense to Ledger')}</Text>)}
           </TouchableOpacity>
         </View>) : null}
 
       
       {activeTab === 'SALARY' ? (<View style={styles.card}>
-          <Text style={styles.cardTitle}>Disburse Security Guard Salary</Text>
+          <Text style={styles.cardTitle}>{t('Disburse Security Guard Salary')}</Text>
           <Text style={styles.ruleNotice}>
-            Disbursed from society maintenance funds under 'Security staff salary'. Visible directly to the guard.
+            {t("Disbursed from society maintenance funds under 'Security staff salary'. Visible directly to the guard.")}
           </Text>
 
-          <Text style={styles.label}>Month (YYYY-MM)</Text>
+          <Text style={styles.label}>{t('Month (YYYY-MM)')}</Text>
           <TextInput style={styles.input} value={salaryMonth} onChangeText={setSalaryMonth} placeholder="2026-11"/>
 
-          <Text style={styles.label}>Salary Amount (₹)</Text>
+          <Text style={styles.label}>{t('Salary Amount (₹)')}</Text>
           <TextInput style={styles.input} keyboardType="number-pad" value={salaryAmount} onChangeText={setSalaryAmount} placeholder="26000"/>
 
-          <Text style={styles.label}>Bank Transfer Reference / UTR</Text>
+          <Text style={styles.label}>{t('Bank Transfer Reference / UTR')}</Text>
           <TextInput style={styles.input} value={salaryRef} onChangeText={setSalaryRef} placeholder="NEFT-12345"/>
 
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669' }]} onPress={handleDisburseSalary} disabled={payingSalary}>
-            {payingSalary ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.actionBtnText}>Disburse Salary (₹{salaryAmount})</Text>)}
+            {payingSalary ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.actionBtnText}>{t('Disburse Salary (₹{{amount}})', { amount: salaryAmount })}</Text>)}
           </TouchableOpacity>
         </View>) : null}
 
       
       {activeTab === 'COMPLAINT' ? (<View style={styles.card}>
-          <Text style={styles.cardTitle}>Link Module 4 Solved Complaint</Text>
+          <Text style={styles.cardTitle}>{t('Link Module 4 Solved Complaint')}</Text>
           <Text style={styles.ruleNotice}>
-            Automatically converts a solved complaint's vendor cost and before/after photos into a transparent ledger expense entry!
+            {t("Automatically converts a solved complaint's vendor cost and before/after photos into a transparent ledger expense entry!")}
           </Text>
 
-          <Text style={styles.label}>Complaint Cluster ID</Text>
-          <TextInput style={styles.input} placeholder="Enter Cluster ID (from Smart Complaints)" value={complaintClusterId} onChangeText={setComplaintClusterId}/>
+          <Text style={styles.label}>{t('Complaint Cluster ID')}</Text>
+          <TextInput style={styles.input} placeholder={t('Enter Cluster ID (from Smart Complaints)')} value={complaintClusterId} onChangeText={setComplaintClusterId}/>
 
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#7C3AED' }]} onPress={handleLinkComplaint} disabled={linkingComplaint}>
-            {linkingComplaint ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.actionBtnText}>Auto-Link Complaint Expense</Text>)}
+            {linkingComplaint ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.actionBtnText}>{t('Auto-Link Complaint Expense')}</Text>)}
           </TouchableOpacity>
         </View>) : null}
     </ScrollView>);

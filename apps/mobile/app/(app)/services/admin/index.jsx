@@ -4,7 +4,9 @@ import { Card, Text, Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { getVerificationQueue, getAdminComplaints, getAdminReports } from '../../../../src/services/service-hub-admin';
+import { useTranslation } from 'react-i18next';
 export default function PresidentAdminDashboardScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const { data: queue = [] } = useQuery({
         queryKey: ['admin-verification-queue'],
@@ -33,9 +35,9 @@ export default function PresidentAdminDashboardScreen() {
     const activeCount = reports?.activeServices?.length ?? 0;
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>President ServiceHub Control</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('President ServiceHub Control')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Ensure provider trust, verify documents, and oversee society service quality
+          {t('Ensure provider trust, verify documents, and oversee society service quality')}
         </Text>
       </View>
 
@@ -46,7 +48,7 @@ export default function PresidentAdminDashboardScreen() {
             <Text variant="headlineMedium" style={{ fontWeight: '700', color: '#512DA8' }}>
               {pendingVerificationCount}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#512DA8' }}>Pending Verification</Text>
+            <Text variant="labelSmall" style={{ color: '#512DA8' }}>{t('Pending Verification')}</Text>
           </Card.Content>
         </Card>
 
@@ -55,7 +57,7 @@ export default function PresidentAdminDashboardScreen() {
             <Text variant="headlineMedium" style={{ fontWeight: '700', color: '#C62828' }}>
               {openComplaintsCount}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#C62828' }}>Open Complaints</Text>
+            <Text variant="labelSmall" style={{ color: '#C62828' }}>{t('Open Complaints')}</Text>
           </Card.Content>
         </Card>
       </View>
@@ -66,7 +68,7 @@ export default function PresidentAdminDashboardScreen() {
             <Text variant="headlineMedium" style={{ fontWeight: '700', color: '#2E7D32' }}>
               {activeCount}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#2E7D32' }}>Active Services</Text>
+            <Text variant="labelSmall" style={{ color: '#2E7D32' }}>{t('Active Services')}</Text>
           </Card.Content>
         </Card>
 
@@ -75,34 +77,34 @@ export default function PresidentAdminDashboardScreen() {
             <Text variant="headlineMedium" style={{ fontWeight: '700', color: '#E65100' }}>
               {overdueCount}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#E65100' }}>Overdue Payments</Text>
+            <Text variant="labelSmall" style={{ color: '#E65100' }}>{t('Overdue Payments')}</Text>
           </Card.Content>
         </Card>
       </View>
 
       
-      <Text variant="titleMedium" style={styles.sectionTitle}>Administrative Functions</Text>
+      <Text variant="titleMedium" style={styles.sectionTitle}>{t('Administrative Functions')}</Text>
 
       <Card style={styles.card} mode="elevated">
         <Card.Content style={{ gap: 10 }}>
           <Button mode="contained" icon="account-check" buttonColor="#512DA8" onPress={() => router.push('/(app)/services/admin/verification-queue')}>
-            Verification Queue ({pendingVerificationCount})
+            {t('Verification Queue ({{count}})', { count: pendingVerificationCount })}
           </Button>
 
           <Button mode="contained" icon="account-plus" buttonColor="#1565C0" onPress={() => router.push('/(app)/services/admin/create-provider')}>
-            Create External Provider Account
+            {t('Create External Provider Account')}
           </Button>
 
           <Button mode="outlined" icon="account-group" onPress={() => router.push('/(app)/services/admin/providers')}>
-            All Providers Directory & Conversions
+            {t('All Providers Directory & Conversions')}
           </Button>
 
           <Button mode="outlined" icon="alert-octagon" textColor="#C62828" onPress={() => router.push('/(app)/services/admin/complaints')}>
-            Complaints & Violations ({openComplaintsCount})
+            {t('Complaints & Violations ({{count}})', { count: openComplaintsCount })}
           </Button>
 
           <Button mode="outlined" icon="chart-bar" onPress={() => router.push('/(app)/services/admin/reports')}>
-            Service Reports & Overdue Audit
+            {t('Service Reports & Overdue Audit')}
           </Button>
         </Card.Content>
       </Card>

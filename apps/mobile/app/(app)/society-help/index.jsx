@@ -4,7 +4,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getPresenceStatus, updatePresenceStatus, getMaintenanceAccounts, getMaintenanceDues, } from '../../../src/services/society-help';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuthStore } from '../../../src/store/auth';
+import { useTranslation } from 'react-i18next';
 export default function SocietyHelpIndexScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const user = useAuthStore((s) => s.user);
     const [presence, setPresence] = useState(null);
@@ -18,7 +20,8 @@ export default function SocietyHelpIndexScreen() {
                 const presRes = await getPresenceStatus();
                 setPresence(presRes.data);
                 const duesRes = await getMaintenanceDues();
-                const pending = (duesRes.data || []).find((d) => d.status !== 'PAID');
+                const duesList = Array.isArray(duesRes.data) ? duesRes.data : (duesRes.data?.dues || []);
+                const pending = duesList.find((d) => d.status !== 'PAID');
                 setPendingDue(pending || null);
             }
             const accRes = await getMaintenanceAccounts();
@@ -38,12 +41,12 @@ export default function SocietyHelpIndexScreen() {
             setUpdatingPresence(true);
             const res = await updatePresenceStatus({ isAtHome: newVal });
             setPresence(res.data);
-            Alert.alert('Presence Updated', newVal
-                ? 'Flat marked as "Someone is at home". Visitors and deliveries are welcome!'
-                : 'Flat marked as "Nobody is at home". Visitors will be blocked at the gate.');
+            Alert.alert(t('society_help.presence_updated_title', 'Presence Updated'), newVal
+                ? t('society_help.presence_home_alert', 'Flat marked as "Someone is at home". Visitors and deliveries are welcome!')
+                : t('society_help.presence_away_alert', 'Flat marked as "Nobody is at home". Visitors will be blocked at the gate.'));
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to update presence.');
+            Alert.alert(t('common.error', 'Error'), err.response?.data?.error || t('society_help.presence_error', 'Failed to update presence.'));
         }
         finally {
             setUpdatingPresence(false);
@@ -58,13 +61,13 @@ export default function SocietyHelpIndexScreen() {
           <View style={styles.presenceHeader}>
             <View style={{ flex: 1 }}>
               <Text style={styles.presenceTitle}>
-                {presence.isAtHome ? '🏡 Someone is at home' : '🔒 Nobody is at home'}
+                {presence.isAtHome ? t('society_help.someone_home', '🏡 Someone is at home') : t('society_help.nobody_home', '🔒 Nobody is at home')}
               </Text>
               <Text style={styles.presenceSub}>
-                Flat {presence.flatCode} •{' '}
+                {t('society_help.flat_label', 'Flat')} {presence.flatCode} •{' '}
                 {presence.isAtHome
-                ? 'Visitors & deliveries allowed'
-                : 'Visitors blocked at gate. Parcels accepted at gate.'}
+                ? t('society_help.visitors_allowed', 'Visitors & deliveries allowed')
+                : t('society_help.visitors_blocked', 'Visitors blocked at gate. Parcels accepted at gate.')}
               </Text>
             </View>
             {updatingPresence ? (<ActivityIndicator size="small" color="#1E3A8A"/>) : (<Switch value={presence.isAtHome} onValueChange={handleTogglePresence} trackColor={{ false: '#FECACA', true: '#BBF7D0' }} thumbColor={presence.isAtHome ? '#16A34A' : '#DC2626'}/>)}
@@ -75,18 +78,18 @@ export default function SocietyHelpIndexScreen() {
       {pendingDue ? (<TouchableOpacity style={styles.dueBanner} onPress={() => router.push('/(app)/society-help/maintenance/pay')}>
           <MaterialCommunityIcons name="alert-circle" size={24} color="#D97706"/>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.dueBannerTitle}>Maintenance Due: {pendingDue.billingMonth}</Text>
+            <Text style={styles.dueBannerTitle}>{t('society_help.maintenance_due', 'Maintenance Due')}: {pendingDue.billingMonth}</Text>
             <Text style={styles.dueBannerSub}>
-              ₹{(pendingDue.amountPaise / 100).toLocaleString('en-IN')} pending • Pay now with receipt
+              ₹{(pendingDue.amountPaise / 100).toLocaleString('en-IN')} {t('society_help.pending_pay_receipt', 'pending • Pay now with receipt')}
             </Text>
           </View>
           <View style={styles.payNowBtn}>
-            <Text style={styles.payNowText}>Pay</Text>
+            <Text style={styles.payNowText}>{t('society_help.pay_btn', 'Pay')}</Text>
           </View>
         </TouchableOpacity>) : null}
 
       
-      <Text style={styles.sectionHeader}>Society Help Services</Text>
+      <Text style={styles.sectionHeader}>{t('society_help.services_header', 'Society Help Services')}</Text>
 
       
       <TouchableOpacity style={styles.pillarCard} onPress={() => router.push('/(app)/society-help/passes')}>
@@ -94,9 +97,9 @@ export default function SocietyHelpIndexScreen() {
           <MaterialCommunityIcons name="qrcode-scan" size={26} color="#1E40AF"/>
         </View>
         <View style={{ flex: 1, marginLeft: 14 }}>
-          <Text style={styles.pillarTitle}>Gate Passes & Visitors</Text>
+          <Text style={styles.pillarTitle}>{t('society_help.passes_title', 'Gate Passes & Visitors')}</Text>
           <Text style={styles.pillarDesc}>
-            Family QR pass, create visitor passes with links, track entry/exit times.
+            {t('society_help.passes_desc', 'Family QR pass, create visitor passes with links, track entry/exit times.')}
           </Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={24} color="#94A3B8"/>
@@ -108,10 +111,10 @@ export default function SocietyHelpIndexScreen() {
           <MaterialCommunityIcons name="chart-pie" size={26} color="#15803D"/>
         </View>
         <View style={{ flex: 1, marginLeft: 14 }}>
-          <Text style={styles.pillarTitle}>Maintenance Money</Text>
+          <Text style={styles.pillarTitle}>{t('society_help.maintenance_title', 'Maintenance Money')}</Text>
           <Text style={styles.pillarDesc}>
-            {balanceRs !== null ? `Fund Balance: ₹${balanceRs.toLocaleString('en-IN')}` : 'Loading...'} •
-            Every rupee with proof & queries.
+            {balanceRs !== null ? `${t('society_help.fund_balance', 'Fund Balance')}: ₹${balanceRs.toLocaleString('en-IN')}` : t('common.loading', 'Loading...')} •{' '}
+            {t('society_help.maintenance_desc', 'Every rupee with proof & queries.')}
           </Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={24} color="#94A3B8"/>
@@ -123,9 +126,9 @@ export default function SocietyHelpIndexScreen() {
           <MaterialCommunityIcons name="party-popper" size={26} color="#B45309"/>
         </View>
         <View style={{ flex: 1, marginLeft: 14 }}>
-          <Text style={styles.pillarTitle}>Community Events</Text>
+          <Text style={styles.pillarTitle}>{t('society_help.events_title', 'Community Events')}</Text>
           <Text style={styles.pillarDesc}>
-            Announce birthdays, pujas, gatherings. Single guest pass with headcount alert.
+            {t('society_help.events_desc', 'Announce birthdays, pujas, gatherings. Single guest pass with headcount alert.')}
           </Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={24} color="#94A3B8"/>
@@ -133,16 +136,16 @@ export default function SocietyHelpIndexScreen() {
 
       
       {user?.role === 'president' ? (<View style={styles.presidentBox}>
-          <Text style={styles.presidentBoxTitle}>President Controls</Text>
+          <Text style={styles.presidentBoxTitle}>{t('society_help.president_controls', 'President Controls')}</Text>
           <View style={styles.presBtnRow}>
             <TouchableOpacity style={styles.presBtn} onPress={() => router.push('/(app)/society-help/admin/maintenance-control')}>
               <MaterialCommunityIcons name="calculator" size={20} color="#1E3A8A"/>
-              <Text style={styles.presBtnText}>Record Expense / Payroll</Text>
+              <Text style={styles.presBtnText}>{t('society_help.record_expense', 'Record Expense / Payroll')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.presBtn} onPress={() => router.push('/(app)/society-help/admin/queries')}>
               <MaterialCommunityIcons name="comment-question" size={20} color="#1E3A8A"/>
-              <Text style={styles.presBtnText}>Resident Queries</Text>
+              <Text style={styles.presBtnText}>{t('society_help.resident_queries', 'Resident Queries')}</Text>
             </TouchableOpacity>
           </View>
         </View>) : null}

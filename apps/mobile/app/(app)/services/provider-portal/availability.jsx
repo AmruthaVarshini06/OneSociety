@@ -4,6 +4,7 @@ import { Card, Text, Button, Chip, TextInput } from 'react-native-paper';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateProfile } from '../../../../src/services/service-hub-providers';
 import { useAuthStore } from '../../../../src/store/auth';
+import { useTranslation } from 'react-i18next';
 const DAYS = [
     { label: 'Mon', value: 1 },
     { label: 'Tue', value: 2 },
@@ -14,6 +15,7 @@ const DAYS = [
     { label: 'Sun', value: 0 },
 ];
 export default function ProviderAvailabilityScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const user = useAuthStore((s) => s.user);
     const [selectedDays, setSelectedDays] = useState([1, 2, 3, 4, 5, 6]);
@@ -34,10 +36,10 @@ export default function ProviderAvailabilityScreen() {
             });
         },
         onSuccess: () => {
-            Alert.alert('Saved', 'Your working days, hours and blocked dates have been saved.');
+            Alert.alert(t('Saved'), t('Your working days, hours and blocked dates have been saved.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message || err.message);
+            Alert.alert(t('Error'), err.response?.data?.message || err.message);
         },
     });
     const toggleDay = (d) => {
@@ -61,32 +63,32 @@ export default function ProviderAvailabilityScreen() {
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Card style={styles.card} mode="elevated">
-        <Card.Title title="Availability Settings" subtitle="Residents cannot book time slots outside your availability"/>
+        <Card.Title title={t('Availability Settings')} subtitle={t('Residents cannot book time slots outside your availability')}/>
         <Card.Content style={{ gap: 14 }}>
           
-          <Text variant="labelMedium" style={styles.label}>Working Days of Week</Text>
+          <Text variant="labelMedium" style={styles.label}>{t('Working Days of Week')}</Text>
           <View style={styles.daysRow}>
             {DAYS.map((d) => {
             const active = selectedDays.includes(d.value);
             return (<Chip key={d.value} selected={active} onPress={() => toggleDay(d.value)} style={[styles.dayChip, active && styles.activeChip]}>
-                  {d.label}
+                  {t(d.label)}
                 </Chip>);
         })}
           </View>
 
           
-          <Text variant="labelMedium" style={styles.label}>Daily Working Hours</Text>
+          <Text variant="labelMedium" style={styles.label}>{t('Daily Working Hours')}</Text>
           <View style={styles.row}>
-            <TextInput label="From (HH:MM)" value={fromTime} onChangeText={setFromTime} style={[styles.input, { flex: 1 }]} mode="outlined"/>
-            <TextInput label="To (HH:MM)" value={toTime} onChangeText={setToTime} style={[styles.input, { flex: 1 }]} mode="outlined"/>
+            <TextInput label={t('From (HH:MM)')} value={fromTime} onChangeText={setFromTime} style={[styles.input, { flex: 1 }]} mode="outlined"/>
+            <TextInput label={t('To (HH:MM)')} value={toTime} onChangeText={setToTime} style={[styles.input, { flex: 1 }]} mode="outlined"/>
           </View>
 
           
-          <Text variant="labelMedium" style={styles.label}>Blocked Dates (Holidays / Leave)</Text>
+          <Text variant="labelMedium" style={styles.label}>{t('Blocked Dates (Holidays / Leave)')}</Text>
           <View style={styles.row}>
-            <TextInput label="Date (YYYY-MM-DD)" value={newBlockedDate} onChangeText={setNewBlockedDate} placeholder="2026-12-25" style={[styles.input, { flex: 1 }]} mode="outlined"/>
+            <TextInput label={t('Date (YYYY-MM-DD)')} value={newBlockedDate} onChangeText={setNewBlockedDate} placeholder="2026-12-25" style={[styles.input, { flex: 1 }]} mode="outlined"/>
             <Button mode="contained" onPress={addBlockedDate} style={{ justifyContent: 'center' }}>
-              Add Date
+              {t('Add Date')}
             </Button>
           </View>
 
@@ -94,11 +96,11 @@ export default function ProviderAvailabilityScreen() {
             {blockedDates.map((d, i) => (<Chip key={i} onClose={() => removeBlockedDate(i)} style={styles.blockedChip}>
                 {d}
               </Chip>))}
-            {blockedDates.length === 0 && (<Text variant="bodySmall" style={{ color: '#9E9E9E' }}>No blocked leave dates configured.</Text>)}
+            {blockedDates.length === 0 && (<Text variant="bodySmall" style={{ color: '#9E9E9E' }}>{t('No blocked leave dates configured.')}</Text>)}
           </View>
 
           <Button mode="contained" buttonColor="#1565C0" loading={saveMutation.isPending} onPress={() => saveMutation.mutate()} style={{ marginTop: 8 }}>
-            Save Availability
+            {t('Save Availability')}
           </Button>
         </Card.Content>
       </Card>

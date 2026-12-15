@@ -3,7 +3,9 @@ import { View, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-nat
 import { Text, Card, TextInput, Button, Chip, SegmentedButtons, ActivityIndicator, Divider, RadioButton, Switch, } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getClusterDetails, getSuggestedVendors, markContacted, startWorkInProgress, markSolved, recordCost, recordPayment, markOutOfScope, overridePriority, checkVendorClash, } from '../../../../../src/services/complaints';
+import { useTranslation } from 'react-i18next';
 export default function PresidentIssueActionScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const { id } = useLocalSearchParams();
     const [loading, setLoading] = useState(true);
@@ -62,7 +64,7 @@ export default function PresidentIssueActionScreen() {
             }
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to load issue');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to load issue'));
         }
         finally {
             setLoading(false);
@@ -77,7 +79,9 @@ export default function PresidentIssueActionScreen() {
         try {
             const res = await checkVendorClash(phone, date, id);
             if (res.data.hasClash) {
-                setClashWarning(`Schedule clash warning: Vendor has other jobs on this date (${res.data.clashingIssues.map((i) => i.title).join(', ')})`);
+                setClashWarning(t('Schedule clash warning: Vendor has other jobs on this date ({{issues}})', {
+                    issues: res.data.clashingIssues.map((i) => i.title).join(', '),
+                }));
             }
             else {
                 setClashWarning(null);
@@ -97,7 +101,7 @@ export default function PresidentIssueActionScreen() {
     };
     const handleMarkContacted = async () => {
         if (!vendorName.trim() || !vendorPhone.trim() || !vendorTrade.trim()) {
-            Alert.alert('Required Fields', 'Vendor name, phone, and trade are required.');
+            Alert.alert(t('Required Fields'), t('Vendor name, phone, and trade are required.'));
             return;
         }
         setSaving(true);
@@ -114,16 +118,16 @@ export default function PresidentIssueActionScreen() {
                 allowAdditionalVendor,
                 clientVersion: issue.version,
             });
-            Alert.alert('Vendor Contacted', 'Status updated to CONTACTED. This issue has now left your "Needs Action" list.', [{ text: 'OK', onPress: () => fetchDetails() }]);
+            Alert.alert(t('Vendor Contacted'), t('Status updated to CONTACTED. This issue has now left your "Needs Action" list.'), [{ text: t('OK'), onPress: () => fetchDetails() }]);
         }
         catch (err) {
             if (err.response?.status === 409) {
-                Alert.alert('Conflict', 'This issue was updated from another device. Please refresh.', [
-                    { text: 'Refresh', onPress: () => fetchDetails() },
+                Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'), [
+                    { text: t('Refresh'), onPress: () => fetchDetails() },
                 ]);
             }
             else {
-                Alert.alert('Error', err.response?.data?.error || err.message);
+                Alert.alert(t('Error'), err.response?.data?.error || err.message);
             }
         }
         finally {
@@ -138,15 +142,15 @@ export default function PresidentIssueActionScreen() {
                 photos: wipPhotos,
                 clientVersion: issue.version,
             });
-            Alert.alert('Work In Progress', 'Status updated to IN_PROGRESS. Residents have been notified.');
+            Alert.alert(t('Work In Progress'), t('Status updated to IN_PROGRESS. Residents have been notified.'));
             fetchDetails();
         }
         catch (err) {
             if (err.response?.status === 409) {
-                Alert.alert('Conflict', 'This issue was updated from another device. Please refresh.');
+                Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'));
             }
             else {
-                Alert.alert('Error', err.response?.data?.error || err.message);
+                Alert.alert(t('Error'), err.response?.data?.error || err.message);
             }
         }
         finally {
@@ -155,7 +159,7 @@ export default function PresidentIssueActionScreen() {
     };
     const handleMarkSolved = async () => {
         if (solvedPhotos.length === 0) {
-            Alert.alert('Photo Required', 'At least one after photo is required to mark an issue as solved.');
+            Alert.alert(t('Photo Required'), t('At least one after photo is required to mark an issue as solved.'));
             return;
         }
         setSaving(true);
@@ -165,15 +169,15 @@ export default function PresidentIssueActionScreen() {
                 completionNote: solvedNote.trim(),
                 clientVersion: issue.version,
             });
-            Alert.alert('Issue Solved', 'Status updated to SOLVED. 7-day resident review window has opened.');
+            Alert.alert(t('Issue Solved'), t('Status updated to SOLVED. 7-day resident review window has opened.'));
             fetchDetails();
         }
         catch (err) {
             if (err.response?.status === 409) {
-                Alert.alert('Conflict', 'This issue was updated from another device. Please refresh.');
+                Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'));
             }
             else {
-                Alert.alert('Error', err.response?.data?.error || err.message);
+                Alert.alert(t('Error'), err.response?.data?.error || err.message);
             }
         }
         finally {
@@ -186,7 +190,7 @@ export default function PresidentIssueActionScreen() {
         const otherPaise = (parseFloat(otherChargeRs) || 0) * 100;
         const totalPaise = servicePaise + partsPaise + otherPaise;
         if (totalPaise <= 0) {
-            Alert.alert('Amount Required', 'Please enter a valid cost breakdown.');
+            Alert.alert(t('Amount Required'), t('Please enter a valid cost breakdown.'));
             return;
         }
         setSaving(true);
@@ -209,15 +213,15 @@ export default function PresidentIssueActionScreen() {
                 referenceNumber: paymentRef.trim(),
                 clientVersion: costRes.data.cluster?.version || issue.version + 1,
             });
-            Alert.alert('Cost & Payment Recorded', 'Cost breakdown and payment record saved and visible for audit.');
+            Alert.alert(t('Cost & Payment Recorded'), t('Cost breakdown and payment record saved and visible for audit.'));
             fetchDetails();
         }
         catch (err) {
             if (err.response?.status === 409) {
-                Alert.alert('Conflict', 'This issue was updated from another device. Please refresh.');
+                Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'));
             }
             else {
-                Alert.alert('Error', err.response?.data?.error || err.message);
+                Alert.alert(t('Error'), err.response?.data?.error || err.message);
             }
         }
         finally {
@@ -226,7 +230,7 @@ export default function PresidentIssueActionScreen() {
     };
     const handleOverridePriority = async () => {
         if (!overrideReason.trim()) {
-            Alert.alert('Reason Required', 'Please provide a clear reason for overriding the AI priority.');
+            Alert.alert(t('Reason Required'), t('Please provide a clear reason for overriding the AI priority.'));
             return;
         }
         setSaving(true);
@@ -237,11 +241,11 @@ export default function PresidentIssueActionScreen() {
                 reason: overrideReason.trim(),
                 clientVersion: issue.version,
             });
-            Alert.alert('Priority Overridden', 'Priority updated and logged in the audit trail.');
+            Alert.alert(t('Priority Overridden'), t('Priority updated and logged in the audit trail.'));
             fetchDetails();
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || err.message);
+            Alert.alert(t('Error'), err.response?.data?.error || err.message);
         }
         finally {
             setSaving(false);
@@ -249,7 +253,7 @@ export default function PresidentIssueActionScreen() {
     };
     const handleMarkOutOfScope = async () => {
         if (!outOfScopeReason.trim()) {
-            Alert.alert('Reason Required', 'Please explain why this is out of society scope.');
+            Alert.alert(t('Reason Required'), t('Please explain why this is out of society scope.'));
             return;
         }
         setSaving(true);
@@ -259,11 +263,11 @@ export default function PresidentIssueActionScreen() {
                 pointsToServiceHub: true,
                 clientVersion: issue.version,
             });
-            Alert.alert('Marked Out of Scope', 'Residents notified with a link to ServiceHub.');
+            Alert.alert(t('Marked Out of Scope'), t('Residents notified with a link to ServiceHub.'));
             router.back();
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || err.message);
+            Alert.alert(t('Error'), err.response?.data?.error || err.message);
         }
         finally {
             setSaving(false);
@@ -280,64 +284,64 @@ export default function PresidentIssueActionScreen() {
         <Card.Content>
           <View style={styles.summaryHeader}>
             <Text style={styles.summaryId}>#{issue.clusterNumber}</Text>
-            <Chip style={styles.statusChip}>{issue.status}</Chip>
-            <Chip style={styles.prioChip}>{issue.priorityLevel} ({issue.priorityScore})</Chip>
+            <Chip style={styles.statusChip}>{t(issue.status)}</Chip>
+            <Chip style={styles.prioChip}>{t(issue.priorityLevel)} ({issue.priorityScore})</Chip>
           </View>
           <Text style={styles.summaryTitle}>{issue.title}</Text>
-          <Text style={styles.versionTag}>Version: v{issue.version} (Optimistic Locking Guard)</Text>
+          <Text style={styles.versionTag}>{t('Version: v{{version}} (Optimistic Locking Guard)', { version: issue.version })}</Text>
         </Card.Content>
       </Card>
 
       
       <SegmentedButtons value={activeTab} onValueChange={v => setActiveTab(v)} buttons={[
-            { value: 'contact', label: '1. Contact' },
-            { value: 'wip', label: '2. WIP' },
-            { value: 'solve', label: '3. Solved' },
-            { value: 'cost', label: '4. Cost' },
-            { value: 'admin', label: 'Admin' },
+            { value: 'contact', label: t('1. Contact') },
+            { value: 'wip', label: t('2. WIP') },
+            { value: 'solve', label: t('3. Solved') },
+            { value: 'cost', label: t('4. Cost') },
+            { value: 'admin', label: t('Admin') },
         ]} style={styles.segButtons}/>
 
       
       {activeTab === 'contact' && (<Card style={styles.formCard} mode="elevated">
           <Card.Content>
-            <Text style={styles.formTitle}>📞 Step 3: Contact Vendor</Text>
+            <Text style={styles.formTitle}>{t('📞 Step 3: Contact Vendor')}</Text>
             <Text style={styles.formSub}>
-              Selecting a vendor and marking CONTACTED removes this issue from your &quot;Needs Action&quot; list.
+              {t('Selecting a vendor and marking CONTACTED removes this issue from your "Needs Action" list.')}
             </Text>
 
             
-            <Text style={styles.fieldLabel}>Suggested Vendors ({issue.category})</Text>
+            <Text style={styles.fieldLabel}>{t('Suggested Vendors ({{category}})', { category: t(issue.category) })}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.vendorScroll}>
               {suggestedVendors.map((v, i) => (<TouchableOpacity key={i} style={[
                     styles.vendorCardOption,
                     selectedVendorId === v.id && styles.vendorCardSelected,
                 ]} onPress={() => handleSelectVendor(v)}>
                   <Text style={styles.vendorCardName}>{v.name}</Text>
-                  <Text style={styles.vendorCardTrade}>{v.trade} • {v.source === 'SERVICE_HUB' ? 'ServiceHub' : 'Local'}</Text>
-                  <Text style={styles.vendorCardRating}>⭐ {v.rating} ({v.jobsCompleted} jobs)</Text>
+                  <Text style={styles.vendorCardTrade}>{v.trade} • {v.source === 'SERVICE_HUB' ? t('ServiceHub') : t('Local')}</Text>
+                  <Text style={styles.vendorCardRating}>⭐ {v.rating} ({t('{{count}} jobs', { count: v.jobsCompleted })})</Text>
                   <Text style={styles.vendorCardPhone}>📞 {v.phone}</Text>
                 </TouchableOpacity>))}
             </ScrollView>
 
             <Divider style={styles.divider}/>
 
-            <TextInput label="Vendor Name *" value={vendorName} onChangeText={setVendorName} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Vendor Name *')} value={vendorName} onChangeText={setVendorName} mode="outlined" style={styles.input}/>
 
-            <TextInput label="Vendor Phone Number *" value={vendorPhone} onChangeText={t => {
-                setVendorPhone(t);
-                runClashCheck(t, visitDate);
+            <TextInput label={t('Vendor Phone Number *')} value={vendorPhone} onChangeText={val => {
+                setVendorPhone(val);
+                runClashCheck(val, visitDate);
             }} mode="outlined" keyboardType="phone-pad" style={styles.input}/>
 
-            <TextInput label="Trade / Specialty *" value={vendorTrade} onChangeText={setVendorTrade} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Trade / Specialty *')} value={vendorTrade} onChangeText={setVendorTrade} mode="outlined" style={styles.input}/>
 
-            <TextInput label="Scheduled Visit Date (YYYY-MM-DD)" value={visitDate} onChangeText={d => {
+            <TextInput label={t('Scheduled Visit Date (YYYY-MM-DD)')} value={visitDate} onChangeText={d => {
                 setVisitDate(d);
                 runClashCheck(vendorPhone, d);
             }} mode="outlined" style={styles.input}/>
 
-            <TextInput label="Expected Completion Date (YYYY-MM-DD)" value={expectedCompletion} onChangeText={setExpectedCompletion} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Expected Completion Date (YYYY-MM-DD)')} value={expectedCompletion} onChangeText={setExpectedCompletion} mode="outlined" style={styles.input}/>
 
-            <TextInput label="Instructions / Notes for Vendor" value={contactNotes} onChangeText={setContactNotes} mode="outlined" multiline numberOfLines={2} style={styles.input}/>
+            <TextInput label={t('Instructions / Notes for Vendor')} value={contactNotes} onChangeText={setContactNotes} mode="outlined" multiline numberOfLines={2} style={styles.input}/>
 
             
             {clashWarning && (<Card style={styles.warningCard} mode="contained">
@@ -348,12 +352,12 @@ export default function PresidentIssueActionScreen() {
 
             
             {issue.assignedVendors?.length > 0 && (<View style={styles.switchRow}>
-                <Text style={styles.switchLabel}>Explicitly add another vendor to this job</Text>
+                <Text style={styles.switchLabel}>{t('Explicitly add another vendor to this job')}</Text>
                 <Switch value={allowAdditionalVendor} onValueChange={setAllowAdditionalVendor}/>
               </View>)}
 
             <Button mode="contained" onPress={handleMarkContacted} loading={saving} disabled={saving} style={styles.actionBtn}>
-              Mark Contacted (Move Out of Needs Action)
+              {t('Mark Contacted (Move Out of Needs Action)')}
             </Button>
           </Card.Content>
         </Card>)}
@@ -361,15 +365,15 @@ export default function PresidentIssueActionScreen() {
       
       {activeTab === 'wip' && (<Card style={styles.formCard} mode="elevated">
           <Card.Content>
-            <Text style={styles.formTitle}>🔨 Step 4: Work In Progress</Text>
-            <Text style={styles.formSub}>Add progress updates, notes, and photos from the site.</Text>
+            <Text style={styles.formTitle}>{t('🔨 Step 4: Work In Progress')}</Text>
+            <Text style={styles.formSub}>{t('Add progress updates, notes, and photos from the site.')}</Text>
 
-            <TextInput label="Progress Note *" value={wipNote} onChangeText={setWipNote} multiline numberOfLines={3} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Progress Note *')} value={wipNote} onChangeText={setWipNote} multiline numberOfLines={3} mode="outlined" style={styles.input}/>
 
-            <Text style={styles.fieldLabel}>Site Photos: {wipPhotos.length} attached</Text>
+            <Text style={styles.fieldLabel}>{t('Site Photos: {{count}} attached', { count: wipPhotos.length })}</Text>
 
             <Button mode="contained" onPress={handleStartWip} loading={saving} disabled={saving} style={styles.actionBtn}>
-              Update to WORK IN PROGRESS
+              {t('Update to WORK IN PROGRESS')}
             </Button>
           </Card.Content>
         </Card>)}
@@ -377,18 +381,18 @@ export default function PresidentIssueActionScreen() {
       
       {activeTab === 'solve' && (<Card style={styles.formCard} mode="elevated">
           <Card.Content>
-            <Text style={styles.formTitle}>✅ Step 5: Mark Solved</Text>
-            <Text style={styles.formSub}>Upload after photos to prove the repair is complete.</Text>
+            <Text style={styles.formTitle}>{t('✅ Step 5: Mark Solved')}</Text>
+            <Text style={styles.formSub}>{t('Upload after photos to prove the repair is complete.')}</Text>
 
-            <TextInput label="Completion Note" value={solvedNote} onChangeText={setSolvedNote} multiline numberOfLines={3} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Completion Note')} value={solvedNote} onChangeText={setSolvedNote} multiline numberOfLines={3} mode="outlined" style={styles.input}/>
 
-            <Text style={styles.fieldLabel}>After Photos (Required) *</Text>
+            <Text style={styles.fieldLabel}>{t('After Photos (Required) *')}</Text>
             <Chip icon="camera" style={styles.chipUploaded}>
-              {solvedPhotos.length} After photo(s) ready
+              {t('{{count}} After photo(s) ready', { count: solvedPhotos.length })}
             </Chip>
 
             <Button mode="contained" onPress={handleMarkSolved} loading={saving} disabled={saving} style={[styles.actionBtn, { backgroundColor: '#16A34A' }]}>
-              Mark Issue Solved
+              {t('Mark Issue Solved')}
             </Button>
           </Card.Content>
         </Card>)}
@@ -396,14 +400,14 @@ export default function PresidentIssueActionScreen() {
       
       {activeTab === 'cost' && (<Card style={styles.formCard} mode="elevated">
           <Card.Content>
-            <Text style={styles.formTitle}>💰 Step 6: Cost & Payment</Text>
-            <Text style={styles.formSub}>Transparent accounting visible to all residents.</Text>
+            <Text style={styles.formTitle}>{t('💰 Step 6: Cost & Payment')}</Text>
+            <Text style={styles.formSub}>{t('Transparent accounting visible to all residents.')}</Text>
 
-            <TextInput label="Vendor Service Charges (Rs.) *" value={serviceChargeRs} onChangeText={setServiceChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Vendor Service Charges (Rs.) *')} value={serviceChargeRs} onChangeText={setServiceChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
 
-            <TextInput label="New Goods / Spare Parts (Rs.)" value={partsChargeRs} onChangeText={setPartsChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
+            <TextInput label={t('New Goods / Spare Parts (Rs.)')} value={partsChargeRs} onChangeText={setPartsChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
 
-            <TextInput label="Other Charges (Rs.)" value={otherChargeRs} onChangeText={setOtherChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Other Charges (Rs.)')} value={otherChargeRs} onChangeText={setOtherChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
 
             {costWarning && (<Card style={styles.warningCard} mode="contained">
                 <Card.Content>
@@ -413,22 +417,22 @@ export default function PresidentIssueActionScreen() {
 
             <Divider style={styles.divider}/>
 
-            <Text style={styles.fieldLabel}>Payment Mode</Text>
+            <Text style={styles.fieldLabel}>{t('Payment Mode')}</Text>
             <RadioButton.Group onValueChange={v => setPaymentMode(v)} value={paymentMode}>
               <View style={styles.radioRow}>
                 <RadioButton value="UPI"/>
-                <Text style={styles.radioText}>UPI</Text>
+                <Text style={styles.radioText}>{t('UPI')}</Text>
                 <RadioButton value="CASH"/>
-                <Text style={styles.radioText}>Cash</Text>
+                <Text style={styles.radioText}>{t('Cash')}</Text>
                 <RadioButton value="BANK_TRANSFER"/>
-                <Text style={styles.radioText}>Bank Transfer</Text>
+                <Text style={styles.radioText}>{t('Bank Transfer')}</Text>
               </View>
             </RadioButton.Group>
 
-            <TextInput label="Payment Reference / Transaction ID" value={paymentRef} onChangeText={setPaymentRef} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Payment Reference / Transaction ID')} value={paymentRef} onChangeText={setPaymentRef} mode="outlined" style={styles.input}/>
 
             <Button mode="contained" onPress={handleRecordCostAndPayment} loading={saving} disabled={saving} style={[styles.actionBtn, { backgroundColor: '#059669' }]}>
-              Record Cost & Mark Paid
+              {t('Record Cost & Mark Paid')}
             </Button>
           </Card.Content>
         </Card>)}
@@ -438,19 +442,19 @@ export default function PresidentIssueActionScreen() {
           
           <Card style={styles.formCard} mode="elevated">
             <Card.Content>
-              <Text style={styles.formTitle}>⚡ Override AI Priority</Text>
+              <Text style={styles.formTitle}>{t('⚡ Override AI Priority')}</Text>
               <View style={styles.prioRow}>
                 {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(p => (<Chip key={p} selected={overrideLevel === p} onPress={() => setOverrideLevel(p)} style={styles.prioChipItem}>
-                    {p}
+                    {t(p)}
                   </Chip>))}
               </View>
 
-              <TextInput label="Custom Priority Score (0 - 100)" value={overrideScore} onChangeText={setOverrideScore} keyboardType="numeric" mode="outlined" style={styles.input}/>
+              <TextInput label={t('Custom Priority Score (0 - 100)')} value={overrideScore} onChangeText={setOverrideScore} keyboardType="numeric" mode="outlined" style={styles.input}/>
 
-              <TextInput label="Reason for Override *" value={overrideReason} onChangeText={setOverrideReason} mode="outlined" style={styles.input}/>
+              <TextInput label={t('Reason for Override *')} value={overrideReason} onChangeText={setOverrideReason} mode="outlined" style={styles.input}/>
 
               <Button mode="contained" onPress={handleOverridePriority} loading={saving} disabled={saving} style={styles.actionBtn}>
-                Save Priority Override
+                {t('Save Priority Override')}
               </Button>
             </Card.Content>
           </Card>
@@ -458,15 +462,15 @@ export default function PresidentIssueActionScreen() {
           
           <Card style={[styles.formCard, { marginTop: 12 }]} mode="elevated">
             <Card.Content>
-              <Text style={styles.formTitle}>🚫 Mark Out of Society Scope</Text>
+              <Text style={styles.formTitle}>{t('🚫 Mark Out of Society Scope')}</Text>
               <Text style={styles.formSub}>
-                Rejects flat-internal issues and directs residents to ServiceHub providers.
+                {t('Rejects flat-internal issues and directs residents to ServiceHub providers.')}
               </Text>
 
-              <TextInput label="Reason for marking out of scope *" value={outOfScopeReason} onChangeText={setOutOfScopeReason} multiline numberOfLines={2} mode="outlined" style={styles.input}/>
+              <TextInput label={t('Reason for marking out of scope *')} value={outOfScopeReason} onChangeText={setOutOfScopeReason} multiline numberOfLines={2} mode="outlined" style={styles.input}/>
 
               <Button mode="contained" onPress={handleMarkOutOfScope} loading={saving} disabled={saving} style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}>
-                Mark Out of Scope
+                {t('Mark Out of Scope')}
               </Button>
             </Card.Content>
           </Card>

@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Activi
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { logManualVisitor, searchFlatPresence } from '../../../src/services/society-help';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 export default function GuardManualLogScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const [visitorType, setVisitorType] = useState('VISITOR');
     const [visitorName, setVisitorName] = useState('');
@@ -33,7 +35,7 @@ export default function GuardManualLogScreen() {
                 const item = res.data[0];
                 setFlatStatus(item.status || 'PRESENT');
                 if (item.status === 'NOT_PRESENT') {
-                    setPresenceAlert(`⚠️ NOBODY AT HOME in Flat ${code} since ${item.lastUpdated || 'recently'}`);
+                    setPresenceAlert(t('⚠️ NOBODY AT HOME in Flat {{code}} since {{time}}', { code, time: item.lastUpdated || t('recently') }));
                     if (visitorType === 'DELIVERY') {
                         setAcceptedParcelAtGate(true);
                     }
@@ -55,20 +57,20 @@ export default function GuardManualLogScreen() {
     };
     const handleSave = async () => {
         if (!visitorName.trim()) {
-            Alert.alert('Required', 'Please enter visitor or delivery agent name.');
+            Alert.alert(t('Required'), t('Please enter visitor or delivery agent name.'));
             return;
         }
         if (!flatCode.trim()) {
-            Alert.alert('Required', 'Please enter flat number.');
+            Alert.alert(t('Required'), t('Please enter flat number.'));
             return;
         }
         if (flatStatus === 'NOT_PRESENT') {
             if (visitorType === 'VISITOR') {
-                Alert.alert('Entry Denied', `Nobody is at home in Flat ${flatCode}. Visitors are strictly not permitted when resident is away!`);
+                Alert.alert(t('Entry Denied'), t('Nobody is at home in Flat {{flatCode}}. Visitors are strictly not permitted when resident is away!', { flatCode }));
                 return;
             }
             else if (visitorType === 'DELIVERY' && !acceptedParcelAtGate) {
-                Alert.alert('Action Required', `Resident is away from Flat ${flatCode}. Delivery agent cannot go up. Please toggle "Accept Parcel at Gate" to receive the parcel on behalf of resident.`);
+                Alert.alert(t('Action Required'), t('Resident is away from Flat {{flatCode}}. Delivery agent cannot go up. Please toggle "Accept Parcel at Gate" to receive the parcel on behalf of resident.', { flatCode }));
                 return;
             }
         }
@@ -88,24 +90,24 @@ export default function GuardManualLogScreen() {
             });
             const entry = res.data;
             if (entry.status === 'DENIED') {
-                Alert.alert('Entry Denied', entry.deniedReason || 'Entry not allowed.');
+                Alert.alert(t('Entry Denied'), entry.deniedReason || t('Entry not allowed.'));
             }
             else {
-                Alert.alert('Visitor Logged', `${visitorName} logged successfully for Flat ${flatCode}. Added to Currently Inside.`);
+                Alert.alert(t('Visitor Logged'), t('{{visitorName}} logged successfully for Flat {{flatCode}}. Added to Currently Inside.', { visitorName, flatCode }));
                 router.push('/(app)/guard/currently-inside');
             }
         }
         catch (err) {
-            Alert.alert('Save Failed', err.response?.data?.error || 'Failed to log visitor.');
+            Alert.alert(t('Save Failed'), err.response?.data?.error || t('Failed to log visitor.'));
         }
         finally {
             setSaving(false);
         }
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.screenTitle}>Gate Visitor Notepad</Text>
+      <Text style={styles.screenTitle}>{t('Gate Visitor Notepad')}</Text>
       <Text style={styles.screenSubtitle}>
-        Manual entry for visitors and delivery agents. Current in-time auto-stamped.
+        {t('Manual entry for visitors and delivery agents. Current in-time auto-stamped.')}
       </Text>
 
       
@@ -119,7 +121,7 @@ export default function GuardManualLogScreen() {
             styles.toggleBtnText,
             visitorType === 'VISITOR' && styles.toggleBtnTextActive,
         ]}>
-            Visitor / Guest
+            {t('Visitor / Guest')}
           </Text>
         </TouchableOpacity>
 
@@ -133,14 +135,14 @@ export default function GuardManualLogScreen() {
             styles.toggleBtnText,
             visitorType === 'DELIVERY' && styles.toggleBtnTextActive,
         ]}>
-            Delivery Agent
+            {t('Delivery Agent')}
           </Text>
         </TouchableOpacity>
       </View>
 
       
       {visitorType === 'DELIVERY' ? (<View style={styles.formGroup}>
-          <Text style={styles.label}>Delivery Company</Text>
+          <Text style={styles.label}>{t('Delivery Company')}</Text>
           <View style={styles.chipRow}>
             {['Amazon', 'Flipkart', 'Swiggy', 'Zomato', 'Blinkit', 'Courier / Other'].map((co) => (<TouchableOpacity key={co} style={[
                     styles.chip,
@@ -150,7 +152,7 @@ export default function GuardManualLogScreen() {
                     styles.chipText,
                     deliveryCompany === co && styles.chipTextActive,
                 ]}>
-                    {co}
+                    {t(co)}
                   </Text>
                 </TouchableOpacity>))}
           </View>
@@ -159,24 +161,24 @@ export default function GuardManualLogScreen() {
       
       <View style={styles.formGroup}>
         <Text style={styles.label}>
-          {visitorType === 'DELIVERY' ? 'Delivery Agent Name *' : 'Visitor Name *'}
+          {visitorType === 'DELIVERY' ? t('Delivery Agent Name *') : t('Visitor Name *')}
         </Text>
-        <TextInput style={styles.input} placeholder="e.g. Ramesh Kumar" value={visitorName} onChangeText={setVisitorName}/>
+        <TextInput style={styles.input} placeholder={t('e.g. Ramesh Kumar')} value={visitorName} onChangeText={setVisitorName}/>
       </View>
 
       
       <View style={styles.formGroup}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={styles.label}>Visiting Flat Number *</Text>
+          <Text style={styles.label}>{t('Visiting Flat Number *')}</Text>
           {checkingPresence ? (<ActivityIndicator size="small" color="#1E3A8A"/>) : flatStatus ? (<Text style={{
                 fontSize: 12,
                 fontWeight: '700',
                 color: flatStatus === 'PRESENT' ? '#16A34A' : '#DC2626',
             }}>
-              {flatStatus === 'PRESENT' ? '● Someone At Home' : '● NOBODY AT HOME'}
+              {flatStatus === 'PRESENT' ? t('● Someone At Home') : t('● NOBODY AT HOME')}
             </Text>) : null}
         </View>
-        <TextInput style={styles.input} placeholder="e.g. A-101, B-202" value={flatCode} onChangeText={(v) => {
+        <TextInput style={styles.input} placeholder={t('e.g. A-101, B-202')} value={flatCode} onChangeText={(v) => {
             setFlatCode(v);
             if (v.length >= 3)
                 checkFlat(v);
@@ -187,11 +189,11 @@ export default function GuardManualLogScreen() {
       {presenceAlert ? (<View style={styles.presenceBox}>
           <MaterialCommunityIcons name="alert-octagon" size={24} color="#DC2626"/>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.presenceTitle}>NOBODY IS AT HOME!</Text>
+            <Text style={styles.presenceTitle}>{t('NOBODY IS AT HOME!')}</Text>
             <Text style={styles.presenceDesc}>
               {visitorType === 'VISITOR'
-                ? 'Entry cannot be permitted. The resident has marked nobody is at home.'
-                : 'Delivery agent CANNOT go up to the flat. Accept parcel at gate instead.'}
+                ? t('Entry cannot be permitted. The resident has marked nobody is at home.')
+                : t('Delivery agent CANNOT go up to the flat. Accept parcel at gate instead.')}
             </Text>
           </View>
         </View>) : null}
@@ -203,9 +205,9 @@ export default function GuardManualLogScreen() {
             ]} onPress={() => setAcceptedParcelAtGate(!acceptedParcelAtGate)}>
           <MaterialCommunityIcons name={acceptedParcelAtGate ? 'checkbox-marked' : 'checkbox-blank-outline'} size={24} color={acceptedParcelAtGate ? '#1E3A8A' : '#64748B'}/>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.gateDropTitle}>Accept Parcel at Gate</Text>
+            <Text style={styles.gateDropTitle}>{t('Accept Parcel at Gate')}</Text>
             <Text style={styles.gateDropSubtitle}>
-              Keep package securely at security desk. Delivery agent will NOT enter society.
+              {t('Keep package securely at security desk. Delivery agent will NOT enter society.')}
             </Text>
           </View>
         </TouchableOpacity>) : null}
@@ -213,24 +215,24 @@ export default function GuardManualLogScreen() {
       
       <View style={styles.row}>
         <View style={[styles.formGroup, { flex: 1 }]}>
-          <Text style={styles.label}>Phone (Optional)</Text>
-          <TextInput style={styles.input} placeholder="10-digit mobile" keyboardType="phone-pad" value={phone} onChangeText={setPhone}/>
+          <Text style={styles.label}>{t('Phone (Optional)')}</Text>
+          <TextInput style={styles.input} placeholder={t('10-digit mobile')} keyboardType="phone-pad" value={phone} onChangeText={setPhone}/>
         </View>
         <View style={[styles.formGroup, { flex: 1 }]}>
-          <Text style={styles.label}>Vehicle Number</Text>
-          <TextInput style={styles.input} placeholder="e.g. AP09AB1234" autoCapitalize="characters" value={vehicleNumber} onChangeText={setVehicleNumber}/>
+          <Text style={styles.label}>{t('Vehicle Number')}</Text>
+          <TextInput style={styles.input} placeholder={t('e.g. AP09AB1234')} autoCapitalize="characters" value={vehicleNumber} onChangeText={setVehicleNumber}/>
         </View>
       </View>
 
       
       {visitorType === 'VISITOR' ? (<View style={styles.formGroup}>
-          <Text style={styles.label}>Purpose of Visit</Text>
-          <TextInput style={styles.input} placeholder="e.g. Family visit, dinner, repair" value={purpose} onChangeText={setPurpose}/>
+          <Text style={styles.label}>{t('Purpose of Visit')}</Text>
+          <TextInput style={styles.input} placeholder={t('e.g. Family visit, dinner, repair')} value={purpose} onChangeText={setPurpose}/>
         </View>) : null}
 
       
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Number of People</Text>
+        <Text style={styles.label}>{t('Number of People')}</Text>
         <View style={styles.counterRow}>
           <TouchableOpacity style={styles.counterBtn} onPress={() => setPeopleCount((p) => Math.max(1, p - 1))}>
             <MaterialCommunityIcons name="minus" size={22} color="#1E3A8A"/>
@@ -244,8 +246,8 @@ export default function GuardManualLogScreen() {
 
       
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Guard Notes (Optional)</Text>
-        <TextInput style={styles.input} placeholder="Any observation..." value={notes} onChangeText={setNotes}/>
+        <Text style={styles.label}>{t('Guard Notes (Optional)')}</Text>
+        <TextInput style={styles.input} placeholder={t('Any observation...')} value={notes} onChangeText={setNotes}/>
       </View>
 
       
@@ -255,10 +257,12 @@ export default function GuardManualLogScreen() {
         ]} onPress={handleSave} disabled={saving}>
         {saving ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.submitBtnText}>
             {flatStatus === 'NOT_PRESENT' && visitorType === 'VISITOR'
-                ? 'Block Entry (Nobody Home)'
+                ? t('Block Entry (Nobody Home)')
                 : acceptedParcelAtGate
-                    ? 'Log Gate Parcel (Agent Stays at Gate)'
-                    : `Allow Entry (${peopleCount} Person${peopleCount > 1 ? 's' : ''})`}
+                    ? t('Log Gate Parcel (Agent Stays at Gate)')
+                    : peopleCount > 1
+                        ? t('Allow Entry ({{count}} Persons)', { count: peopleCount })
+                        : t('Allow Entry ({{count}} Person)', { count: peopleCount })}
           </Text>)}
       </TouchableOpacity>
     </ScrollView>);

@@ -4,6 +4,7 @@ import { Text, Button, TextInput, HelperText, Card, IconButton, ActivityIndicato
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { submitOffer, getMyOffer } from '../../../../src/services/offers';
 import { getGroupOrder } from '../../../../src/services/group-orders';
 function formatPaise(p) {
@@ -12,10 +13,10 @@ function formatPaise(p) {
 function emptyTier() {
     return { minQuantity: '', pricePerUnit: '' };
 }
-function validateTierRows(rows, unit) {
+function validateTierRows(rows, unit, t) {
     const errors = [];
     if (rows.length === 0) {
-        errors.push('Add at least one tier');
+        errors.push(t('Add at least one tier'));
         return errors;
     }
     let prevMin = 0;
@@ -24,13 +25,13 @@ function validateTierRows(rows, unit) {
         const min = parseInt(r.minQuantity, 10);
         const price = parseFloat(r.pricePerUnit);
         if (!min || min <= 0)
-            errors.push(`Tier ${i + 1}: min quantity must be a positive integer`);
+            errors.push(t('Tier {{index}}: min quantity must be a positive integer', { index: i + 1 }));
         else if (min <= prevMin)
-            errors.push(`Tier ${i + 1}: min quantity must be greater than tier ${i}`);
+            errors.push(t('Tier {{index}}: min quantity must be greater than tier {{prev}}', { index: i + 1, prev: i }));
         if (!price || price <= 0)
-            errors.push(`Tier ${i + 1}: price must be positive`);
+            errors.push(t('Tier {{index}}: price must be positive', { index: i + 1 }));
         else if (price >= prevPrice)
-            errors.push(`Tier ${i + 1}: price must be lower than tier ${i} (bulk discount)`);
+            errors.push(t('Tier {{index}}: price must be lower than tier {{prev}} (bulk discount)', { index: i + 1, prev: i }));
         if (min > 0)
             prevMin = min;
         if (price > 0)
@@ -39,6 +40,7 @@ function validateTierRows(rows, unit) {
     return errors;
 }
 export default function SubmitOfferScreen() {
+    const { t } = useTranslation();
     const { orderId } = useLocalSearchParams();
     const queryClient = useQueryClient();
     const [tiers, setTiers] = useState([emptyTier()]);
@@ -81,24 +83,24 @@ export default function SubmitOfferScreen() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['my-offer', orderId] });
-            Alert.alert('Done', 'Your offer has been submitted.', [
-                { text: 'OK', onPress: () => router.back() },
+            Alert.alert(t('Done'), t('Your offer has been submitted.'), [
+                { text: t('OK'), onPress: () => router.back() },
             ]);
         },
         onError: (err) => {
             const msg = err?.response?.data?.message ??
-                'Failed to submit offer.';
-            Alert.alert('Error', msg);
+                t('Failed to submit offer.');
+            Alert.alert(t('Error'), msg);
         },
     });
     const handleSubmit = () => {
-        const errs = validateTierRows(tiers, orderData?.order.unit ?? 'unit');
+        const errs = validateTierRows(tiers, orderData?.order.unit ?? 'unit', t);
         const days = parseInt(deliveryDays, 10);
         let dErr = '';
         if (!days || days < 1)
-            dErr = 'At least 1 day';
+            dErr = t('At least 1 day');
         else if (days > 60)
-            dErr = 'Maximum 60 days';
+            dErr = t('Maximum 60 days');
         setTierErrors(errs);
         setDeliveryError(dErr);
         if (errs.length > 0 || dErr)
@@ -116,29 +118,29 @@ export default function SubmitOfferScreen() {
     return (<SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text variant="headlineSmall" style={styles.heading}>
-          {hasExisting ? 'Update Offer' : 'Submit Offer'}
+          {hasExisting ? t('Update Offer') : t('Submit Offer')}
         </Text>
         {orderData?.order && (<Text variant="bodyMedium" style={styles.sub}>
-            For: {orderData.order.productName} · Demand: {orderData.order.totalDemandedQuantity} {unit}
+            {t('For: {{productName}} · Demand: {{qty}} {{unit}}', { productName: orderData.order.productName, qty: orderData.order.totalDemandedQuantity, unit })}
           </Text>)}
 
         
-        <Text variant="titleSmall" style={styles.section}>Price Tiers</Text>
+        <Text variant="titleSmall" style={styles.section}>{t('Price Tiers')}</Text>
         <Text variant="bodySmall" style={styles.hint}>
-          More units = lower price. Each tier applies when total demand reaches the minimum.
+          {t('More units = lower price. Each tier applies when total demand reaches the minimum.')}
         </Text>
         {tiers.map((tier, i) => (<Card key={i} style={styles.tierCard} mode="outlined">
             <Card.Content>
               <View style={styles.tierHeader}>
-                <Text variant="labelMedium" style={styles.tierLabel}>Tier {i + 1}</Text>
+                <Text variant="labelMedium" style={styles.tierLabel}>{t('Tier {{index}}', { index: i + 1 })}</Text>
                 {tiers.length > 1 && (<IconButton icon="close" size={16} onPress={() => removeTier(i)}/>)}
               </View>
               <View style={styles.tierRow}>
                 <View style={styles.flex1}>
-                  <TextInput label={`Min qty (${unit})`} value={tier.minQuantity} onChangeText={(v) => updateTier(i, 'minQuantity', v.replace(/[^0-9]/g, ''))} mode="outlined" keyboardType="number-pad" dense style={styles.input}/>
+                  <TextInput label={t('Min qty ({{unit}})', { unit })} value={tier.minQuantity} onChangeText={(v) => updateTier(i, 'minQuantity', v.replace(/[^0-9]/g, ''))} mode="outlined" keyboardType="number-pad" dense style={styles.input}/>
                 </View>
                 <View style={[styles.flex1, styles.ml8]}>
-                  <TextInput label="Price / unit (₹)" value={tier.pricePerUnit} onChangeText={(v) => updateTier(i, 'pricePerUnit', v.replace(/[^0-9.]/g, ''))} mode="outlined" keyboardType="decimal-pad" dense style={styles.input}/>
+                  <TextInput label={t('Price / unit (₹)')} value={tier.pricePerUnit} onChangeText={(v) => updateTier(i, 'pricePerUnit', v.replace(/[^0-9.]/g, ''))} mode="outlined" keyboardType="decimal-pad" dense style={styles.input}/>
                 </View>
               </View>
             </Card.Content>
@@ -149,20 +151,20 @@ export default function SubmitOfferScreen() {
           </View>)}
 
         <Button mode="outlined" onPress={addTier} icon="plus" style={styles.addTierBtn}>
-          Add Tier
+          {t('Add Tier')}
         </Button>
 
         
-        <Text variant="titleSmall" style={styles.section}>Delivery</Text>
-        <TextInput label="Estimated delivery (days after confirmation)" value={deliveryDays} onChangeText={(v) => { setDeliveryDays(v.replace(/[^0-9]/g, '')); setDeliveryError(''); }} mode="outlined" keyboardType="number-pad" error={!!deliveryError} style={styles.input}/>
+        <Text variant="titleSmall" style={styles.section}>{t('Delivery')}</Text>
+        <TextInput label={t('Estimated delivery (days after confirmation)')} value={deliveryDays} onChangeText={(v) => { setDeliveryDays(v.replace(/[^0-9]/g, '')); setDeliveryError(''); }} mode="outlined" keyboardType="number-pad" error={!!deliveryError} style={styles.input}/>
         <HelperText type="error" visible={!!deliveryError}>{deliveryError}</HelperText>
 
         
-        <Text variant="titleSmall" style={styles.section}>Note (optional)</Text>
-        <TextInput label="Additional note for the society" value={note} onChangeText={setNote} mode="outlined" multiline numberOfLines={3} style={styles.input}/>
+        <Text variant="titleSmall" style={styles.section}>{t('Note (optional)')}</Text>
+        <TextInput label={t('Additional note for the society')} value={note} onChangeText={setNote} mode="outlined" multiline numberOfLines={3} style={styles.input}/>
 
         <Button mode="contained" onPress={handleSubmit} loading={mutation.isPending} disabled={mutation.isPending} style={styles.submitBtn} contentStyle={styles.submitBtnContent}>
-          {hasExisting ? 'Update Offer' : 'Submit Offer'}
+          {hasExisting ? t('Update Offer') : t('Submit Offer')}
         </Button>
       </ScrollView>
     </SafeAreaView>);

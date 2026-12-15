@@ -4,7 +4,9 @@ import { Card, Text, Button, Chip, Divider, TextInput, Dialog, Portal, ActivityI
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getVerificationQueue } from '../../../../src/services/service-hub-admin';
 import { reviewProvider } from '../../../../src/services/service-hub-providers';
+import { useTranslation } from 'react-i18next';
 export default function VerificationQueueScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const [rejectDialogVisible, setRejectDialogVisible] = useState(false);
     const [selectedProviderId, setSelectedProviderId] = useState(null);
@@ -25,19 +27,19 @@ export default function VerificationQueueScreen() {
             setRejectNote('');
             setSelectedProviderId(null);
             queryClient.invalidateQueries({ queryKey: ['admin-verification-queue'] });
-            Alert.alert('Status Updated', vars.decision === 'APPROVE'
-                ? 'Provider has been approved and awarded the "Verified by President" badge!'
-                : 'Provider application has been rejected with feedback.');
+            Alert.alert(t('Status Updated'), vars.decision === 'APPROVE'
+                ? t('Provider has been approved and awarded the "Verified by President" badge!')
+                : t('Provider application has been rejected with feedback.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message || err.message);
+            Alert.alert(t('Error'), err.response?.data?.message || err.message);
         },
     });
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>Provider Verification Queue</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('Provider Verification Queue')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Review documents and issue verified credentials. Seekers only see verified providers.
+          {t('Review documents and issue verified credentials. Seekers only see verified providers.')}
         </Text>
       </View>
 
@@ -46,10 +48,10 @@ export default function VerificationQueueScreen() {
       {!isLoading && queue.length === 0 && (<Card style={styles.card} mode="outlined">
           <Card.Content style={{ alignItems: 'center', paddingVertical: 32 }}>
             <Text variant="titleMedium" style={{ fontWeight: '600', color: '#757575' }}>
-              ✓ Verification Queue is Clear
+              {t('✓ Verification Queue is Clear')}
             </Text>
             <Text variant="bodySmall" style={{ color: '#9E9E9E', marginTop: 4 }}>
-              No providers waiting for verification approval.
+              {t('No providers waiting for verification approval.')}
             </Text>
           </Card.Content>
         </Card>)}
@@ -62,33 +64,33 @@ export default function VerificationQueueScreen() {
                 <View>
                   <Text variant="titleMedium" style={{ fontWeight: '700' }}>{p.name}</Text>
                   <Text variant="bodySmall" style={{ color: '#616161' }}>
-                    {isNeighbour ? `🏡 Neighbour (Flat ${p.flatCode || 'Resident'})` : `👤 External Outsider (${p.accountType})`}
+                    {isNeighbour ? t('🏡 Neighbour (Flat {{flat}})', { flat: p.flatCode || t('Resident') }) : t('👤 External Outsider ({{type}})', { type: p.accountType })}
                   </Text>
                 </View>
                 <Chip compact style={{ backgroundColor: '#FFF9C4' }}>
-                  Pending Verification
+                  {t('Pending Verification')}
                 </Chip>
               </View>
 
               <Divider />
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={styles.label}>Category:</Text>
+                <Text variant="bodySmall" style={styles.label}>{t('Category:')}</Text>
                 <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{p.categorySlug}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={styles.label}>Phone:</Text>
+                <Text variant="bodySmall" style={styles.label}>{t('Phone:')}</Text>
                 <Text variant="bodyMedium">{p.phone}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={styles.label}>Experience:</Text>
-                <Text variant="bodyMedium">{p.experienceYears || 0} years</Text>
+                <Text variant="bodySmall" style={styles.label}>{t('Experience:')}</Text>
+                <Text variant="bodyMedium">{t('{{years}} years', { years: p.experienceYears || 0 })}</Text>
               </View>
 
               <Text variant="bodySmall" style={{ color: '#424242' }}>
-                Bio: {p.bio || 'No bio provided'}
+                {t('Bio: {{bio}}', { bio: p.bio || t('No bio provided') })}
               </Text>
 
               {p.optionsOffered && p.optionsOffered.length > 0 && (<View style={styles.optsWrap}>
@@ -100,14 +102,14 @@ export default function VerificationQueueScreen() {
                     setSelectedProviderId(p._id);
                     reviewMutation.mutate({ providerId: p._id, decision: 'APPROVE' });
                 }}>
-                  Approve (Verify)
+                  {t('Approve (Verify)')}
                 </Button>
 
                 <Button mode="outlined" textColor="#D32F2F" compact onPress={() => {
                     setSelectedProviderId(p._id);
                     setRejectDialogVisible(true);
                 }}>
-                  Reject with Note
+                  {t('Reject with Note')}
                 </Button>
               </View>
             </Card.Content>
@@ -117,15 +119,15 @@ export default function VerificationQueueScreen() {
       
       <Portal>
         <Dialog visible={rejectDialogVisible} onDismiss={() => setRejectDialogVisible(false)}>
-          <Dialog.Title>Reject Provider Application</Dialog.Title>
+          <Dialog.Title>{t('Reject Provider Application')}</Dialog.Title>
           <Dialog.Content style={{ gap: 10 }}>
             <Text variant="bodySmall">
-              Explain what documents or corrections are required. The provider can re-upload.
+              {t('Explain what documents or corrections are required. The provider can re-upload.')}
             </Text>
-            <TextInput label="Rejection Reason / Note" value={rejectNote} onChangeText={setRejectNote} mode="outlined" multiline numberOfLines={3} placeholder="e.g. Please provide clear address proof or police clearance letter..."/>
+            <TextInput label={t('Rejection Reason / Note')} value={rejectNote} onChangeText={setRejectNote} mode="outlined" multiline numberOfLines={3} placeholder={t('e.g. Please provide clear address proof or police clearance letter...')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setRejectDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setRejectDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" buttonColor="#D32F2F" loading={reviewMutation.isPending} disabled={!rejectNote.trim()} onPress={() => {
             if (selectedProviderId) {
                 reviewMutation.mutate({
@@ -135,7 +137,7 @@ export default function VerificationQueueScreen() {
                 });
             }
         }}>
-              Confirm Rejection
+              {t('Confirm Rejection')}
             </Button>
           </Dialog.Actions>
         </Dialog>

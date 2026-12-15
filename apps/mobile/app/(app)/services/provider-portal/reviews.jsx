@@ -4,7 +4,9 @@ import { Card, Text, Button, Divider, ActivityIndicator } from 'react-native-pap
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProviderReviews, reportReviewAbuse } from '../../../../src/services/service-hub-reviews';
 import { useAuthStore } from '../../../../src/store/auth';
+import { useTranslation } from 'react-i18next';
 export default function ProviderReviewsScreen() {
+    const { t } = useTranslation();
     const user = useAuthStore((s) => s.user);
     const queryClient = useQueryClient();
     const { data: reviews = [], isLoading } = useQuery({
@@ -22,14 +24,14 @@ export default function ProviderReviewsScreen() {
             return reportReviewAbuse(reviewId, reason);
         },
         onSuccess: () => {
-            Alert.alert('Reported', 'The review has been flagged and escalated to the Society President for inspection.');
+            Alert.alert(t('Reported'), t('The review has been flagged and escalated to the Society President for inspection.'));
         },
     });
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>Customer Reviews</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('Customer Reviews')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Ratings and feedback given by apartment residents
+          {t('Ratings and feedback given by apartment residents')}
         </Text>
       </View>
 
@@ -37,7 +39,7 @@ export default function ProviderReviewsScreen() {
 
       {!isLoading && reviews.length === 0 && (<Card style={styles.card} mode="outlined">
           <Card.Content style={{ alignItems: 'center', paddingVertical: 32 }}>
-            <Text variant="bodyMedium" style={{ color: '#757575' }}>No reviews received yet.</Text>
+            <Text variant="bodyMedium" style={{ color: '#757575' }}>{t('No reviews received yet.')}</Text>
           </Card.Content>
         </Card>)}
 
@@ -55,19 +57,19 @@ export default function ProviderReviewsScreen() {
             {r.comment ? (<Text variant="bodyMedium" style={{ color: '#212121' }}>{r.comment}</Text>) : null}
 
             <View style={styles.ratingsRow}>
-              {r.punctualityRating && (<Text variant="labelSmall" style={styles.subScore}>Punctuality: {r.punctualityRating}★</Text>)}
-              {r.qualityRating && (<Text variant="labelSmall" style={styles.subScore}>Quality: {r.qualityRating}★</Text>)}
-              {r.behaviourRating && (<Text variant="labelSmall" style={styles.subScore}>Behaviour: {r.behaviourRating}★</Text>)}
+              {r.punctualityRating && (<Text variant="labelSmall" style={styles.subScore}>{t('Punctuality: {{rating}}★', { rating: r.punctualityRating })}</Text>)}
+              {r.qualityRating && (<Text variant="labelSmall" style={styles.subScore}>{t('Quality: {{rating}}★', { rating: r.qualityRating })}</Text>)}
+              {r.behaviourRating && (<Text variant="labelSmall" style={styles.subScore}>{t('Behaviour: {{rating}}★', { rating: r.behaviourRating })}</Text>)}
             </View>
 
             <Divider style={{ marginVertical: 4 }}/>
 
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
               <Button mode="text" textColor="#D32F2F" compact onPress={() => {
-                Alert.alert('Report Abusive Review', 'Report this review to the Society President for review manipulation or abusive language?', [
-                    { text: 'Cancel' },
+                Alert.alert(t('Report Abusive Review'), t('Report this review to the Society President for review manipulation or abusive language?'), [
+                    { text: t('Cancel') },
                     {
-                        text: 'Report to President',
+                        text: t('Report to President'),
                         style: 'destructive',
                         onPress: () => reportAbuseMutation.mutate({
                             reviewId: r._id,
@@ -76,7 +78,7 @@ export default function ProviderReviewsScreen() {
                     },
                 ]);
             }}>
-                Report Abuse
+                {t('Report Abuse')}
               </Button>
             </View>
           </Card.Content>

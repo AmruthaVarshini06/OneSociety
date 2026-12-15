@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, 
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getEventsDashboard } from '../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 export default function GuardEventsScreen() {
+    const { t } = useTranslation();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [todayEvents, setTodayEvents] = useState([]);
@@ -28,21 +30,21 @@ export default function GuardEventsScreen() {
                 setRefreshing(true);
                 loadData();
             }}/>}>
-      <Text style={styles.headerTitle}>Society Events & Gatherings</Text>
+      <Text style={styles.headerTitle}>{t('Society Events & Gatherings')}</Text>
       <Text style={styles.headerSubtitle}>
-        Anticipate visitor influx, parking demand, and sound volume limits.
+        {t('Anticipate visitor influx, parking demand, and sound volume limits.')}
       </Text>
 
       
       <View style={styles.sectionHeaderRow}>
         <MaterialCommunityIcons name="calendar-today" size={18} color="#1E3A8A"/>
-        <Text style={styles.sectionTitle}>Today's Active Events ({todayEvents.length})</Text>
+        <Text style={styles.sectionTitle}>{t("Today's Active Events ({{count}})", { count: todayEvents.length })}</Text>
       </View>
 
       {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 20 }}/>) : todayEvents.length > 0 ? (todayEvents.map((ev) => (<View key={ev._id} style={styles.activeCard}>
             <View style={styles.cardTop}>
               <View style={styles.flatBadge}>
-                <Text style={styles.flatBadgeText}>Flat {ev.hostFlatCode}</Text>
+                <Text style={styles.flatBadgeText}>{t('Flat {{flatCode}}', { flatCode: ev.hostFlatCode })}</Text>
               </View>
               <Text style={styles.eventTime}>
                 {ev.dailyTimeFrom} - {ev.dailyTimeTo}
@@ -56,12 +58,12 @@ export default function GuardEventsScreen() {
             <View style={styles.metricsRow}>
               <View style={styles.metricItem}>
                 <MaterialCommunityIcons name="account-group" size={16} color="#1E3A8A"/>
-                <Text style={styles.metricLabel}>Expected Visitors:</Text>
+                <Text style={styles.metricLabel}>{t('Expected Visitors:')}</Text>
                 <Text style={styles.metricVal}>{ev.estimatedVisitors}</Text>
               </View>
               <View style={styles.metricItem}>
                 <MaterialCommunityIcons name="car" size={16} color="#059669"/>
-                <Text style={styles.metricLabel}>Vehicles:</Text>
+                <Text style={styles.metricLabel}>{t('Vehicles:')}</Text>
                 <Text style={styles.metricVal}>{ev.expectedVehicles}</Text>
               </View>
             </View>
@@ -70,37 +72,37 @@ export default function GuardEventsScreen() {
             {ev.hasLoudSound ? (<View style={styles.soundWarning}>
                 <MaterialCommunityIcons name="volume-high" size={16} color="#B45309"/>
                 <Text style={styles.soundText}>
-                  Loud Sound ({ev.loudSoundType || 'Music'}) till {ev.loudSoundEndTime || ev.dailyTimeTo}
+                  {t('Loud Sound ({{type}}) till {{time}}', { type: ev.loudSoundType || t('Music'), time: ev.loudSoundEndTime || ev.dailyTimeTo })}
                 </Text>
               </View>) : null}
 
             {ev.isQuietHoursFlagged ? (<View style={styles.quietFlag}>
                 <MaterialCommunityIcons name="alert" size={16} color="#DC2626"/>
                 <Text style={styles.quietText}>
-                  Quiet Hours Alert: Sound permitted strictly till 10:00 PM!
+                  {t('Quiet Hours Alert: Sound permitted strictly till 10:00 PM!')}
                 </Text>
               </View>) : null}
 
             {ev.presidentNotes ? (<View style={styles.presNote}>
-                <Text style={styles.presNoteTitle}>President Instruction:</Text>
+                <Text style={styles.presNoteTitle}>{t('President Instruction:')}</Text>
                 <Text style={styles.presNoteText}>{ev.presidentNotes}</Text>
               </View>) : null}
           </View>))) : (<View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>No events scheduled for today</Text>
+          <Text style={styles.emptyText}>{t('No events scheduled for today')}</Text>
         </View>)}
 
       
       <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
         <MaterialCommunityIcons name="calendar-clock" size={18} color="#475569"/>
         <Text style={[styles.sectionTitle, { color: '#475569' }]}>
-          Upcoming Events ({upcomingEvents.length})
+          {t('Upcoming Events ({{count}})', { count: upcomingEvents.length })}
         </Text>
       </View>
 
       {upcomingEvents.map((ev) => (<View key={ev._id} style={styles.upcomingCard}>
           <View style={styles.cardTop}>
             <View style={[styles.flatBadge, { backgroundColor: '#F1F5F9' }]}>
-              <Text style={[styles.flatBadgeText, { color: '#475569' }]}>Flat {ev.hostFlatCode}</Text>
+              <Text style={[styles.flatBadgeText, { color: '#475569' }]}>{t('Flat {{flatCode}}', { flatCode: ev.hostFlatCode })}</Text>
             </View>
             <Text style={styles.eventTime}>
               {new Date(ev.startDate).toLocaleDateString([], { month: 'short', day: 'numeric' })}
@@ -108,7 +110,7 @@ export default function GuardEventsScreen() {
           </View>
           <Text style={styles.upcomingTitle}>{ev.title}</Text>
           <Text style={styles.upcomingSub}>
-            {ev.eventType} • ~{ev.estimatedVisitors} visitors • {ev.dailyTimeFrom} - {ev.dailyTimeTo}
+            {t('{{eventType}} • ~{{count}} visitors • {{from}} - {{to}}', { eventType: ev.eventType, count: ev.estimatedVisitors, from: ev.dailyTimeFrom, to: ev.dailyTimeTo })}
           </Text>
         </View>))}
     </ScrollView>);

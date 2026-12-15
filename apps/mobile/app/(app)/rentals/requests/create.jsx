@@ -2,16 +2,19 @@ import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet, Alert, } from 'react-native';
 import { Text, TextInput, Button, Card, HelperText, SegmentedButtons, Chip, } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { createItemRequest } from '../../../../src/services/rental-requests';
 export default function CreateItemRequestScreen() {
-    const [itemName, setItemName] = useState('');
-    const [category, setCategory] = useState('');
-    const [purpose, setPurpose] = useState('');
+    const { t } = useTranslation();
+    const params = useLocalSearchParams();
+    const [itemName, setItemName] = useState(typeof params.itemName === 'string' ? params.itemName : '');
+    const [category, setCategory] = useState(typeof params.category === 'string' ? params.category : '');
+    const [purpose, setPurpose] = useState(typeof params.purpose === 'string' ? params.purpose : '');
     const [neededFrom, setNeededFrom] = useState('');
-    const [durationValue, setDurationValue] = useState('4');
-    const [durationType, setDurationType] = useState('HOURS');
-    const [budgetRs, setBudgetRs] = useState('');
+    const [durationValue, setDurationValue] = useState(typeof params.durationValue === 'string' ? params.durationValue : '4');
+    const [durationType, setDurationType] = useState(typeof params.durationType === 'string' ? params.durationType : 'HOURS');
+    const [budgetRs, setBudgetRs] = useState(typeof params.budgetRs === 'string' ? params.budgetRs : '');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const QUICK_CATEGORIES = [
         'drill', 'ladder', 'suitcase', 'party vessels', 'pressure cooker',
@@ -19,25 +22,25 @@ export default function CreateItemRequestScreen() {
     ];
     const handleSubmit = async () => {
         if (!itemName.trim()) {
-            Alert.alert('Required', 'Please enter the item name you are looking for.');
+            Alert.alert(t('Required'), t('Please enter the item name you are looking for.'));
             return;
         }
         if (!category.trim()) {
-            Alert.alert('Required', 'Please enter or select a category.');
+            Alert.alert(t('Required'), t('Please enter or select a category.'));
             return;
         }
         if (!neededFrom.trim()) {
-            Alert.alert('Required', 'Please enter when you need the item (e.g. 2026-11-25T10:00).');
+            Alert.alert(t('Required'), t('Please enter when you need the item (e.g. 2026-11-25T10:00).'));
             return;
         }
         const dur = parseInt(durationValue, 10);
         if (!dur || dur < 1) {
-            Alert.alert('Required', 'Duration must be at least 1.');
+            Alert.alert(t('Required'), t('Duration must be at least 1.'));
             return;
         }
         const neededDate = new Date(neededFrom.trim());
         if (isNaN(neededDate.getTime())) {
-            Alert.alert('Invalid Date', 'Please enter a valid date and time (e.g. 2026-11-25T10:00).');
+            Alert.alert(t('Invalid Date'), t('Please enter a valid date and time (e.g. 2026-11-25T10:00).'));
             return;
         }
         const budgetPaise = budgetRs.trim()
@@ -54,11 +57,11 @@ export default function CreateItemRequestScreen() {
                 durationType,
                 budgetPaise,
             });
-            Alert.alert('Request Sent!', 'Your item request has been posted to the society. Neighbours will be notified and can respond with offers.', [{ text: 'View Requests', onPress: () => router.replace('/(app)/rentals/requests') }]);
+            Alert.alert(t('Request Sent!'), t('Your item request has been posted to the society. Neighbours will be notified and can respond with offers.'), [{ text: t('View Requests'), onPress: () => router.replace('/(app)/rentals/requests') }]);
         }
         catch (err) {
-            const msg = err instanceof Error ? err.message : 'Failed to submit request';
-            Alert.alert('Error', msg);
+            const msg = err instanceof Error ? err.message : t('Failed to submit request');
+            Alert.alert(t('Error'), msg);
         }
         finally {
             setIsSubmitting(false);
@@ -67,50 +70,50 @@ export default function CreateItemRequestScreen() {
     return (<SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text variant="headlineSmall" style={styles.heading}>
-          Request an Item
+          {t('Request an Item')}
         </Text>
         <Text variant="bodySmall" style={styles.subheading}>
-          Describe what you need. Society neighbours will be notified and can offer to lend it to you.
+          {t('Describe what you need. Society neighbours will be notified and can offer to lend it to you.')}
         </Text>
 
         <Card style={styles.card} mode="outlined">
           <Card.Content style={styles.cardContent}>
             <Text variant="titleMedium" style={styles.sectionHeader}>
-              1. What do you need?
+              {t('1. What do you need?')}
             </Text>
 
-            <TextInput label="Item Name *" value={itemName} onChangeText={setItemName} placeholder="e.g. Telescopic Ladder 12ft" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Item Name *')} value={itemName} onChangeText={setItemName} placeholder={t('e.g. Telescopic Ladder 12ft')} mode="outlined" style={styles.input}/>
 
             <Text variant="bodyMedium" style={{ marginTop: 8, marginBottom: 6, color: '#616161' }}>
-              Category:
+              {t('Category:')}
             </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickCats}>
               {QUICK_CATEGORIES.map((cat) => (<Chip key={cat} selected={category === cat} onPress={() => setCategory(category === cat ? '' : cat)} style={styles.catChip} compact>
-                  {cat}
+                  {t(cat)}
                 </Chip>))}
             </ScrollView>
 
-            <TextInput label="Custom Category (if not above)" value={category} onChangeText={setCategory} placeholder="e.g. projector, tent, embroidery frame" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Custom Category (if not above)')} value={category} onChangeText={setCategory} placeholder={t('e.g. projector, tent, embroidery frame')} mode="outlined" style={styles.input}/>
 
-            <TextInput label="What is it for? (optional)" value={purpose} onChangeText={setPurpose} placeholder="e.g. Painting living room ceiling this weekend" multiline numberOfLines={2} mode="outlined" style={styles.input}/>
+            <TextInput label={t('What is it for? (optional)')} value={purpose} onChangeText={setPurpose} placeholder={t('e.g. Painting living room ceiling this weekend')} multiline numberOfLines={2} mode="outlined" style={styles.input}/>
           </Card.Content>
         </Card>
 
         <Card style={styles.card} mode="outlined">
           <Card.Content style={styles.cardContent}>
             <Text variant="titleMedium" style={styles.sectionHeader}>
-              2. When & How Long?
+              {t('2. When & How Long?')}
             </Text>
 
-            <TextInput label="Needed From (Date & Time) *" value={neededFrom} onChangeText={setNeededFrom} placeholder="e.g. 2026-11-25T10:00" mode="outlined" style={styles.input}/>
-            <HelperText type="info">Format: YYYY-MM-DDTHH:MM (24h)</HelperText>
+            <TextInput label={t('Needed From (Date & Time) *')} value={neededFrom} onChangeText={setNeededFrom} placeholder={t('e.g. 2026-11-25T10:00')} mode="outlined" style={styles.input}/>
+            <HelperText type="info">{t('Format: YYYY-MM-DDTHH:MM (24h)')}</HelperText>
 
             <View style={styles.row}>
-              <TextInput label="Duration *" value={durationValue} onChangeText={setDurationValue} keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
+              <TextInput label={t('Duration *')} value={durationValue} onChangeText={setDurationValue} keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
               <View style={[styles.half, { paddingTop: 6 }]}>
                 <SegmentedButtons value={durationType} onValueChange={(v) => setDurationType(v)} buttons={[
-            { value: 'HOURS', label: 'Hours' },
-            { value: 'DAYS', label: 'Days' },
+            { value: 'HOURS', label: t('Hours') },
+            { value: 'DAYS', label: t('Days') },
         ]}/>
               </View>
             </View>
@@ -120,18 +123,18 @@ export default function CreateItemRequestScreen() {
         <Card style={styles.card} mode="outlined">
           <Card.Content style={styles.cardContent}>
             <Text variant="titleMedium" style={styles.sectionHeader}>
-              3. Budget (optional)
+              {t('3. Budget (optional)')}
             </Text>
 
-            <TextInput label="Max Willing to Pay (₹)" value={budgetRs} onChangeText={setBudgetRs} placeholder="e.g. 200" keyboardType="numeric" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Max Willing to Pay (₹)')} value={budgetRs} onChangeText={setBudgetRs} placeholder={t('e.g. 200')} keyboardType="numeric" mode="outlined" style={styles.input}/>
             <HelperText type="info">
-              Lenders see this as a guide. The actual agreed price comes from their offer.
+              {t('Lenders see this as a guide. The actual agreed price comes from their offer.')}
             </HelperText>
           </Card.Content>
         </Card>
 
         <Button mode="contained" icon="send" loading={isSubmitting} disabled={isSubmitting} onPress={handleSubmit} style={styles.submitBtn} contentStyle={{ height: 48 }}>
-          Post Request to Society
+          {t('Post Request to Society')}
         </Button>
       </ScrollView>
     </SafeAreaView>);

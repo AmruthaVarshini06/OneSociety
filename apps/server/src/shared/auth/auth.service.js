@@ -126,6 +126,48 @@ async function createAccount(input, societyId) {
         initialPassword: generatedPassword,
     };
 }
-async function updateFcmToken(userId, fcmToken) {
-    console.info(`[AUTH] Updated FCM token for user ${userId}`);
+const pushTokenCache = new Map();
+let pushTokenColumnEnsured = false;
+
+async function ensurePushTokenColumn() {
+    if (pushTokenColumnEnsured)
+        return;
+    try {
+        await (0, supabase_1.query)('ALTER TABLE users ADD COLUMN IF NOT EXISTS push_token TEXT');
+        pushTokenColumnEnsured = true;
+    }
+    catch {
+    }
 }
+
+async function updateFcmToken(userId, fcmToken) {
+    if (!userId || !fcmToken)
+        return;
+    pushTokenCache.set(userId.toString(), fcmToken);
+    try {
+        await ensurePushTokenColumn();
+        await (0, supabase_1.query)('UPDATE users SET push_token = $1 WHERE id = $2', [fcmToken, userId]);
+    }
+    catch (err) {
+        console.warn('[AUTH] Could not persist push token in DB, using memory cache:', err && err.message ? err.message : err);
+    }
+}
+
+async function getUserPushToken(userId) {
+    const uid = userId ? userId.toString() : '';
+    if (pushTokenCache.has(uid))
+        return pushTokenCache.get(uid);
+    try {
+        await ensurePushTokenColumn();
+        const { rows } = await (0, supabase_1.query)('SELECT push_token FROM users WHERE id = $1', [uid]);
+        const token = rows[0]?.push_token || null;
+        if (token)
+            pushTokenCache.set(uid, token);
+        return token;
+    }
+    catch {
+        return null;
+    }
+}
+
+exports.getUserPushToken = getUserPushToken;

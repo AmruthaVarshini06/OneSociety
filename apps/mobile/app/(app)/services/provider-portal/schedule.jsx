@@ -3,7 +3,9 @@ import { StyleSheet, ScrollView, View, RefreshControl, Alert } from 'react-nativ
 import { Card, Text, Button, Chip, Divider, ActivityIndicator } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getVisits, confirmVisitByProvider } from '../../../../src/services/service-hub-visits';
+import { useTranslation } from 'react-i18next';
 export default function ProviderScheduleScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const { data: visits = [], isLoading, refetch } = useQuery({
         queryKey: ['provider-upcoming-visits'],
@@ -18,14 +20,14 @@ export default function ProviderScheduleScreen() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['provider-upcoming-visits'] });
-            Alert.alert('Done', 'Visit marked completed.');
+            Alert.alert(t('Done'), t('Visit marked completed.'));
         },
     });
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>My Schedule</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('My Schedule')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          All scheduled apartment visits across upcoming days
+          {t('All scheduled apartment visits across upcoming days')}
         </Text>
       </View>
 
@@ -33,7 +35,7 @@ export default function ProviderScheduleScreen() {
 
       {!isLoading && visits.length === 0 && (<Card style={styles.emptyCard} mode="outlined">
           <Card.Content style={{ alignItems: 'center', paddingVertical: 32 }}>
-            <Text variant="bodyMedium" style={{ color: '#757575' }}>No upcoming visits scheduled.</Text>
+            <Text variant="bodyMedium" style={{ color: '#757575' }}>{t('No upcoming visits scheduled.')}</Text>
           </Card.Content>
         </Card>)}
 
@@ -46,7 +48,7 @@ export default function ProviderScheduleScreen() {
               <View style={styles.cardHeader}>
                 <View>
                   <Text variant="titleMedium" style={{ fontWeight: '700', color: '#1565C0' }}>
-                    Flat {v.flatCode}
+                    {t('Flat {{flatCode}}', { flatCode: v.flatCode })}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#616161' }}>
                     📅 {new Date(v.scheduledDate).toDateString()}
@@ -55,14 +57,14 @@ export default function ProviderScheduleScreen() {
                 <Chip compact style={{
                     backgroundColor: isBothDone ? '#C8E6C9' : isNoShow ? '#FFCDD2' : '#E3F2FD',
                 }}>
-                  {v.status.replace(/_/g, ' ')}
+                  {t(v.status.replace(/_/g, ' '))}
                 </Chip>
               </View>
 
               <Divider />
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={{ color: '#757575' }}>Time Slot:</Text>
+                <Text variant="bodySmall" style={{ color: '#757575' }}>{t('Time Slot:')}</Text>
                 <Text variant="bodyMedium" style={{ fontWeight: '600' }}>
                   {v.scheduledTimeSlot?.from} - {v.scheduledTimeSlot?.to}
                 </Text>
@@ -70,11 +72,11 @@ export default function ProviderScheduleScreen() {
 
               <View style={styles.actions}>
                 {!isDone && !isNoShow && (<Button mode="contained" buttonColor="#2E7D32" compact loading={confirmMutation.isPending} onPress={() => confirmMutation.mutate(v._id)}>
-                    Mark Done for Today
+                    {t('Mark Done for Today')}
                   </Button>)}
 
                 {isDone && (<Text variant="labelSmall" style={{ color: '#2E7D32', fontWeight: '600' }}>
-                    ✓ Confirmed by you
+                    {t('✓ Confirmed by you')}
                   </Text>)}
               </View>
             </Card.Content>

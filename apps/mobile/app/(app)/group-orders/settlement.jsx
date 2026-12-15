@@ -4,6 +4,7 @@ import { Text, Button, Card, Chip, ActivityIndicator, Divider, TextInput, Portal
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getCommitmentSummary } from '../../../src/services/commitments';
 import { listIssues, presidentResolveIssue, settleOrderEscrow, } from '../../../src/services/disputes';
@@ -11,6 +12,7 @@ function formatPaise(paise) {
     return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 }
 export default function PresidentSettlementScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const queryClient = useQueryClient();
     const [activeIssue, setActiveIssue] = useState(null);
@@ -44,10 +46,10 @@ export default function PresidentSettlementScreen() {
             setModalVisible(false);
             queryClient.invalidateQueries({ queryKey: ['order-issues', id] });
             queryClient.invalidateQueries({ queryKey: ['commitments-summary', id] });
-            Alert.alert('Ruling Issued', 'Presidential ruling applied to dispute.');
+            Alert.alert(t('Ruling Issued'), t('Presidential ruling applied to dispute.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to apply ruling');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to apply ruling'));
         },
     });
     const settleMutation = useMutation({
@@ -55,21 +57,21 @@ export default function PresidentSettlementScreen() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
             queryClient.invalidateQueries({ queryKey: ['commitments-summary', id] });
-            Alert.alert('Settlement Complete!', `Released ${formatPaise(data.netPayoutPaise)} to supplier escrow. Order is now COMPLETED.`);
+            Alert.alert(t('Settlement Complete!'), t('Released {{amount}} to supplier escrow. Order is now COMPLETED.', { amount: formatPaise(data.netPayoutPaise) }));
         },
         onError: (err) => {
-            Alert.alert('Settlement Error', err.response?.data?.message ?? err.message ?? 'Failed to settle');
+            Alert.alert(t('Settlement Error'), err.response?.data?.message ?? err.message ?? t('Failed to settle'));
         },
     });
     if (isOrderLoading || isCommLoading || isIssuesLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading settlement calculations...</Text>
+        <Text style={styles.subtext}>{t('Loading settlement calculations...')}</Text>
       </SafeAreaView>);
     }
     if (!order || !summary) {
         return (<SafeAreaView style={styles.center}>
-        <Text style={styles.errorText}>Failed to load order data.</Text>
+        <Text style={styles.errorText}>{t('Failed to load order data.')}</Text>
       </SafeAreaView>);
     }
     const totalPaidPaise = summary.totalPaidPaise;
@@ -85,7 +87,7 @@ export default function PresidentSettlementScreen() {
           <Card.Content>
             <View style={styles.row}>
               <Text variant="titleMedium" style={styles.title}>
-                Settlement: {order.productName}
+                {t('Settlement: {{productName}}', { productName: order.productName })}
               </Text>
               <Chip style={{ backgroundColor: isSettled ? '#E8F5E9' : '#E3F2FD' }} textStyle={{ color: isSettled ? '#2E7D32' : '#1565C0', fontWeight: 'bold' }}>
                 {order.status}
@@ -95,11 +97,11 @@ export default function PresidentSettlementScreen() {
             <Divider style={styles.divider}/>
 
             <View style={styles.row}>
-              <Text style={styles.label}>Total Resident Escrow Held:</Text>
+              <Text style={styles.label}>{t('Total Resident Escrow Held:')}</Text>
               <Text style={styles.value}>{formatPaise(totalPaidPaise)}</Text>
             </View>
             <View style={styles.row}>
-              <Text style={styles.label}>Resolved Item Refunds:</Text>
+              <Text style={styles.label}>{t('Resolved Item Refunds:')}</Text>
               <Text style={[styles.value, { color: '#C62828' }]}>
                 - {formatPaise(totalRefundedPaise)}
               </Text>
@@ -109,7 +111,7 @@ export default function PresidentSettlementScreen() {
 
             <View style={styles.row}>
               <Text variant="titleMedium" style={{ fontWeight: 'bold' }}>
-                Net Payout to Supplier:
+                {t('Net Payout to Supplier:')}
               </Text>
               <Text variant="titleLarge" style={{ fontWeight: 'bold', color: '#1B5E20' }}>
                 {formatPaise(netSupplierPayoutPaise)}
@@ -117,38 +119,38 @@ export default function PresidentSettlementScreen() {
             </View>
 
             {!isSettled && (<Button mode="contained" style={styles.settleBtn} loading={settleMutation.isPending} disabled={settleMutation.isPending || openIssues.length > 0} onPress={() => {
-                Alert.alert('Confirm Escrow Release', `This will release ${formatPaise(netSupplierPayoutPaise)} to the supplier and mark the order COMPLETED. Proceed?`, [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Release Payout', onPress: () => settleMutation.mutate() },
+                Alert.alert(t('Confirm Escrow Release'), t('This will release {{amount}} to the supplier and mark the order COMPLETED. Proceed?', { amount: formatPaise(netSupplierPayoutPaise) }), [
+                    { text: t('Cancel'), style: 'cancel' },
+                    { text: t('Release Payout'), onPress: () => settleMutation.mutate() },
                 ]);
             }}>
                 {openIssues.length > 0
-                ? `Resolve ${openIssues.length} Dispute(s) First`
-                : 'Release Escrow Payout to Supplier'}
+                ? t('Resolve {{count}} Dispute(s) First', { count: openIssues.length })
+                : t('Release Escrow Payout to Supplier')}
               </Button>)}
 
             {isSettled && (<Text style={[styles.subtext, { textAlign: 'center', marginTop: 12, color: '#2E7D32' }]}>
-                ✓ Order has been fully settled and finalized.
+                {t('✓ Order has been fully settled and finalized.')}
               </Text>)}
           </Card.Content>
         </Card>
 
         
         <Text variant="titleMedium" style={styles.sectionHeader}>
-          Disputes & Issues ({issues.length})
+          {t('Disputes & Issues ({{count}})', { count: issues.length })}
         </Text>
 
         {issues.length === 0 ? (<Card style={styles.card}>
             <Card.Content>
               <Text style={[styles.subtext, { textAlign: 'center' }]}>
-                No disputes reported for this order. Clean delivery!
+                {t('No disputes reported for this order. Clean delivery!')}
               </Text>
             </Card.Content>
           </Card>) : (issues.map((iss) => (<Card key={iss._id} style={styles.issueCard}>
               <Card.Content>
                 <View style={styles.row}>
                   <Text variant="titleSmall" style={{ fontWeight: 'bold' }}>
-                    Flat {iss.flatLabel} ({iss.residentName})
+                    {t('Flat {{flatLabel}} ({{residentName}})', { flatLabel: iss.flatLabel, residentName: iss.residentName })}
                   </Text>
                   <Chip style={{ height: 26 }} textStyle={{ fontSize: 11, fontWeight: 'bold' }}>
                     {iss.status}
@@ -156,7 +158,7 @@ export default function PresidentSettlementScreen() {
                 </View>
 
                 <Text style={styles.subtext}>
-                  {iss.issueType.replace('_', ' ')} • Claim: {formatPaise(iss.refundAmountPaise)}
+                  {iss.issueType.replace('_', ' ')} • {t('Claim: {{amount}}', { amount: formatPaise(iss.refundAmountPaise) })}
                 </Text>
                 <Text style={[styles.subtext, { marginTop: 4, fontStyle: 'italic' }]}>
                   "{iss.description}"
@@ -165,10 +167,10 @@ export default function PresidentSettlementScreen() {
                 {iss.status === 'ESCALATED' && (<Button mode="contained" style={styles.ruleBtn} onPress={() => {
                     setActiveIssue(iss);
                     setDecision('REFUND');
-                    setNote('President approved refund after reviewing dispute proof');
+                    setNote(t('President approved refund after reviewing dispute proof'));
                     setModalVisible(true);
                 }}>
-                    Issue Presidential Ruling
+                    {t('Issue Presidential Ruling')}
                   </Button>)}
               </Card.Content>
             </Card>)))}
@@ -178,29 +180,29 @@ export default function PresidentSettlementScreen() {
       <Portal>
         <Modal visible={modalVisible} onDismiss={() => setModalVisible(false)} contentContainerStyle={styles.modalContent}>
           <Text variant="titleMedium" style={{ fontWeight: 'bold', marginBottom: 12 }}>
-            President Ruling: Flat {activeIssue?.flatLabel}
+            {t('President Ruling: Flat {{flatLabel}}', { flatLabel: activeIssue?.flatLabel })}
           </Text>
           <Text style={[styles.subtext, { marginBottom: 12 }]}>
-            Claim amount: {formatPaise(activeIssue?.refundAmountPaise ?? 0)}
+            {t('Claim amount: {{amount}}', { amount: formatPaise(activeIssue?.refundAmountPaise ?? 0) })}
           </Text>
           <View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>
             <Button mode={decision === 'REFUND' ? 'contained' : 'outlined'} onPress={() => setDecision('REFUND')}>
-              Refund
+              {t('Refund')}
             </Button>
             <Button mode={decision === 'REPLACEMENT' ? 'contained' : 'outlined'} onPress={() => setDecision('REPLACEMENT')}>
-              Replace
+              {t('Replace')}
             </Button>
             <Button mode={decision === 'DISMISS' ? 'contained' : 'outlined'} onPress={() => setDecision('DISMISS')}>
-              Dismiss
+              {t('Dismiss')}
             </Button>
           </View>
-          <TextInput label="President Note / Reason" value={note} onChangeText={setNote} mode="outlined" style={{ marginBottom: 16 }}/>
+          <TextInput label={t('President Note / Reason')} value={note} onChangeText={setNote} mode="outlined" style={{ marginBottom: 16 }}/>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
             <Button mode="text" onPress={() => setModalVisible(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button mode="contained" loading={resolveMutation.isPending} onPress={() => resolveMutation.mutate()}>
-              Apply Binding Ruling
+              {t('Apply Binding Ruling')}
             </Button>
           </View>
         </Modal>

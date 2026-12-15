@@ -1,14 +1,17 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, RefreshControl, ActivityIndicator, Alert, } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, RefreshControl, ActivityIndicator, Alert, Share, Platform, } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getMyFamilyPass, listMyPasses, createVisitorPass, revokePass, } from '../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../src/components/QrCodeDisplay';
 import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 export default function PassesScreen() {
+    const { t } = useTranslation();
     const [familyPass, setFamilyPass] = useState(null);
     const [myPasses, setMyPasses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [copiedBanner, setCopiedBanner] = useState('');
     const [createModalVisible, setCreateModalVisible] = useState(false);
     const [visitorName, setVisitorName] = useState('');
     const [visitorPhone, setVisitorPhone] = useState('');
@@ -35,7 +38,7 @@ export default function PassesScreen() {
     }, []));
     const handleCreatePass = async () => {
         if (!visitorName.trim()) {
-            Alert.alert('Required', 'Please enter visitor name.');
+            Alert.alert(t('Required'), t('Please enter visitor name.'));
             return;
         }
         try {
@@ -57,32 +60,69 @@ export default function PassesScreen() {
             loadData();
         }
         catch (err) {
-            Alert.alert('Failed', err.response?.data?.error || 'Could not create visitor pass.');
+            Alert.alert(t('Failed'), err.response?.data?.error || t('Could not create visitor pass.'));
         }
         finally {
             setCreating(false);
         }
     };
     const handleRevokePass = (pass) => {
-        Alert.alert('Revoke Pass', `Are you sure you want to revoke the pass for ${pass.visitorName || pass.ownerName}? Visitors won't be able to enter using this pass.`, [
-            { text: 'Cancel', style: 'cancel' },
+        const name = pass.visitorName || pass.ownerName;
+        Alert.alert(t('Revoke Pass'), t("Are you sure you want to revoke the pass for {{name}}? Visitors won't be able to enter using this pass.", { name }), [
+            { text: t('Cancel'), style: 'cancel' },
             {
-                text: 'Revoke',
+                text: t('Revoke'),
                 style: 'destructive',
                 onPress: async () => {
                     try {
                         await revokePass(pass._id, 'Host cancelled');
-                        Alert.alert('Revoked', 'Pass has been revoked.');
+                        Alert.alert(t('Revoked'), t('Pass has been revoked.'));
                         loadData();
                     }
                     catch (err) {
-                        Alert.alert('Error', err.response?.data?.error || 'Failed to revoke pass.');
+                        Alert.alert(t('Error'), err.response?.data?.error || t('Failed to revoke pass.'));
                     }
                 },
             },
         ]);
     };
-    const getShareableUrl = (code) => `https://onesociety.local/visitor-pass/${code}`;
+    const getShareableUrl = (code) => {
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
+            return `${window.location.origin}/visitor-pass/${code}`;
+        }
+        return `https://onesociety.local/visitor-pass/${code}`;
+    };
+    const handleShareVisitorPass = async (pass) => {
+        const url = getShareableUrl(pass.passCode);
+        const msg = `OneSociety Visitor Pass for ${pass.visitorName || 'Guest'} (${pass.passCode}): ${url}`;
+        let copied = false;
+        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            }
+            catch {
+            }
+        }
+        if (Platform.OS !== 'web') {
+            try {
+                await Share.share({ message: msg, url });
+                return;
+            }
+            catch {
+            }
+        }
+        if (copied) {
+            setCopiedBanner(url);
+            setTimeout(() => setCopiedBanner(''), 3000);
+        }
+        else if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            window.prompt('Copy visitor pass link:', url);
+        }
+        else {
+            Alert.alert(t('Link Copied & Dispatched'), t('Visitor pass link copied: {{url}}\nSent mock WhatsApp notification to visitor.', { url }));
+        }
+    };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
                 setRefreshing(true);
                 loadData();
@@ -91,52 +131,56 @@ export default function PassesScreen() {
       {familyPass ? (<View style={styles.familyCard}>
           <View style={styles.familyHeader}>
             <View>
-              <Text style={styles.familyTitle}>Flat {familyPass.flatCode} Family QR Pass</Text>
-              <Text style={styles.familySub}>Valid for all members of this flat</Text>
+              <Text style={styles.familyTitle}>{t('Flat {{flatCode}} Family QR Pass', { flatCode: familyPass.flatCode })}</Text>
+              <Text style={styles.familySub}>{t('Valid for all members of this flat')}</Text>
             </View>
             <View style={styles.badgeActive}>
-              <Text style={styles.badgeActiveText}>ACTIVE</Text>
+              <Text style={styles.badgeActiveText}>{t('ACTIVE')}</Text>
             </View>
           </View>
 
-          <QrCodeDisplay code={familyPass.passCode} size={180} sublabel="Scan at society gate when entering or leaving"/>
+          <QrCodeDisplay code={familyPass.passCode} size={180} sublabel={t('Scan at society gate when entering or leaving')}/>
 
           
           <View style={styles.counterRow}>
             <View style={styles.countItem}>
-              <Text style={styles.countNum}>{familyPass.peopleEnteredTotal}</Text>
-              <Text style={styles.countLabel}>Entered</Text>
+              <Text style={styles.countNum}>{familyPass.peopleEnteredTotal ?? familyPass.people_entered_total ?? 0}</Text>
+              <Text style={styles.countLabel}>{t('Entered')}</Text>
             </View>
             <View style={styles.countItem}>
-              <Text style={styles.countNum}>{familyPass.peopleExitedTotal}</Text>
-              <Text style={styles.countLabel}>Exited</Text>
+              <Text style={styles.countNum}>{familyPass.peopleExitedTotal ?? familyPass.people_exited_total ?? 0}</Text>
+              <Text style={styles.countLabel}>{t('Exited')}</Text>
             </View>
             <View style={[styles.countItem, { backgroundColor: '#EFF6FF' }]}>
               <Text style={[styles.countNum, { color: '#1E3A8A' }]}>
-                {familyPass.peopleCurrentlyInside}
+                {familyPass.peopleCurrentlyInside ?? familyPass.people_currently_inside ?? 0}
               </Text>
-              <Text style={styles.countLabel}>Inside Society</Text>
+              <Text style={styles.countLabel}>{t('Inside Society')}</Text>
             </View>
           </View>
         </View>) : null}
 
       
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Visitor Passes</Text>
+        <Text style={styles.sectionTitle}>{t('Visitor Passes')}</Text>
         <TouchableOpacity style={styles.createBtn} onPress={() => setCreateModalVisible(true)}>
           <MaterialCommunityIcons name="plus" size={18} color="#FFFFFF"/>
-          <Text style={styles.createBtnText}>Create Visitor Pass</Text>
+          <Text style={styles.createBtnText}>{t('Create Visitor Pass')}</Text>
         </TouchableOpacity>
       </View>
 
       {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 20 }}/>) : myPasses.length > 0 ? (myPasses.map((p) => {
             const isActive = p.status === 'ACTIVE' && new Date(p.validUntil) > new Date();
+            const expectedCount = p.expectedPeople ?? p.expected_people ?? 1;
+            const enteredCount = p.peopleEnteredTotal ?? p.people_entered_total ?? 0;
+            const exitedCount = p.peopleExitedTotal ?? p.people_exited_total ?? 0;
+            const insideCount = p.peopleCurrentlyInside ?? p.people_currently_inside ?? 0;
             return (<View key={p._id} style={styles.passCard}>
               <View style={styles.passTop}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.passName}>{p.visitorName || p.ownerName}</Text>
                   <Text style={styles.passPurpose}>
-                    {p.purpose || 'Visit'} • {p.expectedPeople} Person{p.expectedPeople > 1 ? 's' : ''}
+                    {p.purpose || t('Visit')} • {expectedCount} {expectedCount > 1 ? t('Persons') : t('Person')}
                   </Text>
                 </View>
                 <View style={[
@@ -155,7 +199,7 @@ export default function PassesScreen() {
                             ? { color: '#16A34A' }
                             : { color: '#64748B' },
                 ]}>
-                    {p.status === 'REVOKED' ? 'REVOKED' : isActive ? 'ACTIVE' : 'EXPIRED'}
+                    {p.status === 'REVOKED' ? t('REVOKED') : isActive ? t('ACTIVE') : t('EXPIRED')}
                   </Text>
                 </View>
               </View>
@@ -163,14 +207,14 @@ export default function PassesScreen() {
               
               <View style={styles.trackingRow}>
                 <Text style={styles.trackText}>
-                  Entered: <Text style={styles.bold}>{p.peopleEnteredTotal}</Text> • Exited:{' '}
-                  <Text style={styles.bold}>{p.peopleExitedTotal}</Text> • Currently Inside:{' '}
-                  <Text style={[styles.bold, { color: p.peopleCurrentlyInside > 0 ? '#16A34A' : '#64748B' }]}>
-                    {p.peopleCurrentlyInside}
+                  {t('Entered')}: <Text style={styles.bold}>{enteredCount}</Text> • {t('Exited')}:{' '}
+                  <Text style={styles.bold}>{exitedCount}</Text> • {t('Currently Inside')}:{' '}
+                  <Text style={[styles.bold, { color: insideCount > 0 ? '#16A34A' : '#64748B' }]}>
+                    {insideCount}
                   </Text>
                 </Text>
                 <Text style={styles.validText}>
-                  Valid till: {new Date(p.validUntil).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  {t('Valid till')}: {new Date(p.validUntil).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 </Text>
               </View>
 
@@ -178,18 +222,18 @@ export default function PassesScreen() {
               <View style={styles.passActions}>
                 <TouchableOpacity style={styles.shareBtn} onPress={() => setSharePass(p)}>
                   <MaterialCommunityIcons name="share-variant" size={16} color="#1E3A8A"/>
-                  <Text style={styles.shareBtnText}>Share Link / QR</Text>
+                  <Text style={styles.shareBtnText}>{t('Share Link / QR')}</Text>
                 </TouchableOpacity>
 
                 {p.status === 'ACTIVE' ? (<TouchableOpacity style={styles.revokeBtn} onPress={() => handleRevokePass(p)}>
                     <MaterialCommunityIcons name="cancel" size={16} color="#DC2626"/>
-                    <Text style={styles.revokeBtnText}>Revoke</Text>
+                    <Text style={styles.revokeBtnText}>{t('Revoke')}</Text>
                   </TouchableOpacity>) : null}
               </View>
             </View>);
         })) : (<View style={styles.emptyCard}>
           <MaterialCommunityIcons name="account-clock" size={40} color="#94A3B8"/>
-          <Text style={styles.emptyText}>No visitor passes generated yet</Text>
+          <Text style={styles.emptyText}>{t('No visitor passes generated yet')}</Text>
         </View>)}
 
       
@@ -197,22 +241,22 @@ export default function PassesScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Create Visitor Pass</Text>
+              <Text style={styles.modalTitle}>{t('Create Visitor Pass')}</Text>
               <TouchableOpacity onPress={() => setCreateModalVisible(false)}>
                 <MaterialCommunityIcons name="close" size={24} color="#6B7280"/>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Visitor Name *</Text>
-            <TextInput style={styles.input} placeholder="e.g. Rahul Sharma" value={visitorName} onChangeText={setVisitorName}/>
+            <Text style={styles.inputLabel}>{t('Visitor Name *')}</Text>
+            <TextInput style={styles.input} placeholder={t('e.g. Rahul Sharma')} value={visitorName} onChangeText={setVisitorName}/>
 
-            <Text style={styles.inputLabel}>Visitor Mobile (Optional)</Text>
-            <TextInput style={styles.input} placeholder="10-digit number" keyboardType="phone-pad" value={visitorPhone} onChangeText={setVisitorPhone}/>
+            <Text style={styles.inputLabel}>{t('Visitor Mobile (Optional)')}</Text>
+            <TextInput style={styles.input} placeholder={t('10-digit number')} keyboardType="phone-pad" value={visitorPhone} onChangeText={setVisitorPhone}/>
 
-            <Text style={styles.inputLabel}>Purpose of Visit</Text>
-            <TextInput style={styles.input} placeholder="e.g. Dinner, Family gathering" value={purpose} onChangeText={setPurpose}/>
+            <Text style={styles.inputLabel}>{t('Purpose of Visit')}</Text>
+            <TextInput style={styles.input} placeholder={t('e.g. Dinner, Family gathering')} value={purpose} onChangeText={setPurpose}/>
 
-            <Text style={styles.inputLabel}>Expected Number of People</Text>
+            <Text style={styles.inputLabel}>{t('Expected Number of People')}</Text>
             <View style={styles.counterWrap}>
               <TouchableOpacity style={styles.cBtn} onPress={() => setExpectedPeople((p) => Math.max(1, p - 1))}>
                 <MaterialCommunityIcons name="minus" size={20} color="#1E3A8A"/>
@@ -223,12 +267,12 @@ export default function PassesScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Validity Duration</Text>
+            <Text style={styles.inputLabel}>{t('Validity Duration')}</Text>
             <View style={styles.chipRow}>
               {[
-            { label: '24 Hours (1 Day)', days: 1 },
-            { label: '3 Days', days: 3 },
-            { label: '7 Days', days: 7 },
+            { label: t('24 Hours (1 Day)'), days: 1 },
+            { label: t('3 Days'), days: 3 },
+            { label: t('7 Days'), days: 7 },
         ].map((item) => (<TouchableOpacity key={item.days} style={[
                 styles.dayChip,
                 validDays === item.days && styles.dayChipActive,
@@ -243,7 +287,7 @@ export default function PassesScreen() {
             </View>
 
             <TouchableOpacity style={styles.submitCreateBtn} onPress={handleCreatePass} disabled={creating}>
-              {creating ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.submitCreateText}>Generate Pass & Share Link</Text>)}
+              {creating ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.submitCreateText}>{t('Generate Pass & Share Link')}</Text>)}
             </TouchableOpacity>
           </View>
         </View>
@@ -254,7 +298,7 @@ export default function PassesScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { alignItems: 'center' }]}>
             <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={styles.modalTitle}>Share Visitor Pass</Text>
+              <Text style={styles.modalTitle}>{t('Share Visitor Pass')}</Text>
               <TouchableOpacity onPress={() => setSharePass(null)}>
                 <MaterialCommunityIcons name="close" size={24} color="#6B7280"/>
               </TouchableOpacity>
@@ -262,24 +306,25 @@ export default function PassesScreen() {
 
             {sharePass ? (<>
                 <Text style={styles.shareSubtitle}>
-                  For {sharePass.visitorName} • Valid for {sharePass.expectedPeople} person(s)
+                  {t('For {{visitorName}} • Valid for {{count}} person(s)', { visitorName: sharePass.visitorName, count: sharePass.expectedPeople ?? sharePass.expected_people ?? 1 })}
                 </Text>
 
-                <QrCodeDisplay code={sharePass.passCode} size={160} sublabel="Visitor can show this QR code directly at the security gate"/>
+                <QrCodeDisplay code={sharePass.passCode} size={160} sublabel={t('Visitor can show this QR code directly at the security gate')}/>
 
                 <View style={styles.linkBox}>
-                  <Text style={styles.linkLabel}>Shareable Pass Link:</Text>
+                  <Text style={styles.linkLabel}>{t('Shareable Pass Link:')}</Text>
                   <Text style={styles.linkText} numberOfLines={1}>
                     {getShareableUrl(sharePass.passCode)}
                   </Text>
                 </View>
 
-                <TouchableOpacity style={styles.whatsappBtn} onPress={() => {
-                Alert.alert('Link Copied & Dispatched', `Visitor pass link copied: ${getShareableUrl(sharePass.passCode)}\nSent mock WhatsApp notification to visitor.`);
-                setSharePass(null);
-            }}>
-                  <MaterialCommunityIcons name="whatsapp" size={20} color="#FFFFFF"/>
-                  <Text style={styles.whatsappBtnText}>Send via WhatsApp / Copy Link</Text>
+                {copiedBanner ? (<Text style={{ color: '#15803D', fontWeight: '700', fontSize: 13, marginBottom: 8 }}>
+                    ✓ Link copied to clipboard!
+                  </Text>) : null}
+
+                <TouchableOpacity style={styles.whatsappBtn} onPress={() => handleShareVisitorPass(sharePass)}>
+                  <MaterialCommunityIcons name="content-copy" size={20} color="#FFFFFF"/>
+                  <Text style={styles.whatsappBtnText}>{t('Copy Pass Link')}</Text>
                 </TouchableOpacity>
               </>) : null}
           </View>

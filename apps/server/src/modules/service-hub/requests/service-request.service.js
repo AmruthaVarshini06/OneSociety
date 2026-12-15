@@ -33,17 +33,35 @@ async function createServiceRequest(input) {
     return res.rows[0];
 }
 async function listSeekerRequests(seekerId, societyId) {
-    const res = await (0, supabase_1.query)(`SELECT * FROM service_agreements WHERE seeker_id = $1 ORDER BY created_at DESC`, [seekerId]);
+    const res = await (0, supabase_1.query)(`SELECT sa.*, sp.name AS provider_name, sp.account_type AS provider_type, sp.phone AS provider_phone
+       FROM service_agreements sa
+       LEFT JOIN service_providers sp ON sa.provider_user_id = sp.user_id
+       WHERE sa.seeker_id = $1
+       ORDER BY sa.created_at DESC`, [seekerId]);
     return res.rows;
 }
 exports.getSeekerRequests = listSeekerRequests;
 async function listProviderRequests(providerUserId, societyId) {
-    const res = await (0, supabase_1.query)(`SELECT * FROM service_agreements WHERE provider_user_id = $1 ORDER BY created_at DESC`, [providerUserId]);
+    const res = await (0, supabase_1.query)(`SELECT sa.*, u.full_name AS seeker_name, u.username AS seeker_username
+       FROM service_agreements sa
+       LEFT JOIN users u ON sa.seeker_id = u.id
+       WHERE sa.provider_user_id = $1
+       ORDER BY sa.created_at DESC`, [providerUserId]);
     return res.rows;
 }
 exports.getProviderRequests = listProviderRequests;
 async function getRequestById(requestId, userId) {
-    const res = await (0, supabase_1.query)('SELECT * FROM service_agreements WHERE id = $1', [requestId]);
+    const res = await (0, supabase_1.query)(`SELECT sa.*,
+              sp.name AS provider_name,
+              sp.account_type AS provider_type,
+              sp.phone AS provider_phone,
+              u.full_name AS seeker_name,
+              u.username AS seeker_username,
+              u.phone AS seeker_phone
+       FROM service_agreements sa
+       LEFT JOIN service_providers sp ON sa.provider_user_id = sp.user_id
+       LEFT JOIN users u ON sa.seeker_id = u.id
+       WHERE sa.id = $1`, [requestId]);
     return res.rows[0] || null;
 }
 async function respondToRequest(requestId, providerUserId, actionOrBody, reason) {

@@ -3,7 +3,9 @@ import { StyleSheet, ScrollView, View, Alert, RefreshControl } from 'react-nativ
 import { Card, Text, Button, Chip, Divider, TextInput, Dialog, Portal, ActivityIndicator } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAdminComplaints, resolveComplaint } from '../../../../src/services/service-hub-admin';
+import { useTranslation } from 'react-i18next';
 export default function AdminComplaintsScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const [dialogVisible, setDialogVisible] = useState(false);
     const [selectedComplaintId, setSelectedComplaintId] = useState(null);
@@ -27,17 +29,17 @@ export default function AdminComplaintsScreen() {
             setNotes('');
             setSelectedComplaintId(null);
             queryClient.invalidateQueries({ queryKey: ['admin-complaints-list'] });
-            Alert.alert('Complaint Updated', `Complaint has been marked ${resolutionAction.toLowerCase()}.`);
+            Alert.alert(t('Complaint Updated'), t('Complaint has been marked {{status}}.', { status: resolutionAction.toLowerCase() }));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message || err.message);
+            Alert.alert(t('Error'), err.response?.data?.message || err.message);
         },
     });
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>Complaints & Grievances</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('Complaints & Grievances')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Investigate resident complaints against service providers
+          {t('Investigate resident complaints against service providers')}
         </Text>
       </View>
 
@@ -46,10 +48,10 @@ export default function AdminComplaintsScreen() {
       {!isLoading && complaints.length === 0 && (<Card style={styles.card} mode="outlined">
           <Card.Content style={{ alignItems: 'center', paddingVertical: 32 }}>
             <Text variant="titleMedium" style={{ fontWeight: '600', color: '#757575' }}>
-              ✓ No Open Complaints
+              {t('✓ No Open Complaints')}
             </Text>
             <Text variant="bodySmall" style={{ color: '#9E9E9E', marginTop: 4 }}>
-              Society residents have reported no active service issues.
+              {t('Society residents have reported no active service issues.')}
             </Text>
           </Card.Content>
         </Card>)}
@@ -64,22 +66,22 @@ export default function AdminComplaintsScreen() {
                     {c.category}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#616161' }}>
-                    Provider: {c.againstProviderId?.name || 'Provider'}
+                    {t('Provider: {{name}}', { name: c.againstProviderId?.name || t('Provider') })}
                   </Text>
                 </View>
                 <Chip compact style={{ backgroundColor: isResolved ? '#E8F5E9' : '#FFEBEE' }}>
-                  {c.status}
+                  {t(c.status)}
                 </Chip>
               </View>
 
               <Divider />
 
               <Text variant="bodyMedium" style={{ color: '#212121' }}>
-                Description: {c.description}
+                {t('Description: {{desc}}', { desc: c.description })}
               </Text>
 
               {c.resolutionNotes && (<Text variant="bodySmall" style={{ color: '#2E7D32', fontStyle: 'italic' }}>
-                  Resolution: {c.resolutionNotes}
+                  {t('Resolution: {{notes}}', { notes: c.resolutionNotes })}
                 </Text>)}
 
               {!isResolved && (<View style={styles.btnRow}>
@@ -88,14 +90,14 @@ export default function AdminComplaintsScreen() {
                         setResolutionAction('RESOLVED');
                         setDialogVisible(true);
                     }}>
-                    Resolve with Note
+                    {t('Resolve with Note')}
                   </Button>
                   <Button mode="outlined" textColor="#757575" compact onPress={() => {
                         setSelectedComplaintId(c._id);
                         setResolutionAction('DISMISSED');
                         setDialogVisible(true);
                     }}>
-                    Dismiss
+                    {t('Dismiss')}
                   </Button>
                 </View>)}
             </Card.Content>
@@ -106,15 +108,15 @@ export default function AdminComplaintsScreen() {
       <Portal>
         <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
           <Dialog.Title>
-            {resolutionAction === 'RESOLVED' ? 'Resolve Complaint' : 'Dismiss Complaint'}
+            {resolutionAction === 'RESOLVED' ? t('Resolve Complaint') : t('Dismiss Complaint')}
           </Dialog.Title>
           <Dialog.Content style={{ gap: 10 }}>
-            <TextInput label="President's Decision / Action Taken" value={notes} onChangeText={setNotes} mode="outlined" multiline numberOfLines={3} placeholder="e.g. Warning issued to provider, refund processed, or no violation found."/>
+            <TextInput label={t("President's Decision / Action Taken")} value={notes} onChangeText={setNotes} mode="outlined" multiline numberOfLines={3} placeholder={t('e.g. Warning issued to provider, refund processed, or no violation found.')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" buttonColor={resolutionAction === 'RESOLVED' ? '#2E7D32' : '#757575'} loading={resolveMutation.isPending} disabled={!notes.trim()} onPress={() => resolveMutation.mutate()}>
-              Submit Ruling
+              {t('Submit Ruling')}
             </Button>
           </Dialog.Actions>
         </Dialog>

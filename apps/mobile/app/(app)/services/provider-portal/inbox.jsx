@@ -4,7 +4,9 @@ import { Card, Text, Button, Chip, Divider, ActivityIndicator } from 'react-nati
 import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProviderRequests, respondToRequest } from '../../../../src/services/service-hub-requests';
+import { useTranslation } from 'react-i18next';
 export default function ProviderInboxScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const queryClient = useQueryClient();
     const { data: requests = [], isLoading, refetch } = useQuery({
@@ -29,14 +31,14 @@ export default function ProviderInboxScreen() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['provider-inbox-requests'] });
-            Alert.alert('Declined', 'Request declined.');
+            Alert.alert(t('Declined'), t('Request declined.'));
         },
     });
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>Incoming Requests</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('Incoming Requests')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Review resident requests, accept to negotiate price, or decline with one tap.
+          {t('Review resident requests, accept to negotiate price, or decline with one tap.')}
         </Text>
       </View>
 
@@ -44,7 +46,7 @@ export default function ProviderInboxScreen() {
 
       {!isLoading && requests.length === 0 && (<Card style={styles.emptyCard} mode="outlined">
           <Card.Content style={{ alignItems: 'center', paddingVertical: 32 }}>
-            <Text variant="bodyMedium" style={{ color: '#757575' }}>No service requests received yet.</Text>
+            <Text variant="bodyMedium" style={{ color: '#757575' }}>{t('No service requests received yet.')}</Text>
           </Card.Content>
         </Card>)}
 
@@ -55,67 +57,67 @@ export default function ProviderInboxScreen() {
             <Card.Content style={{ gap: 8 }}>
               <View style={styles.cardHeader}>
                 <View>
-                  <Text variant="titleMedium" style={styles.flatText}>Flat {r.flatNumber || r.seekerFlatCode}</Text>
-                  <Text variant="bodySmall" style={{ color: '#616161' }}>Resident: {r.seekerName}</Text>
+                  <Text variant="titleMedium" style={styles.flatText}>{t('Flat {{flat}}', { flat: r.flatNumber || r.seekerFlatCode })}</Text>
+                  <Text variant="bodySmall" style={{ color: '#616161' }}>{t('Resident: {{name}}', { name: r.seekerName })}</Text>
                 </View>
                 <Chip compact style={{ backgroundColor: isNew ? '#FFF3E0' : '#E8F5E9' }}>
-                  {r.status.replace(/_/g, ' ')}
+                  {t(r.status.replace(/_/g, ' '))}
                 </Chip>
               </View>
 
               <Divider />
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={styles.label}>Service:</Text>
+                <Text variant="bodySmall" style={styles.label}>{t('Service:')}</Text>
                 <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{r.optionSlug}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={styles.label}>Time Slot:</Text>
+                <Text variant="bodySmall" style={styles.label}>{t('Time Slot:')}</Text>
                 <Text variant="bodyMedium">{r.dailyTimeSlot?.from} - {r.dailyTimeSlot?.to}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={styles.label}>Duration:</Text>
+                <Text variant="bodySmall" style={styles.label}>{t('Duration:')}</Text>
                 <Text variant="bodySmall">
                   {new Date(r.startDate).toLocaleDateString()}
-                  {r.endDate ? ` to ${new Date(r.endDate).toLocaleDateString()}` : ' (Ongoing)'}
+                  {r.endDate ? ` ${t('to')} ${new Date(r.endDate).toLocaleDateString()}` : ` ${t('(Ongoing)')}`}
                 </Text>
               </View>
 
               {r.proposedBudgetPaise && (<View style={styles.infoRow}>
-                  <Text variant="bodySmall" style={styles.label}>Proposed Budget:</Text>
+                  <Text variant="bodySmall" style={styles.label}>{t('Proposed Budget:')}</Text>
                   <Text variant="titleSmall" style={{ color: '#2E7D32', fontWeight: '700' }}>
                     ₹{(r.proposedBudgetPaise / 100).toFixed(0)}
                   </Text>
                 </View>)}
 
               <Text variant="bodySmall" style={{ color: '#424242', marginTop: 4 }}>
-                Requirements: {r.requirementsText}
+                {t('Requirements: {{req}}', { req: r.requirementsText })}
               </Text>
 
               <View style={styles.actions}>
                 {isNew && (<>
                     <Button mode="contained" buttonColor="#2E7D32" compact loading={acceptMutation.isPending} onPress={() => acceptMutation.mutate(r._id)}>
-                      Accept & Chat
+                      {t('Accept & Chat')}
                     </Button>
                     <Button mode="outlined" textColor="#D32F2F" compact onPress={() => {
-                        Alert.alert('Decline Request', 'Select or confirm decline reason:', [
-                            { text: 'Cancel' },
-                            { text: 'Slot Unavailable', onPress: () => declineMutation.mutate({ requestId: r._id, reason: 'Time slot unavailable' }) },
-                            { text: 'Outside Scope', onPress: () => declineMutation.mutate({ requestId: r._id, reason: 'Work outside expertise' }) },
+                        Alert.alert(t('Decline Request'), t('Select or confirm decline reason:'), [
+                            { text: t('Cancel') },
+                            { text: t('Slot Unavailable'), onPress: () => declineMutation.mutate({ requestId: r._id, reason: 'Time slot unavailable' }) },
+                            { text: t('Outside Scope'), onPress: () => declineMutation.mutate({ requestId: r._id, reason: 'Work outside expertise' }) },
                         ]);
                     }}>
-                      Decline
+                      {t('Decline')}
                     </Button>
                   </>)}
 
                 {isDiscussing && (<Button mode="contained" buttonColor="#1565C0" compact onPress={() => router.push(`/(app)/services/chat/${r._id}`)}>
-                    Open Negotiation Chat
+                    {t('Open Negotiation Chat')}
                   </Button>)}
 
                 <Button mode="text" compact onPress={() => router.push(`/(app)/services/request/${r._id}`)}>
-                  View Details
+                  {t('View Details')}
                 </Button>
               </View>
             </Card.Content>

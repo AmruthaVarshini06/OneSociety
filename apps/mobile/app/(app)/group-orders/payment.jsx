@@ -4,12 +4,14 @@ import { Text, Button, Card, Chip, ActivityIndicator, Divider, } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getMyCommitment, initiatePayment, confirmPayment, } from '../../../src/services/commitments';
 function formatPaise(paise) {
     return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 }
 export default function GroupOrderPaymentScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -42,36 +44,36 @@ export default function GroupOrderPaymentScreen() {
             setIsProcessing(false);
             queryClient.invalidateQueries({ queryKey: ['my-commitment', id] });
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
-            Alert.alert('Payment Successful!', 'Your payment is now safely held in society escrow.');
+            Alert.alert(t('Payment Successful!'), t('Your payment is now safely held in society escrow.'));
         },
         onError: (err) => {
             setIsProcessing(false);
-            const msg = err.response?.data?.message ?? err.message ?? 'Payment failed';
-            Alert.alert('Payment Error', msg);
+            const msg = err.response?.data?.message ?? err.message ?? t('Payment failed');
+            Alert.alert(t('Payment Error'), msg);
         },
     });
     if (isOrderLoading || isCommitmentLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading payment details...</Text>
+        <Text style={styles.subtext}>{t('Loading payment details...')}</Text>
       </SafeAreaView>);
     }
     if (isError || !order) {
         return (<SafeAreaView style={styles.center}>
-        <Text style={styles.errorText}>Failed to load order details.</Text>
+        <Text style={styles.errorText}>{t('Failed to load order details.')}</Text>
         <Button mode="outlined" onPress={() => refetch()} style={{ marginTop: 16 }}>
-          Retry
+          {t('Retry')}
         </Button>
       </SafeAreaView>);
     }
     if (!commitment) {
         return (<SafeAreaView style={styles.center}>
-        <Text style={styles.title}>No Commitment Found</Text>
+        <Text style={styles.title}>{t('No Commitment Found')}</Text>
         <Text style={[styles.subtext, { textAlign: 'center', marginTop: 8 }]}>
-          You do not have a registered commitment for this group order.
+          {t('You do not have a registered commitment for this group order.')}
         </Text>
         <Button mode="outlined" onPress={() => router.back()} style={{ marginTop: 24 }}>
-          Go Back
+          {t('Go Back')}
         </Button>
       </SafeAreaView>);
     }
@@ -112,14 +114,14 @@ export default function GroupOrderPaymentScreen() {
             <Divider style={styles.divider}/>
 
             <View style={styles.row}>
-              <Text style={styles.label}>Quantity Ordered:</Text>
+              <Text style={styles.label}>{t('Quantity Ordered:')}</Text>
               <Text style={styles.value}>
                 {commitment.quantityWanted} {order.unit}s
               </Text>
             </View>
 
             <View style={styles.row}>
-              <Text style={styles.label}>Locked Unit Price:</Text>
+              <Text style={styles.label}>{t('Locked Unit Price:')}</Text>
               <Text style={styles.value}>{formatPaise(commitment.pricePerUnit)}</Text>
             </View>
 
@@ -127,7 +129,7 @@ export default function GroupOrderPaymentScreen() {
 
             <View style={styles.row}>
               <Text variant="titleMedium" style={styles.totalLabel}>
-                Total Payable:
+                {t('Total Payable:')}
               </Text>
               <Text variant="titleLarge" style={styles.totalAmount}>
                 {formatPaise(commitment.totalAmountPaise)}
@@ -139,15 +141,13 @@ export default function GroupOrderPaymentScreen() {
         {isPaid && (<Card style={[styles.card, { backgroundColor: '#F1F8E9' }]}>
             <Card.Content>
               <Text variant="titleMedium" style={{ color: '#2E7D32', fontWeight: 'bold' }}>
-                ✓ Payment Received & Held in Escrow
+                {t('✓ Payment Received & Held in Escrow')}
               </Text>
               <Text style={[styles.subtext, { marginTop: 6 }]}>
-                Your payment of {formatPaise(commitment.totalAmountPaise)} is securely held in
-                the society escrow ledger. It will only be released to the supplier after your
-                delivery is confirmed.
+                {t('Your payment of {{amount}} is securely held in the society escrow ledger. It will only be released to the supplier after your delivery is confirmed.', { amount: formatPaise(commitment.totalAmountPaise) })}
               </Text>
               {commitment.paidAt && (<Text style={[styles.subtext, { marginTop: 6 }]}>
-                  Paid on: {new Date(commitment.paidAt).toLocaleString()}
+                  {t('Paid on: {{date}}', { date: new Date(commitment.paidAt).toLocaleString() })}
                 </Text>)}
             </Card.Content>
           </Card>)}
@@ -155,11 +155,10 @@ export default function GroupOrderPaymentScreen() {
         {isRefunded && (<Card style={[styles.card, { backgroundColor: '#E1F5FE' }]}>
             <Card.Content>
               <Text variant="titleMedium" style={{ color: '#0277BD', fontWeight: 'bold' }}>
-                Refund Issued
+                {t('Refund Issued')}
               </Text>
               <Text style={[styles.subtext, { marginTop: 6 }]}>
-                The group order did not meet the required minimum quantity. Your payment has been
-                fully refunded to your escrow account.
+                {t('The group order did not meet the required minimum quantity. Your payment has been fully refunded to your escrow account.')}
               </Text>
             </Card.Content>
           </Card>)}
@@ -167,10 +166,10 @@ export default function GroupOrderPaymentScreen() {
         {isCancelled && (<Card style={[styles.card, { backgroundColor: '#FFEBEE' }]}>
             <Card.Content>
               <Text variant="titleMedium" style={{ color: '#C62828', fontWeight: 'bold' }}>
-                Commitment Cancelled
+                {t('Commitment Cancelled')}
               </Text>
               <Text style={[styles.subtext, { marginTop: 6 }]}>
-                Payment window closed before payment was completed.
+                {t('Payment window closed before payment was completed.')}
               </Text>
             </Card.Content>
           </Card>)}
@@ -178,19 +177,18 @@ export default function GroupOrderPaymentScreen() {
         {isPending && (<Card style={styles.card}>
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: 'bold', marginBottom: 8 }}>
-                Escrow Payment Protection
+                {t('Escrow Payment Protection')}
               </Text>
               <Text style={styles.subtext}>
-                Payment is protected by OneSociety Escrow. Funds are never transferred to the
-                supplier until you scan and verify delivery.
+                {t('Payment is protected by OneSociety Escrow. Funds are never transferred to the supplier until you scan and verify delivery.')}
               </Text>
 
               <Button mode="contained" style={styles.payButton} loading={isProcessing || payMutation.isPending} disabled={isProcessing || payMutation.isPending} onPress={() => payMutation.mutate()}>
-                Pay {formatPaise(commitment.totalAmountPaise)} via Razorpay
+                {t('Pay {{amount}} via Razorpay', { amount: formatPaise(commitment.totalAmountPaise) })}
               </Button>
 
               <Text style={[styles.subtext, { textAlign: 'center', marginTop: 8, fontSize: 11 }]}>
-                (Test mode: Payment will simulate instant approval & escrow hold)
+                {t('(Test mode: Payment will simulate instant approval & escrow hold)')}
               </Text>
             </Card.Content>
           </Card>)}

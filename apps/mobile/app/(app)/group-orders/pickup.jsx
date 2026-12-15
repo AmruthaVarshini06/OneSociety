@@ -4,8 +4,10 @@ import { Text, Button, Card, Chip, ActivityIndicator, Divider, } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getMyDeliveryPass, verifyDeliveryQr } from '../../../src/services/delivery';
 export default function ResidentPickupScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -20,27 +22,27 @@ export default function ResidentPickupScreen() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['my-delivery-pass', id] });
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
-            Alert.alert('Delivery Confirmed!', 'Your package delivery has been verified successfully.');
+            Alert.alert(t('Delivery Confirmed!'), t('Your package delivery has been verified successfully.'));
         },
         onError: (err) => {
-            const msg = err.response?.data?.message ?? err.message ?? 'Verification failed';
-            Alert.alert('Verification Error', msg);
+            const msg = err.response?.data?.message ?? err.message ?? t('Verification failed');
+            Alert.alert(t('Verification Error'), msg);
         },
     });
     if (isLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading delivery pass...</Text>
+        <Text style={styles.subtext}>{t('Loading delivery pass...')}</Text>
       </SafeAreaView>);
     }
     if (isError || !pass) {
         return (<SafeAreaView style={styles.center}>
-        <Text style={styles.title}>No Delivery Pass Found</Text>
+        <Text style={styles.title}>{t('No Delivery Pass Found')}</Text>
         <Text style={[styles.subtext, { textAlign: 'center', marginTop: 8 }]}>
-          Your delivery pass will be generated once the supplier dispatches the order.
+          {t('Your delivery pass will be generated once the supplier dispatches the order.')}
         </Text>
         <Button mode="outlined" onPress={() => router.back()} style={{ marginTop: 24 }}>
-          Go Back
+          {t('Go Back')}
         </Button>
       </SafeAreaView>);
     }
@@ -52,7 +54,7 @@ export default function ResidentPickupScreen() {
           <Card.Content>
             <View style={styles.headerRow}>
               <Text variant="titleMedium" style={styles.title}>
-                Delivery Pass — {pass.flatLabel ?? 'My Flat'}
+                {t('Delivery Pass — {{flatLabel}}', { flatLabel: pass.flatLabel ?? t('My Flat') })}
               </Text>
               <Chip style={{
             backgroundColor: isDelivered ? '#E8F5E9' : isAtGate ? '#E1F5FE' : '#FFF9C4',
@@ -67,21 +69,21 @@ export default function ResidentPickupScreen() {
             <Divider style={styles.divider}/>
 
             <View style={styles.row}>
-              <Text style={styles.label}>Storage Location:</Text>
+              <Text style={styles.label}>{t('Storage Location:')}</Text>
               <Text style={styles.value}>{pass.storageLocation}</Text>
             </View>
 
             <View style={styles.row}>
-              <Text style={styles.label}>Delivery Type:</Text>
+              <Text style={styles.label}>{t('Delivery Type:')}</Text>
               <Text style={styles.value}>
-                {pass.deliveryType === 'SOCIETY_GATE' ? 'Gate Pickup' : 'Door-to-Door'}
+                {pass.deliveryType === 'SOCIETY_GATE' ? t('Gate Pickup') : t('Door-to-Door')}
               </Text>
             </View>
 
             <Divider style={styles.divider}/>
 
             <Text variant="titleSmall" style={{ fontWeight: 'bold', marginBottom: 8 }}>
-              Package Items Checklist:
+              {t('Package Items Checklist:')}
             </Text>
             {pass.items.map((item, idx) => (<View key={idx} style={styles.itemRow}>
                 <Text style={styles.itemBullet}>✓</Text>
@@ -95,15 +97,16 @@ export default function ResidentPickupScreen() {
         {isDelivered && (<Card style={[styles.card, { backgroundColor: '#F1F8E9' }]}>
             <Card.Content>
               <Text variant="titleMedium" style={{ color: '#2E7D32', fontWeight: 'bold' }}>
-                ✓ Delivery Successfully Verified
+                {t('✓ Delivery Successfully Verified')}
               </Text>
               <Text style={[styles.subtext, { marginTop: 6 }]}>
-                Verified via {pass.verificationMethod ?? 'QR scan'} on{' '}
-                {pass.deliveredAt ? new Date(pass.deliveredAt).toLocaleString() : 'today'}.
+                {t('Verified via {{method}} on {{date}}.', {
+                    method: pass.verificationMethod ?? t('QR scan'),
+                    date: pass.deliveredAt ? new Date(pass.deliveredAt).toLocaleString() : t('today'),
+                })}
               </Text>
               <Text style={[styles.subtext, { marginTop: 6 }]}>
-                You have 24 hours to report any item quality or quantity issues before escrow is
-                settled.
+                {t('You have 24 hours to report any item quality or quantity issues before escrow is settled.')}
               </Text>
             </Card.Content>
           </Card>)}
@@ -111,22 +114,21 @@ export default function ResidentPickupScreen() {
         {!isDelivered && (<Card style={styles.card}>
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: 'bold', marginBottom: 4 }}>
-                Gate Pickup Verification
+                {t('Gate Pickup Verification')}
               </Text>
               <Text style={styles.subtext}>
-                Visit the society gate and scan the QR pass on the watchman's device, or show this
-                pass for scan verification.
+                {t("Visit the society gate and scan the QR pass on the watchman's device, or show this pass for scan verification.")}
               </Text>
 
               <View style={styles.tokenBox}>
-                <Text style={styles.tokenLabel}>Secure Single-Use QR Token:</Text>
+                <Text style={styles.tokenLabel}>{t('Secure Single-Use QR Token:')}</Text>
                 <Text style={styles.tokenText} numberOfLines={2}>
                   {pass.qrToken}
                 </Text>
               </View>
 
               <Button mode="contained" style={styles.verifyBtn} loading={verifyMutation.isPending} onPress={() => verifyMutation.mutate(pass.qrToken)}>
-                Simulate QR Scan Verification
+                {t('Simulate QR Scan Verification')}
               </Button>
             </Card.Content>
           </Card>)}

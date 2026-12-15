@@ -4,7 +4,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { getVisitorPassByCode } from '../../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 export default function VisitorPassLinkScreen() {
+    const { t } = useTranslation();
     const { code } = useLocalSearchParams();
     const [pass, setPass] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -13,57 +15,57 @@ export default function VisitorPassLinkScreen() {
         if (code) {
             getVisitorPassByCode(code)
                 .then((res) => setPass(res.data))
-                .catch((err) => setError(err.response?.data?.error || 'Pass not found or link expired.'))
+                .catch((err) => setError(err.response?.data?.error || t('Pass not found or link expired.')))
                 .finally(() => setLoading(false));
         }
     }, [code]);
     if (loading) {
         return (<View style={styles.center}>
         <ActivityIndicator size="large" color="#1E3A8A"/>
-        <Text style={styles.loadingText}>Loading Visitor Pass...</Text>
+        <Text style={styles.loadingText}>{t('Loading Visitor Pass...')}</Text>
       </View>);
     }
     if (error || !pass) {
         return (<View style={styles.center}>
         <MaterialCommunityIcons name="alert-circle-outline" size={56} color="#DC2626"/>
-        <Text style={styles.errorTitle}>Invalid or Expired Pass</Text>
-        <Text style={styles.errorDesc}>{error || 'This pass could not be retrieved.'}</Text>
+        <Text style={styles.errorTitle}>{t('Invalid or Expired Pass')}</Text>
+        <Text style={styles.errorDesc}>{error || t('This pass could not be retrieved.')}</Text>
       </View>);
     }
     const isExpired = new Date(pass.validUntil) < new Date();
     const isValid = pass.status === 'ACTIVE' && !isExpired;
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Text style={styles.societyName}>OneSociety Gate Pass</Text>
-        <Text style={styles.headerSub}>Authorized Visitor Digital Access</Text>
+        <Text style={styles.societyName}>{t('OneSociety Gate Pass')}</Text>
+        <Text style={styles.headerSub}>{t('Authorized Visitor Digital Access')}</Text>
       </View>
 
       <View style={styles.card}>
         <View style={styles.badgeRow}>
           <View style={[styles.badge, isValid ? styles.badgeValid : styles.badgeInvalid]}>
             <Text style={[styles.badgeText, isValid ? { color: '#15803D' } : { color: '#991B1B' }]}>
-              {isValid ? 'VALID PASS' : pass.status === 'REVOKED' ? 'REVOKED' : 'EXPIRED'}
+              {isValid ? t('VALID PASS') : pass.status === 'REVOKED' ? t('REVOKED') : t('EXPIRED')}
             </Text>
           </View>
           <Text style={styles.passType}>{pass.passType.replace('_', ' ')}</Text>
         </View>
 
         <Text style={styles.visitorName}>{pass.visitorName || pass.ownerName}</Text>
-        <Text style={styles.visitingFlat}>Visiting Flat {pass.flatCode}</Text>
+        <Text style={styles.visitingFlat}>{t('Visiting Flat {{flatCode}}', { flatCode: pass.flatCode })}</Text>
 
-        <QrCodeDisplay code={pass.passCode} size={200} sublabel="Show this QR code or code text to the security guard at the gate"/>
+        <QrCodeDisplay code={pass.passCode} size={200} sublabel={t('Show this QR code or code text to the security guard at the gate')}/>
 
         <View style={styles.detailsTable}>
           <View style={styles.tableRow}>
-            <Text style={styles.tableLabel}>Purpose</Text>
-            <Text style={styles.tableVal}>{pass.purpose || 'Visit'}</Text>
+            <Text style={styles.tableLabel}>{t('Purpose')}</Text>
+            <Text style={styles.tableVal}>{pass.purpose || t('Visit')}</Text>
           </View>
           <View style={styles.tableRow}>
-            <Text style={styles.tableLabel}>People Allowed</Text>
-            <Text style={styles.tableVal}>{pass.expectedPeople} Person(s)</Text>
+            <Text style={styles.tableLabel}>{t('People Allowed')}</Text>
+            <Text style={styles.tableVal}>{t('{{count}} Person(s)', { count: pass.expectedPeople })}</Text>
           </View>
           <View style={styles.tableRow}>
-            <Text style={styles.tableLabel}>Valid Till</Text>
+            <Text style={styles.tableLabel}>{t('Valid Till')}</Text>
             <Text style={styles.tableVal}>
               {new Date(pass.validUntil).toLocaleString([], {
             month: 'short',
@@ -78,8 +80,7 @@ export default function VisitorPassLinkScreen() {
         <View style={styles.instructionBox}>
           <MaterialCommunityIcons name="information-outline" size={18} color="#1E3A8A"/>
           <Text style={styles.instructionText}>
-            The security guard will scan this pass and log entry into the society. Entry is only
-            permitted during valid hours.
+            {t('The security guard will scan this pass and log entry into the society. Entry is only permitted during valid hours.')}
           </Text>
         </View>
       </View>

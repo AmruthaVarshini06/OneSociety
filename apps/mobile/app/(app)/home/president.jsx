@@ -35,7 +35,7 @@ export default function PresidentHomeScreen() {
     };
     const adminModules = [
         {
-            title: 'Society Help & Maintenance Accounts',
+            title: t('Society Help & Maintenance Accounts'),
             category: 'GATE, FINANCE & EVENTS',
             subtitle: 'Audit financial ledger with mandatory bill photos · Pay guard salaries · Public resident Q&A',
             icon: 'shield-account',
@@ -43,16 +43,16 @@ export default function PresidentHomeScreen() {
             iconColor: '#4F46E5',
             btnColor: '#4F46E5',
             primaryAction: {
-                label: 'Financial Ledger',
+                label: t('Financial Ledger'),
                 onPress: () => router.push('/(app)/society-help/admin/maintenance-control'),
             },
             secondaryAction: {
-                label: 'Resident Queries',
+                label: t('Resident Queries'),
                 onPress: () => router.push('/(app)/society-help/admin/queries'),
             },
         },
         {
-            title: 'Smart Complaints Control',
+            title: t('Smart Complaints Control'),
             category: 'FACILITY REPAIRS',
             subtitle: 'AI duplicate issue clusters (Lift, Water, Electricity) · Direct vendor quotation & repair tracking',
             icon: 'alert-decagram',
@@ -60,16 +60,16 @@ export default function PresidentHomeScreen() {
             iconColor: '#D97706',
             btnColor: '#D97706',
             primaryAction: {
-                label: 'Complaints Queue',
+                label: t('Complaints Queue'),
                 onPress: () => router.push('/(app)/complaints/admin'),
             },
             secondaryAction: {
-                label: 'Vendors & Rates',
+                label: t('Vendors & Rates'),
                 onPress: () => router.push('/(app)/complaints/admin/vendors'),
             },
         },
         {
-            title: 'ServiceHub Provider Control',
+            title: t('ServiceHub Provider Control'),
             category: 'SKILLS MARKETPLACE',
             subtitle: 'Verify external domestic help & tutors · Issue temporary & permanent passes · Resolve provider disputes',
             icon: 'account-wrench',
@@ -77,16 +77,16 @@ export default function PresidentHomeScreen() {
             iconColor: '#0284C7',
             btnColor: '#0284C7',
             primaryAction: {
-                label: 'Manage Providers',
+                label: t('Manage Providers'),
                 onPress: () => router.push('/(app)/services/admin'),
             },
             secondaryAction: {
-                label: 'Verification Queue',
+                label: t('Verification Queue'),
                 onPress: () => router.push('/(app)/services/admin/verification-queue'),
             },
         },
         {
-            title: 'Share & Rent Oversight',
+            title: t('Share & Rent Oversight'),
             category: 'NEIGHBOURHOOD SHARING',
             subtitle: 'Review contested item prices · Monitor safe escrow security deposits · Mediate item damage claims',
             icon: 'swap-horizontal-bold',
@@ -94,7 +94,7 @@ export default function PresidentHomeScreen() {
             iconColor: '#16A34A',
             btnColor: '#16A34A',
             primaryAction: {
-                label: 'Price Appeals Queue',
+                label: t('Price Appeals Queue'),
                 onPress: () => router.push('/(app)/rentals/admin/reviews'),
             },
             secondaryAction: {

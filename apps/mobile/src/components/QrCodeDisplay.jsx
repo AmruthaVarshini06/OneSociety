@@ -1,10 +1,17 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 export const QrCodeDisplay = ({ code, size = 200, label, sublabel }) => {
     const [copied, setCopied] = React.useState(false);
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(code)}`;
-    const handleCopy = () => {
+    const handleCopy = async () => {
+        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(code);
+            }
+            catch {
+            }
+        }
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };

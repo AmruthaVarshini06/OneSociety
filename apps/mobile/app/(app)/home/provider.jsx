@@ -7,7 +7,9 @@ import { useAuthStore } from '../../../src/store/auth';
 import { getMyProviderPass } from '../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../src/components/QrCodeDisplay';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 export default function ProviderHomeScreen() {
+    const { t } = useTranslation();
     const user = useAuthStore((s) => s.user);
     const isInternal = user?.role === 'provider_internal';
     const [providerPass, setProviderPass] = useState(null);
@@ -29,31 +31,31 @@ export default function ProviderHomeScreen() {
     return (<SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text variant="headlineMedium" style={styles.title}>
-          Provider Workspace
+          {t('provider.workspace_title', 'Provider Workspace')}
         </Text>
 
         <Card style={styles.card} mode="elevated">
           <Card.Content style={styles.cardContent}>
             <Text variant="titleMedium" style={styles.cardTitle}>
-              Service Provider
+              {t('provider.service_provider', 'Service Provider')}
             </Text>
             <Text variant="bodySmall" style={styles.subtitle}>
               {isInternal
-            ? 'Internal Resident Provider (You can switch between Seeker and Provider views)'
-            : 'External Society Service Provider'}
+            ? t('provider.internal_sub', 'Internal Resident Provider (You can switch between Seeker and Provider views)')
+            : t('provider.external_sub', 'External Society Service Provider')}
             </Text>
           </Card.Content>
           <Card.Actions style={{ flexDirection: 'column', gap: 8, width: '100%' }}>
             <Button mode="contained" buttonColor="#1565C0" style={{ width: '100%' }} onPress={() => router.push('/(app)/services/provider-portal')}>
-              Open Provider Portal & Today's Schedule
+              {t('provider.open_portal', "Open Provider Portal & Today's Schedule")}
             </Button>
 
             <Button mode="contained" buttonColor="#1E3A8A" icon="qrcode-scan" style={{ width: '100%' }} onPress={handleOpenGatePass} loading={loadingPass}>
-              My Society Gate QR Pass
+              {t('provider.my_gate_pass', 'My Society Gate QR Pass')}
             </Button>
 
             {isInternal && (<Button mode="outlined" style={{ width: '100%' }} onPress={() => router.push('/(app)/home/resident')}>
-                Switch to Resident Home
+                {t('provider.switch_resident', 'Switch to Resident Home')}
               </Button>)}
           </Card.Actions>
         </Card>
@@ -63,7 +65,7 @@ export default function ProviderHomeScreen() {
           <View style={styles.modalBg}>
             <View style={styles.modalBox}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Security Gate QR Pass</Text>
+                <Text style={styles.modalTitle}>{t('provider.security_qr_title', 'Security Gate QR Pass')}</Text>
                 <TouchableOpacity onPress={() => setPassModalVisible(false)}>
                   <MaterialCommunityIcons name="close" size={24} color="#6B7280"/>
                 </TouchableOpacity>

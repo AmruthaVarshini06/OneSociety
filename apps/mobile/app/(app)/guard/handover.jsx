@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Activi
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { recordHandover, getCurrentlyInside } from '../../../src/services/society-help';
 import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 export default function ShiftHandoverScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const [notes, setNotes] = useState('');
     const [toGuardName, setToGuardName] = useState('');
@@ -16,7 +18,7 @@ export default function ShiftHandoverScreen() {
     }, []);
     const handleSubmit = async () => {
         if (!notes.trim()) {
-            Alert.alert('Required', 'Please add handover notes (e.g. key items, open gates, issues).');
+            Alert.alert(t('Required'), t('Please add handover notes (e.g. key items, open gates, issues).'));
             return;
         }
         try {
@@ -24,20 +26,20 @@ export default function ShiftHandoverScreen() {
             await recordHandover({
                 notes: notes.trim(),
             });
-            Alert.alert('Handover Completed', `Shift handover logged. Carried over ${activeInside} active people inside count.`);
+            Alert.alert(t('Handover Completed'), t('Shift handover logged. Carried over {{count}} active people inside count.', { count: activeInside }));
             router.back();
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to record shift handover.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to record shift handover.'));
         }
         finally {
             setLoading(false);
         }
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Guard Shift Handover</Text>
+      <Text style={styles.title}>{t('Guard Shift Handover')}</Text>
       <Text style={styles.subtitle}>
-        Transfer active gate logs and society custody to incoming shift guard.
+        {t('Transfer active gate logs and society custody to incoming shift guard.')}
       </Text>
 
       
@@ -45,26 +47,26 @@ export default function ShiftHandoverScreen() {
         <View style={styles.snapshotRow}>
           <MaterialCommunityIcons name="transfer" size={24} color="#1E3A8A"/>
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={styles.snapshotLabel}>Carried Over Inside Count</Text>
-            <Text style={styles.snapshotNum}>{activeInside} Persons Currently Inside</Text>
+            <Text style={styles.snapshotLabel}>{t('Carried Over Inside Count')}</Text>
+            <Text style={styles.snapshotNum}>{t('{{count}} Persons Currently Inside', { count: activeInside })}</Text>
           </View>
         </View>
       </View>
 
       
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Incoming Guard Name (Optional)</Text>
-        <TextInput style={styles.input} placeholder="e.g. Bahadur Singh" value={toGuardName} onChangeText={setToGuardName}/>
+        <Text style={styles.label}>{t('Incoming Guard Name (Optional)')}</Text>
+        <TextInput style={styles.input} placeholder={t('e.g. Bahadur Singh')} value={toGuardName} onChangeText={setToGuardName}/>
       </View>
 
       
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Handover Shift Notes *</Text>
-        <TextInput style={[styles.input, { height: 100, textAlignVertical: 'top' }]} placeholder="Keys handed over, parcel count at desk, pending visitor exits, equipment status..." multiline value={notes} onChangeText={setNotes}/>
+        <Text style={styles.label}>{t('Handover Shift Notes *')}</Text>
+        <TextInput style={[styles.input, { height: 100, textAlignVertical: 'top' }]} placeholder={t('Keys handed over, parcel count at desk, pending visitor exits, equipment status...')} multiline value={notes} onChangeText={setNotes}/>
       </View>
 
       <TouchableOpacity style={styles.btn} onPress={handleSubmit} disabled={loading}>
-        {loading ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.btnText}>Submit Shift Handover</Text>)}
+        {loading ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.btnText}>{t('Submit Shift Handover')}</Text>)}
       </TouchableOpacity>
     </ScrollView>);
 }

@@ -1,8 +1,12 @@
 import axios from 'axios';
+import { Platform } from 'react-native';
 import { useAuthStore } from '../store/auth';
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+const BASE_URL = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname === 'localhost'
+    ? 'http://localhost:3000'
+    : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000');
 const apiClient = axios.create({
     baseURL: BASE_URL,
+    timeout: 15000,
     headers: {
         'Content-Type': 'application/json',
     },
@@ -27,7 +31,38 @@ function processQueue(error, token = null) {
     });
     failedQueue = [];
 }
-apiClient.interceptors.response.use((response) => response, async (error) => {
+function normalizeIds(val, seen = new WeakSet()) {
+    if (!val || typeof val !== 'object')
+        return val;
+    if (seen.has(val))
+        return val;
+    seen.add(val);
+    if (Array.isArray(val)) {
+        for (let i = 0; i < val.length; i++) {
+            normalizeIds(val[i], seen);
+        }
+        return val;
+    }
+    if (val.id !== undefined && val._id === undefined) {
+        val._id = val.id;
+    }
+    else if (val._id !== undefined && val.id === undefined) {
+        val.id = val._id;
+    }
+    for (const k of Object.keys(val)) {
+        const child = val[k];
+        if (child && typeof child === 'object') {
+            normalizeIds(child, seen);
+        }
+    }
+    return val;
+}
+apiClient.interceptors.response.use((response) => {
+    if (response && response.data) {
+        normalizeIds(response.data);
+    }
+    return response;
+}, async (error) => {
     const originalRequest = error.config;
     if (error.response?.status === 401 && !originalRequest._retry) {
         const { refreshToken, setTokens, clearAuth } = useAuthStore.getState();

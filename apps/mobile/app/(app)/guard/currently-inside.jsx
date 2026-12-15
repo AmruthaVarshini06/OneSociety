@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Act
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getCurrentlyInside, markManualVisitorExit, } from '../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 export default function CurrentlyInsideScreen() {
+    const { t } = useTranslation();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [manualVisitors, setManualVisitors] = useState([]);
@@ -34,11 +36,11 @@ export default function CurrentlyInsideScreen() {
         try {
             setActionLoadingId(logId);
             await markManualVisitorExit(logId);
-            Alert.alert('Exit Recorded', `${visitorName} marked exited successfully.`);
+            Alert.alert(t('Exit Recorded'), t('{{visitorName}} marked exited successfully.', { visitorName }));
             loadData();
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to record exit.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to record exit.'));
         }
         finally {
             setActionLoadingId(null);
@@ -50,16 +52,16 @@ export default function CurrentlyInsideScreen() {
       <View style={styles.headerCard}>
         <View style={styles.headcountBadge}>
           <Text style={styles.headcountNum}>{grandTotal}</Text>
-          <Text style={styles.headcountLabel}>TOTAL PEOPLE INSIDE</Text>
+          <Text style={styles.headcountLabel}>{t('TOTAL PEOPLE INSIDE')}</Text>
         </View>
         <View style={styles.splitRow}>
           <View style={styles.splitBox}>
             <Text style={styles.splitNum}>{totalInsidePasses}</Text>
-            <Text style={styles.splitLabel}>Via QR Passes</Text>
+            <Text style={styles.splitLabel}>{t('Via QR Passes')}</Text>
           </View>
           <View style={styles.splitBox}>
             <Text style={styles.splitNum}>{totalInsideManual}</Text>
-            <Text style={styles.splitLabel}>Via Notepad</Text>
+            <Text style={styles.splitLabel}>{t('Via Notepad')}</Text>
           </View>
         </View>
       </View>
@@ -69,10 +71,10 @@ export default function CurrentlyInsideScreen() {
         {['ALL', 'MANUAL', 'PASSES'].map((tab) => (<TouchableOpacity key={tab} style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]} onPress={() => setActiveTab(tab)}>
             <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
               {tab === 'ALL'
-                ? `All (${grandTotal})`
+                ? t('All ({{count}})', { count: grandTotal })
                 : tab === 'MANUAL'
-                    ? `Manual (${totalInsideManual})`
-                    : `QR Passes (${totalInsidePasses})`}
+                    ? t('Manual ({{count}})', { count: totalInsideManual })
+                    : t('QR Passes ({{count}})', { count: totalInsidePasses })}
             </Text>
           </TouchableOpacity>))}
       </View>
@@ -91,7 +93,7 @@ export default function CurrentlyInsideScreen() {
                     loadData();
                 }}/>} ListEmptyComponent={<View style={styles.emptyBox}>
               <MaterialCommunityIcons name="check-circle-outline" size={48} color="#94A3B8"/>
-              <Text style={styles.emptyText}>No visitors or passes currently inside</Text>
+              <Text style={styles.emptyText}>{t('No visitors or passes currently inside')}</Text>
             </View>} renderItem={({ item }) => {
                 if (item.itemType === 'MANUAL') {
                     const m = item;
@@ -104,27 +106,27 @@ export default function CurrentlyInsideScreen() {
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <Text style={styles.cardName}>{m.visitorName}</Text>
                       <Text style={styles.cardSubtitle}>
-                        {m.visitorType === 'DELIVERY' ? `Delivery (${m.deliveryCompany || 'Courier'})` : m.purpose}
+                        {m.visitorType === 'DELIVERY' ? t('Delivery ({{company}})', { company: m.deliveryCompany || t('Courier') }) : m.purpose}
                       </Text>
                     </View>
                     <View style={styles.flatPill}>
-                      <Text style={styles.flatPillText}>Flat {m.flatCode}</Text>
+                      <Text style={styles.flatPillText}>{t('Flat {{flatCode}}', { flatCode: m.flatCode })}</Text>
                     </View>
                   </View>
 
                   <View style={styles.cardBody}>
                     <Text style={styles.timeText}>
-                      In: {new Date(m.inTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} •{' '}
-                      {m.peopleCount} Person{m.peopleCount > 1 ? 's' : ''}
+                      {t('In')}: {new Date(m.inTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} •{' '}
+                      {m.peopleCount} {m.peopleCount > 1 ? t('Persons') : t('Person')}
                     </Text>
-                    {m.vehicleNumber ? (<Text style={styles.timeText}>Vehicle: {m.vehicleNumber}</Text>) : null}
+                    {m.vehicleNumber ? (<Text style={styles.timeText}>{t('Vehicle: {{num}}', { num: m.vehicleNumber })}</Text>) : null}
                   </View>
 
                   
                   <TouchableOpacity style={styles.exitBtn} onPress={() => handle1TapExit(m._id, m.visitorName)} disabled={isExiting}>
                     {isExiting ? (<ActivityIndicator size="small" color="#FFFFFF"/>) : (<>
                         <MaterialCommunityIcons name="logout" size={16} color="#FFFFFF"/>
-                        <Text style={styles.exitBtnText}>1-Tap Mark Exit</Text>
+                        <Text style={styles.exitBtnText}>{t('1-Tap Mark Exit')}</Text>
                       </>)}
                   </TouchableOpacity>
                 </View>);
@@ -139,22 +141,22 @@ export default function CurrentlyInsideScreen() {
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <Text style={styles.cardName}>{p.visitorName || p.ownerName}</Text>
                       <Text style={[styles.cardSubtitle, { color: '#1E40AF' }]}>
-                        {p.passType.replace('_', ' ')} • Code: {p.passCode}
+                        {p.passType.replace('_', ' ')} • {t('Code')}: {p.passCode}
                       </Text>
                     </View>
                     {p.flatCode ? (<View style={styles.flatPill}>
-                        <Text style={styles.flatPillText}>Flat {p.flatCode}</Text>
+                        <Text style={styles.flatPillText}>{t('Flat {{flatCode}}', { flatCode: p.flatCode })}</Text>
                       </View>) : null}
                   </View>
 
                   <View style={styles.cardBody}>
                     <Text style={styles.timeText}>
-                      Entered: {p.peopleEnteredTotal} • Exited: {p.peopleExitedTotal} •{' '}
+                      {t('Entered')}: {p.peopleEnteredTotal} • {t('Exited')}: {p.peopleExitedTotal} •{' '}
                       <Text style={{ fontWeight: '700', color: '#16A34A' }}>
-                        Inside: {p.peopleCurrentlyInside}
+                        {t('Inside')}: {p.peopleCurrentlyInside}
                       </Text>
                     </Text>
-                    {p.serviceCategory ? (<Text style={styles.timeText}>Service: {p.serviceCategory}</Text>) : null}
+                    {p.serviceCategory ? (<Text style={styles.timeText}>{t('Service')}: {p.serviceCategory}</Text>) : null}
                   </View>
                 </View>);
                 }

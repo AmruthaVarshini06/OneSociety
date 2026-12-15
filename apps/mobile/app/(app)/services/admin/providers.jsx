@@ -4,7 +4,9 @@ import { Card, Text, Button, Chip, Divider, ActivityIndicator } from 'react-nati
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAllAdminProviders, convertExternalToPermanent } from '../../../../src/services/service-hub-admin';
 import { reviewProvider } from '../../../../src/services/service-hub-providers';
+import { useTranslation } from 'react-i18next';
 export default function AdminAllProvidersScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const { data: providers = [], isLoading, refetch } = useQuery({
         queryKey: ['admin-all-providers'],
@@ -19,10 +21,10 @@ export default function AdminAllProvidersScreen() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            Alert.alert('Converted to Permanent', 'Account converted to PERMANENT. As per society rules, this action is IRREVERSIBLE and can never be changed back to temporary.');
+            Alert.alert(t('Converted to Permanent'), t('Account converted to PERMANENT. As per society rules, this action is IRREVERSIBLE and can never be changed back to temporary.'));
         },
         onError: (err) => {
-            Alert.alert('Conversion Error', err.response?.data?.message || err.message);
+            Alert.alert(t('Conversion Error'), err.response?.data?.message || err.message);
         },
     });
     const suspendMutation = useMutation({
@@ -31,20 +33,20 @@ export default function AdminAllProvidersScreen() {
         },
         onSuccess: (_, vars) => {
             queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            Alert.alert('Updated', `Provider account has been ${vars.action === 'SUSPEND' ? 'suspended' : 'reactivated'}.`);
+            Alert.alert(t('Updated'), vars.action === 'SUSPEND' ? t('Provider account has been suspended.') : t('Provider account has been reactivated.'));
         },
     });
     const handleConvert = (p) => {
-        Alert.alert('⚠️ ONE-WAY CONVERSION RULE', `Converting ${p.name} to PERMANENT is a permanent, one-way change.\n\nOnce converted, this account can NEVER become TEMPORARY again. The provider will be allowed to update their username and accept long-term contracts.\n\nDo you want to proceed?`, [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Confirm Permanent Conversion', style: 'destructive', onPress: () => convertMutation.mutate(p._id) },
+        Alert.alert(t('⚠️ ONE-WAY CONVERSION RULE'), t('Converting {{name}} to PERMANENT is a permanent, one-way change.\n\nOnce converted, this account can NEVER become TEMPORARY again. The provider will be allowed to update their username and accept long-term contracts.\n\nDo you want to proceed?', { name: p.name }), [
+            { text: t('Cancel'), style: 'cancel' },
+            { text: t('Confirm Permanent Conversion'), style: 'destructive', onPress: () => convertMutation.mutate(p._id) },
         ]);
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>Society Providers Directory</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('Society Providers Directory')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Manage provider statuses, suspend accounts, and convert temporary external providers
+          {t('Manage provider statuses, suspend accounts, and convert temporary external providers')}
         </Text>
       </View>
 
@@ -60,32 +62,32 @@ export default function AdminAllProvidersScreen() {
                 <View style={{ flex: 1 }}>
                   <Text variant="titleMedium" style={{ fontWeight: '700' }}>{p.name}</Text>
                   <Text variant="bodySmall" style={{ color: isNeighbour ? '#2E7D32' : '#1565C0' }}>
-                    {isNeighbour ? `🏡 Neighbour (Flat ${p.flatCode || 'Resident'})` : `👤 External (${p.accountType})`}
+                    {isNeighbour ? t('🏡 Neighbour (Flat {{flat}})', { flat: p.flatCode || t('Resident') }) : t('👤 External ({{type}})', { type: p.accountType })}
                   </Text>
                 </View>
                 <Chip compact style={{
                     backgroundColor: p.status === 'VERIFIED' ? '#C8E6C9' : isSuspended ? '#FFCDD2' : '#FFF9C4',
                 }}>
-                  {p.status}
+                  {t(p.status)}
                 </Chip>
               </View>
 
               <Divider />
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={styles.label}>Category:</Text>
+                <Text variant="bodySmall" style={styles.label}>{t('Category:')}</Text>
                 <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{p.categorySlug}</Text>
               </View>
 
               <View style={styles.infoRow}>
-                <Text variant="bodySmall" style={styles.label}>Rating & Trust:</Text>
+                <Text variant="bodySmall" style={styles.label}>{t('Rating & Trust:')}</Text>
                 <Text variant="bodySmall">
-                  ★ {p.averageRating?.toFixed(1) || '5.0'} ({p.ratingCount ?? 0} reviews) • Trust: {p.trustScore ?? 100}%
+                  ★ {p.averageRating?.toFixed(1) || '5.0'} ({t('{{count}} reviews', { count: p.ratingCount ?? 0 })}) • {t('Trust: {{score}}%', { score: p.trustScore ?? 100 })}
                 </Text>
               </View>
 
               {p.accessExpiresAt && (<View style={styles.infoRow}>
-                  <Text variant="bodySmall" style={styles.label}>Access Expiry:</Text>
+                  <Text variant="bodySmall" style={styles.label}>{t('Access Expiry:')}</Text>
                   <Text variant="bodySmall" style={{ color: '#E65100' }}>
                     {new Date(p.accessExpiresAt).toLocaleDateString()}
                   </Text>
@@ -94,14 +96,14 @@ export default function AdminAllProvidersScreen() {
               <View style={styles.btnRow}>
                 
                 {isTemporary && (<Button mode="contained" buttonColor="#F57F17" compact onPress={() => handleConvert(p)}>
-                    Convert to Permanent
+                    {t('Convert to Permanent')}
                   </Button>)}
 
                 
                 {!isSuspended ? (<Button mode="outlined" textColor="#D32F2F" compact onPress={() => suspendMutation.mutate({ profileId: p._id, action: 'SUSPEND' })}>
-                    Suspend
+                    {t('Suspend')}
                   </Button>) : (<Button mode="contained" buttonColor="#2E7D32" compact onPress={() => suspendMutation.mutate({ profileId: p._id, action: 'ACTIVATE' })}>
-                    Reactivate
+                    {t('Reactivate')}
                   </Button>)}
               </View>
             </Card.Content>

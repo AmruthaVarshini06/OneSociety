@@ -4,6 +4,7 @@ import { Text, Card, Button, Chip, Divider, ActivityIndicator, } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { listOffers, selectOffer } from '../../../../src/services/offers';
 import { getGroupOrder } from '../../../../src/services/group-orders';
 function formatPaise(p) {
@@ -20,6 +21,7 @@ function lowestPrice(offer) {
     return Math.min(...offer.tiers.map((t) => t.pricePerUnit));
 }
 function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }) {
+    const { t } = useTranslation();
     const supplier = typeof offer.supplierId === 'object' ? offer.supplierId : null;
     const statusColor = STATUS_COLORS[offer.status] ?? '#9E9E9E';
     const activeTier = [...offer.tiers]
@@ -31,7 +33,7 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
         <View style={styles.cardHeader}>
           <View style={styles.flex1}>
             <Text variant="titleMedium" style={styles.businessName}>
-              {supplier?.businessName ?? 'Supplier'}
+              {supplier?.businessName ?? t('Supplier')}
             </Text>
             <Text variant="bodySmall" style={styles.mutedText}>
               {supplier?.contactName} · {supplier?.contactPhone}
@@ -47,7 +49,7 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
         
         {activeTier && (<View style={styles.highlightRow}>
             <Text variant="bodySmall" style={styles.highlightLabel}>
-              Price at {totalDemand} {unit}:
+              {t('Price at {{totalDemand}} {{unit}}:', { totalDemand, unit })}
             </Text>
             <Text variant="titleMedium" style={styles.highlightPrice}>
               {formatPaise(activeTier.pricePerUnit)} / {unit}
@@ -55,7 +57,7 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
           </View>)}
 
         
-        <Text variant="labelSmall" style={styles.tierHeading}>All Tiers</Text>
+        <Text variant="labelSmall" style={styles.tierHeading}>{t('All Tiers')}</Text>
         {offer.tiers.map((t, i) => {
             const isActive = t === activeTier;
             return (<View key={i} style={[styles.tierRow, isActive && styles.tierActive]}>
@@ -70,7 +72,7 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
 
         <View style={styles.metaRow}>
           <Text variant="bodySmall" style={styles.mutedText}>
-            🚚 {offer.deliveryDays} day{offer.deliveryDays !== 1 ? 's' : ''} delivery
+            🚚 {offer.deliveryDays === 1 ? t('{{days}} day delivery', { days: offer.deliveryDays }) : t('{{days}} days delivery', { days: offer.deliveryDays })}
           </Text>
           {offer.note && (<Text variant="bodySmall" style={styles.noteText} numberOfLines={2}>
               💬 {offer.note}
@@ -80,12 +82,13 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
 
       {canSelect && offer.status === 'PENDING' && (<Card.Actions>
           <Button mode="contained" onPress={onSelect} loading={selecting} disabled={selecting} style={styles.selectBtn}>
-            Select This Supplier
+            {t('Select This Supplier')}
           </Button>
         </Card.Actions>)}
     </Card>);
 }
 export default function OffersListScreen() {
+    const { t } = useTranslation();
     const { orderId } = useLocalSearchParams();
     const queryClient = useQueryClient();
     const { data: orderData } = useQuery({
@@ -104,20 +107,20 @@ export default function OffersListScreen() {
             queryClient.invalidateQueries({ queryKey: ['offers', orderId] });
             queryClient.invalidateQueries({ queryKey: ['group-order', orderId] });
             queryClient.invalidateQueries({ queryKey: ['group-orders'] });
-            Alert.alert('Supplier Selected', result.message);
+            Alert.alert(t('Supplier Selected'), result.message);
         },
         onError: (err) => {
             const msg = err?.response?.data?.message ??
-                'Failed to select supplier.';
-            Alert.alert('Error', msg);
+                t('Failed to select supplier.');
+            Alert.alert(t('Error'), msg);
         },
     });
     const handleSelect = (offer) => {
         const supplier = typeof offer.supplierId === 'object' ? offer.supplierId : null;
-        Alert.alert('Confirm Selection', `Select ${supplier?.businessName ?? 'this supplier'} for this order? All other offers will be rejected.`, [
-            { text: 'Cancel', style: 'cancel' },
+        Alert.alert(t('Confirm Selection'), t('Select {{name}} for this order? All other offers will be rejected.', { name: supplier?.businessName ?? t('this supplier') }), [
+            { text: t('Cancel'), style: 'cancel' },
             {
-                text: 'Select',
+                text: t('Select'),
                 onPress: () => selectMutation.mutate(offer._id),
             },
         ]);
@@ -131,8 +134,8 @@ export default function OffersListScreen() {
     }
     if (isError) {
         return (<View style={styles.center}>
-        <Text style={styles.errorText}>Failed to load offers.</Text>
-        <Button onPress={() => refetch()} style={{ marginTop: 12 }}>Retry</Button>
+        <Text style={styles.errorText}>{t('Failed to load offers.')}</Text>
+        <Button onPress={() => refetch()} style={{ marginTop: 12 }}>{t('Retry')}</Button>
       </View>);
     }
     const offers = data?.offers ?? [];
@@ -146,12 +149,14 @@ export default function OffersListScreen() {
     return (<SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.headerBar}>
         <Text variant="titleSmall" style={styles.headerText}>
-          {offers.length} offer{offers.length !== 1 ? 's' : ''} · Total demand: {totalDemand} {unit}
+          {offers.length === 1
+            ? t('{{count}} offer · Total demand: {{totalDemand}} {{unit}}', { count: offers.length, totalDemand, unit })
+            : t('{{count}} offers · Total demand: {{totalDemand}} {{unit}}', { count: offers.length, totalDemand, unit })}
         </Text>
       </View>
 
       {offers.length === 0 ? (<View style={styles.center}>
-          <Text style={styles.emptyText}>No offers yet. Suppliers will submit once demand window closes.</Text>
+          <Text style={styles.emptyText}>{t('No offers yet. Suppliers will submit once demand window closes.')}</Text>
         </View>) : (<FlatList data={sorted} keyExtractor={(o) => o._id} contentContainerStyle={styles.list} renderItem={({ item }) => (<OfferCard offer={item} unit={unit} totalDemand={totalDemand} canSelect={canSelect} onSelect={() => handleSelect(item)} selecting={selectMutation.isPending}/>)}/>)}
     </SafeAreaView>);
 }

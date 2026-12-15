@@ -1,21 +1,57 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Modal, Image, ActivityIndicator, Alert, } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Modal, Image, ActivityIndicator, Alert, Platform, } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { scanPass, confirmScan } from '../../../src/services/society-help';
+import { useTranslation } from 'react-i18next';
 export default function GuardScanScreen() {
+    const { t } = useTranslation();
     const [passCodeInput, setPassCodeInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [scanResult, setScanResult] = useState(null);
     const [modalVisible, setModalVisible] = useState(false);
+    const [cameraVisible, setCameraVisible] = useState(false);
+    const [scannedLock, setScannedLock] = useState(false);
+    const [permission, requestPermission] = useCameraPermissions();
     const [direction, setDirection] = useState('ENTRY');
     const [count, setCount] = useState(1);
     const [guardNotes, setGuardNotes] = useState('');
     const [confirming, setConfirming] = useState(false);
     const [confirmationSummary, setConfirmationSummary] = useState(null);
+    const openCameraScanner = async () => {
+        if (Platform.OS === 'web') {
+            Alert.alert(t('Desktop Mode'), t('Camera QR scanning is available on mobile devices. Use manual token entry below.'));
+            return;
+        }
+        if (!permission?.granted) {
+            const res = await requestPermission();
+            if (!res.granted) {
+                Alert.alert(t('Camera Permission Required'), t('Please allow camera access to scan QR passes, or use manual entry below.'));
+                return;
+            }
+        }
+        setScannedLock(false);
+        setCameraVisible(true);
+    };
+    const handleBarCodeScanned = ({ data }) => {
+        if (scannedLock)
+            return;
+        setScannedLock(true);
+        setCameraVisible(false);
+        let code = String(data || '').trim();
+        try {
+            const parsed = JSON.parse(code);
+            code = parsed.passCode || parsed.code || parsed.token || code;
+        }
+        catch {
+        }
+        setPassCodeInput(code);
+        handleScan(code);
+    };
     const handleScan = async (codeToVerify) => {
         const code = (codeToVerify || passCodeInput).trim().toUpperCase();
         if (!code) {
-            Alert.alert('Required', 'Please enter or scan a pass code');
+            Alert.alert(t('Required'), t('Please enter or scan a pass code'));
             return;
         }
         try {
@@ -30,7 +66,7 @@ export default function GuardScanScreen() {
             setModalVisible(true);
         }
         catch (err) {
-            Alert.alert('Scan Error', err.response?.data?.error || 'Invalid QR pass code or pass not found.');
+            Alert.alert(t('Scan Error'), err.response?.data?.error || t('Invalid QR pass code or pass not found.'));
         }
         finally {
             setLoading(false);
@@ -40,7 +76,7 @@ export default function GuardScanScreen() {
         if (direction === 'EXIT') {
             const inside = scanResult?.pass?.peopleCurrentlyInside || 0;
             if (count >= inside) {
-                Alert.alert('Limit Reached', `Only ${inside} person(s) currently recorded inside on this pass.`);
+                Alert.alert(t('Limit Reached'), t('Only {{inside}} person(s) currently recorded inside on this pass.', { inside }));
                 return;
             }
         }
@@ -57,7 +93,7 @@ export default function GuardScanScreen() {
         if (direction === 'EXIT') {
             const inside = scanResult.pass.peopleCurrentlyInside || 0;
             if (count > inside) {
-                Alert.alert('Error', `Exit count (${count}) cannot be greater than people inside (${inside}).`);
+                Alert.alert(t('Error'), t('Exit count ({{count}}) cannot be greater than people inside ({{inside}}).', { count, inside }));
                 return;
             }
         }
@@ -65,7 +101,7 @@ export default function GuardScanScreen() {
             scanResult.pass.passType === 'VISITOR' &&
             scanResult.flatPresence &&
             !scanResult.flatPresence.isAtHome) {
-            Alert.alert('Entry Blocked', 'Nobody is at home in this flat. Society rule prohibits visitor entry when flat is empty.');
+            Alert.alert(t('Entry Blocked'), t('Nobody is at home in this flat. Society rule prohibits visitor entry when flat is empty.'));
             return;
         }
         try {
@@ -79,12 +115,16 @@ export default function GuardScanScreen() {
             setModalVisible(false);
             setPassCodeInput('');
             const p = res.data.pass;
-            const summary = `${p.peopleEnteredTotal} entered, ${p.peopleExitedTotal} exited, ${p.peopleCurrentlyInside} currently inside.`;
-            setConfirmationSummary(`Scan Confirmed! (${direction} of ${count}): ${summary}`);
-            Alert.alert('Scan Confirmed', summary);
+            const summary = t('{{entered}} entered, {{exited}} exited, {{inside}} currently inside.', {
+                entered: p.peopleEnteredTotal,
+                exited: p.peopleExitedTotal,
+                inside: p.peopleCurrentlyInside,
+            });
+            setConfirmationSummary(t('Scan Confirmed! ({{direction}} of {{count}}): {{summary}}', { direction: t(direction), count, summary }));
+            Alert.alert(t('Scan Confirmed'), summary);
         }
         catch (err) {
-            Alert.alert('Confirmation Failed', err.response?.data?.error || 'Failed to record entry/exit.');
+            Alert.alert(t('Confirmation Failed'), err.response?.data?.error || t('Failed to record entry/exit.'));
         }
         finally {
             setConfirming(false);
@@ -93,26 +133,33 @@ export default function GuardScanScreen() {
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
       
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Manual Pass Entry / Camera Scan</Text>
+        <Text style={styles.cardTitle}>{t('Manual Pass Entry / Camera Scan')}</Text>
         <Text style={styles.cardSubtitle}>
-          Enter pass code (e.g. PASS-0001-A9F2) or select quick demo pass
+          {t('Enter pass code (e.g. PASS-0001-A9F2) or scan with device camera')}
         </Text>
+
+        {Platform.OS !== 'web' ? (<TouchableOpacity style={[styles.scanBtn, { marginBottom: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }]} onPress={openCameraScanner}>
+            <MaterialCommunityIcons name="qrcode-scan" size={20} color="#FFFFFF"/>
+            <Text style={styles.scanBtnText}>{t('Scan QR with Camera')}</Text>
+          </TouchableOpacity>) : (<Text style={[styles.cardSubtitle, { color: '#2563EB', marginBottom: 8 }]}>
+            {t('Desktop mode: using manual token entry fallback.')}
+          </Text>)}
 
         <View style={styles.inputRow}>
           <TextInput style={styles.input} placeholder="PASS-XXXX-XXXX" value={passCodeInput} onChangeText={setPassCodeInput} autoCapitalize="characters"/>
           <TouchableOpacity style={styles.scanBtn} onPress={() => handleScan()} disabled={loading}>
-            {loading ? (<ActivityIndicator color="#FFFFFF" size="small"/>) : (<Text style={styles.scanBtnText}>Verify</Text>)}
+            {loading ? (<ActivityIndicator color="#FFFFFF" size="small"/>) : (<Text style={styles.scanBtnText}>{t('Verify')}</Text>)}
           </TouchableOpacity>
         </View>
 
         
-        <Text style={styles.quickLabel}>Demo Quick Test Passes:</Text>
+        <Text style={styles.quickLabel}>{t('Demo Quick Test Passes:')}</Text>
         <View style={styles.quickWrap}>
           {[
-            { label: 'Family (A-101)', code: 'PASS-0001' },
-            { label: 'Visitor (B-201)', code: 'PASS-VIS-01' },
-            { label: 'Maid (Lakshmi)', code: 'PASS-PROV-01' },
-            { label: 'Guest Pass', code: 'PASS-GUEST-01' },
+            { label: t('Family (A-101)'), code: 'PASS-0001' },
+            { label: t('Visitor (B-201)'), code: 'PASS-VIS-01' },
+            { label: t('Maid (Lakshmi)'), code: 'PASS-PROV-01' },
+            { label: t('Guest Pass'), code: 'PASS-GUEST-01' },
         ].map((item) => (<TouchableOpacity key={item.code} style={styles.quickPill} onPress={() => {
                 setPassCodeInput(item.code);
                 handleScan(item.code);
@@ -129,12 +176,24 @@ export default function GuardScanScreen() {
         </View>) : null}
 
       
+      <Modal visible={cameraVisible} animationType="slide" onRequestClose={() => setCameraVisible(false)}>
+        <View style={{ flex: 1, backgroundColor: '#000000' }}>
+          <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={scannedLock ? undefined : handleBarCodeScanned}/>
+          <View style={{ position: 'absolute', top: 48, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(15,23,42,0.75)', padding: 12, borderRadius: 12 }}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>{t('Point camera at Visitor / Gate QR Pass')}</Text>
+            <TouchableOpacity onPress={() => setCameraVisible(false)}>
+              <MaterialCommunityIcons name="close" size={26} color="#FFFFFF"/>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={modalVisible} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             {scanResult ? (<ScrollView>
                 <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>Pass Verification</Text>
+                  <Text style={styles.modalTitle}>{t('Pass Verification')}</Text>
                   <TouchableOpacity onPress={() => setModalVisible(false)}>
                     <MaterialCommunityIcons name="close" size={24} color="#6B7280"/>
                   </TouchableOpacity>
@@ -157,21 +216,20 @@ export default function GuardScanScreen() {
                       <Text style={styles.passTypeBadge}>
                         {scanResult.pass.passType.replace('_', ' ')}
                       </Text>
-                      {scanResult.pass.flatCode ? (<Text style={styles.flatText}>Flat: {scanResult.pass.flatCode}</Text>) : null}
+                      {scanResult.pass.flatCode ? (<Text style={styles.flatText}>{t('Flat: {{flatCode}}', { flatCode: scanResult.pass.flatCode })}</Text>) : null}
                     </View>
                   </View>
 
                   
                   {scanResult.serviceHubDetails ? (<View style={styles.providerInfoBox}>
                       <Text style={styles.providerInfoTitle}>
-                        🛠️ ServiceHub Verified Provider
+                        {t('🛠️ ServiceHub Verified Provider')}
                       </Text>
                       <Text style={styles.providerInfoText}>
-                        Category: {scanResult.serviceHubDetails.category}
+                        {t('Category: {{category}}', { category: scanResult.serviceHubDetails.category })}
                       </Text>
                       <Text style={styles.providerInfoText}>
-                        Scheduled: Flat {scanResult.serviceHubDetails.scheduledFlat} (
-                        {scanResult.serviceHubDetails.timeSlot})
+                        {t('Scheduled: Flat {{flat}} ({{slot}})', { flat: scanResult.serviceHubDetails.scheduledFlat, slot: scanResult.serviceHubDetails.timeSlot })}
                       </Text>
                     </View>) : null}
 
@@ -179,10 +237,9 @@ export default function GuardScanScreen() {
                   {scanResult.flatPresence && !scanResult.flatPresence.isAtHome ? (<View style={styles.redAlertBox}>
                       <MaterialCommunityIcons name="alert-octagon" size={22} color="#DC2626"/>
                       <View style={{ flex: 1, marginLeft: 8 }}>
-                        <Text style={styles.redAlertTitle}>NOBODY AT HOME</Text>
+                        <Text style={styles.redAlertTitle}>{t('NOBODY AT HOME')}</Text>
                         <Text style={styles.redAlertDesc}>
-                          Resident marked flat empty at {scanResult.flatPresence.lastUpdated}.
-                          Visitor entry cannot be allowed!
+                          {t('Resident marked flat empty at {{time}}. Visitor entry cannot be allowed!', { time: scanResult.flatPresence.lastUpdated })}
                         </Text>
                       </View>
                     </View>) : null}
@@ -191,23 +248,23 @@ export default function GuardScanScreen() {
                   <View style={styles.statsRow}>
                     <View style={styles.statBox}>
                       <Text style={styles.statNum}>{scanResult.pass.peopleEnteredTotal}</Text>
-                      <Text style={styles.statLabel}>Entered</Text>
+                      <Text style={styles.statLabel}>{t('Entered')}</Text>
                     </View>
                     <View style={styles.statBox}>
                       <Text style={styles.statNum}>{scanResult.pass.peopleExitedTotal}</Text>
-                      <Text style={styles.statLabel}>Exited</Text>
+                      <Text style={styles.statLabel}>{t('Exited')}</Text>
                     </View>
                     <View style={[styles.statBox, { backgroundColor: '#EFF6FF' }]}>
                       <Text style={[styles.statNum, { color: '#1E3A8A' }]}>
                         {scanResult.pass.peopleCurrentlyInside}
                       </Text>
-                      <Text style={styles.statLabel}>Inside</Text>
+                      <Text style={styles.statLabel}>{t('Inside')}</Text>
                     </View>
                   </View>
                 </View>
 
                 
-                <Text style={styles.sectionHeader}>Select Direction</Text>
+                <Text style={styles.sectionHeader}>{t('Select Direction')}</Text>
                 <View style={styles.directionToggle}>
                   <TouchableOpacity style={[
                 styles.dirBtn,
@@ -221,7 +278,7 @@ export default function GuardScanScreen() {
                 styles.dirBtnText,
                 direction === 'ENTRY' && styles.dirBtnTextActive,
             ]}>
-                      ENTRY
+                      {t('ENTRY')}
                     </Text>
                   </TouchableOpacity>
 
@@ -237,13 +294,13 @@ export default function GuardScanScreen() {
                 styles.dirBtnText,
                 direction === 'EXIT' && styles.dirBtnTextActive,
             ]}>
-                      EXIT
+                      {t('EXIT')}
                     </Text>
                   </TouchableOpacity>
                 </View>
 
                 
-                <Text style={styles.sectionHeader}>How many people?</Text>
+                <Text style={styles.sectionHeader}>{t('How many people?')}</Text>
                 <View style={styles.counterRow}>
                   <TouchableOpacity style={styles.counterBtn} onPress={decrementCount} disabled={count <= 1}>
                     <MaterialCommunityIcons name="minus" size={24} color="#1E3A8A"/>
@@ -254,11 +311,11 @@ export default function GuardScanScreen() {
                   </TouchableOpacity>
                 </View>
                 {direction === 'EXIT' ? (<Text style={styles.hintText}>
-                    Max allowed exit: {scanResult.pass.peopleCurrentlyInside} (currently inside)
+                    {t('Max allowed exit: {{inside}} (currently inside)', { inside: scanResult.pass.peopleCurrentlyInside })}
                   </Text>) : null}
 
                 
-                <TextInput style={styles.notesInput} placeholder="Guard notes / vehicle number (optional)..." value={guardNotes} onChangeText={setGuardNotes}/>
+                <TextInput style={styles.notesInput} placeholder={t('Guard notes / vehicle number (optional)...')} value={guardNotes} onChangeText={setGuardNotes}/>
 
                 
                 <TouchableOpacity style={[
@@ -268,7 +325,9 @@ export default function GuardScanScreen() {
                     : { backgroundColor: '#DC2626' },
             ]} onPress={handleConfirm} disabled={confirming}>
                   {confirming ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.confirmBtnText}>
-                      Confirm {direction} ({count} person{count > 1 ? 's' : ''})
+                      {count > 1
+                        ? t('Confirm {{direction}} ({{count}} persons)', { direction: t(direction), count })
+                        : t('Confirm {{direction}} ({{count}} person)', { direction: t(direction), count })}
                     </Text>)}
                 </TouchableOpacity>
               </ScrollView>) : null}

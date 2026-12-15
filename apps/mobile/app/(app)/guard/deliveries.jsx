@@ -5,7 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { listGroupOrders } from '../../../src/services/group-orders';
 import { getDeliveryManifest, acceptGateManifest, getGatePickups, verifyDeliveryQr, requestOtpFallback, verifyOtpFallback, } from '../../../src/services/delivery';
+import { useTranslation } from 'react-i18next';
 export default function GuardDeliveriesScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const [selectedOrderId, setSelectedOrderId] = useState(null);
     const [otpModalVisible, setOtpModalVisible] = useState(false);
@@ -40,10 +42,10 @@ export default function GuardDeliveriesScreen() {
             queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
             queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
             queryClient.invalidateQueries({ queryKey: ['group-orders-deliveries'] });
-            Alert.alert('Manifest Accepted', 'Packages marked as received at gate.');
+            Alert.alert(t('Manifest Accepted'), t('Packages marked as received at gate.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to accept manifest');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to accept manifest'));
         },
     });
     const verifyQrMutation = useMutation({
@@ -51,20 +53,20 @@ export default function GuardDeliveriesScreen() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
             queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
-            Alert.alert('Delivery Verified', 'Resident pickup marked SUCCESSFUL.');
+            Alert.alert(t('Delivery Verified'), t('Resident pickup marked SUCCESSFUL.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'QR verification failed');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('QR verification failed'));
         },
     });
     const requestOtpMutation = useMutation({
         mutationFn: (flatId) => requestOtpFallback(activeOrderId, flatId),
         onSuccess: (res) => {
             setOtpCode(res.demoOtp);
-            Alert.alert('OTP Sent', `Verification OTP for resident: ${res.demoOtp}`);
+            Alert.alert(t('OTP Sent'), t('Verification OTP for resident: {{otp}}', { otp: res.demoOtp }));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to request OTP');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to request OTP'));
         },
     });
     const verifyOtpMutation = useMutation({
@@ -77,25 +79,25 @@ export default function GuardDeliveriesScreen() {
             setOtpModalVisible(false);
             queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
             queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
-            Alert.alert('Success', 'Delivery verified via OTP override.');
+            Alert.alert(t('Success'), t('Delivery verified via OTP override.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'OTP verification failed');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('OTP verification failed'));
         },
     });
     if (isOrdersLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading deliveries...</Text>
+        <Text style={styles.subtext}>{t('Loading deliveries...')}</Text>
       </SafeAreaView>);
     }
     if (activeOrders.length === 0) {
         return (<SafeAreaView style={styles.center}>
         <Text variant="titleMedium" style={styles.title}>
-          No Active Gate Deliveries
+          {t('No Active Gate Deliveries')}
         </Text>
         <Text style={[styles.subtext, { textAlign: 'center', marginTop: 8 }]}>
-          There are no dispatched group buying deliveries at the society gate right now.
+          {t('There are no dispatched group buying deliveries at the society gate right now.')}
         </Text>
       </SafeAreaView>);
     }
@@ -106,7 +108,7 @@ export default function GuardDeliveriesScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         
         <Text variant="labelLarge" style={styles.sectionLabel}>
-          Active Orders:
+          {t('Active Orders:')}
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
           {activeOrders.map((o) => (<Chip key={o._id} selected={o._id === activeOrderId} onPress={() => setSelectedOrderId(o._id)} style={[styles.orderChip, o._id === activeOrderId && styles.orderChipSelected]}>
@@ -119,7 +121,7 @@ export default function GuardDeliveriesScreen() {
             <Card.Content>
               <View style={styles.headerRow}>
                 <Text variant="titleMedium" style={styles.title}>
-                  Gate Manifest: {selectedOrder?.productName}
+                  {t('Gate Manifest: {{name}}', { name: selectedOrder?.productName })}
                 </Text>
                 <Chip style={{
                 backgroundColor: manifest.status === 'ACCEPTED_AT_GATE' ? '#E8F5E9' : '#FFF9C4',
@@ -134,15 +136,15 @@ export default function GuardDeliveriesScreen() {
               <Divider style={styles.divider}/>
 
               <View style={styles.row}>
-                <Text style={styles.label}>Storage Location:</Text>
+                <Text style={styles.label}>{t('Storage Location:')}</Text>
                 <Text style={styles.value}>{manifest.storageLocation}</Text>
               </View>
               <View style={styles.row}>
-                <Text style={styles.label}>Packages Declared:</Text>
+                <Text style={styles.label}>{t('Packages Declared:')}</Text>
                 <Text style={styles.value}>{manifest.totalPackagesDeclared}</Text>
               </View>
               {manifest.totalPackagesReceived !== undefined && (<View style={styles.row}>
-                  <Text style={styles.label}>Packages Received:</Text>
+                  <Text style={styles.label}>{t('Packages Received:')}</Text>
                   <Text style={[styles.value, { color: '#2E7D32' }]}>
                     {manifest.totalPackagesReceived}
                   </Text>
@@ -152,20 +154,20 @@ export default function GuardDeliveriesScreen() {
                     setReceivedPackages(String(manifest.totalPackagesDeclared));
                     setAcceptModalVisible(true);
                 }}>
-                  Accept Manifest at Gate
+                  {t('Accept Manifest at Gate')}
                 </Button>)}
             </Card.Content>
           </Card>)}
 
         
         <Text variant="titleMedium" style={styles.sectionHeader}>
-          Resident Pickups ({pickups.length})
+          {t('Resident Pickups ({{count}})', { count: pickups.length })}
         </Text>
 
         {isPickupsLoading ? (<ActivityIndicator size="small" style={{ marginVertical: 16 }}/>) : pickups.length === 0 ? (<Card style={styles.card}>
             <Card.Content>
               <Text style={[styles.subtext, { textAlign: 'center' }]}>
-                No flat delivery passes generated yet.
+                {t('No flat delivery passes generated yet.')}
               </Text>
             </Card.Content>
           </Card>) : (pickups.map((p) => {
@@ -174,7 +176,7 @@ export default function GuardDeliveriesScreen() {
                 <Card.Content>
                   <View style={styles.headerRow}>
                     <Text variant="titleSmall" style={{ fontWeight: 'bold' }}>
-                      Flat {p.flatLabel}
+                      {t('Flat {{flatLabel}}', { flatLabel: p.flatLabel })}
                     </Text>
                     <Chip style={{
                     backgroundColor: isDelivered ? '#E8F5E9' : '#FFF9C4',
@@ -188,14 +190,14 @@ export default function GuardDeliveriesScreen() {
                     </Chip>
                   </View>
 
-                  <Text style={styles.subtext}>Resident: {p.residentName}</Text>
+                  <Text style={styles.subtext}>{t('Resident: {{name}}', { name: p.residentName })}</Text>
                   {p.items?.map((it, idx) => (<Text key={idx} style={[styles.subtext, { marginTop: 2 }]}>
                       • {it.productName}: {it.quantity} {it.unit}s
                     </Text>))}
 
                   {!isDelivered && (<View style={styles.actionRow}>
                       <Button mode="contained" style={styles.verifyBtn} loading={verifyQrMutation.isPending} onPress={() => verifyQrMutation.mutate(p.qrToken)}>
-                        Verify QR
+                        {t('Verify QR')}
                       </Button>
                       <Button mode="outlined" onPress={() => {
                         setOtpFlatId(p.flatId);
@@ -203,7 +205,7 @@ export default function GuardDeliveriesScreen() {
                         setOtpModalVisible(true);
                         requestOtpMutation.mutate(p.flatId);
                     }}>
-                        OTP Fallback
+                        {t('OTP Fallback')}
                       </Button>
                     </View>)}
                 </Card.Content>
@@ -215,18 +217,18 @@ export default function GuardDeliveriesScreen() {
       <Portal>
         <Modal visible={acceptModalVisible} onDismiss={() => setAcceptModalVisible(false)} contentContainerStyle={styles.modalContent}>
           <Text variant="titleMedium" style={{ fontWeight: 'bold', marginBottom: 12 }}>
-            Accept Consignment at Gate
+            {t('Accept Consignment at Gate')}
           </Text>
           <Text style={[styles.subtext, { marginBottom: 16 }]}>
-            Verify the package count handed over by the supplier delivery driver:
+            {t('Verify the package count handed over by the supplier delivery driver:')}
           </Text>
-          <TextInput label="Packages Count Received" value={receivedPackages} onChangeText={setReceivedPackages} keyboardType="number-pad" mode="outlined" style={{ marginBottom: 16 }}/>
+          <TextInput label={t('Packages Count Received')} value={receivedPackages} onChangeText={setReceivedPackages} keyboardType="number-pad" mode="outlined" style={{ marginBottom: 16 }}/>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
             <Button mode="text" onPress={() => setAcceptModalVisible(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button mode="contained" loading={acceptMutation.isPending} onPress={() => acceptMutation.mutate()}>
-              Confirm Received
+              {t('Confirm Received')}
             </Button>
           </View>
         </Modal>
@@ -236,16 +238,16 @@ export default function GuardDeliveriesScreen() {
       <Portal>
         <Modal visible={otpModalVisible} onDismiss={() => setOtpModalVisible(false)} contentContainerStyle={styles.modalContent}>
           <Text variant="titleMedium" style={{ fontWeight: 'bold', marginBottom: 12 }}>
-            OTP Override for Flat {otpFlatLabel}
+            {t('OTP Override for Flat {{flatLabel}}', { flatLabel: otpFlatLabel })}
           </Text>
-          <TextInput label="6-Digit OTP" value={otpCode} onChangeText={setOtpCode} keyboardType="number-pad" mode="outlined" style={{ marginBottom: 12 }}/>
-          <TextInput label="Override Reason" value={otpReason} onChangeText={setOtpReason} mode="outlined" style={{ marginBottom: 16 }}/>
+          <TextInput label={t('6-Digit OTP')} value={otpCode} onChangeText={setOtpCode} keyboardType="number-pad" mode="outlined" style={{ marginBottom: 12 }}/>
+          <TextInput label={t('Override Reason')} value={otpReason} onChangeText={setOtpReason} mode="outlined" style={{ marginBottom: 16 }}/>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
             <Button mode="text" onPress={() => setOtpModalVisible(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button mode="contained" loading={verifyOtpMutation.isPending} onPress={() => verifyOtpMutation.mutate()}>
-              Confirm Pickup
+              {t('Confirm Pickup')}
             </Button>
           </View>
         </Modal>

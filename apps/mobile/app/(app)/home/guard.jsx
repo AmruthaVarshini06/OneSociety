@@ -31,7 +31,7 @@ export default function GuardHomeScreen() {
         <Surface style={styles.headerSurface} elevation={2}>
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.badgeText}>GATE SECURITY COMMAND</Text>
+              <Text style={styles.badgeText}>{t('GATE SECURITY COMMAND')}</Text>
               <Text variant="headlineSmall" style={styles.guardName}>
                 Ramu Guard (Gate 1)
               </Text>
@@ -43,7 +43,7 @@ export default function GuardHomeScreen() {
           
           <View style={styles.headcountBanner}>
             <View style={styles.liveDot}/>
-            <Text style={styles.headcountLabel}>SOCIETY HEADCOUNT NOW:</Text>
+            <Text style={styles.headcountLabel}>{t('SOCIETY HEADCOUNT NOW:')}</Text>
             <Text style={styles.headcountValue}>{headcount} People Inside</Text>
           </View>
         </Surface>
@@ -57,7 +57,7 @@ export default function GuardHomeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="titleMedium" style={styles.cardTitle}>
-                  Live Gate Security Stream
+                  {t('Live Gate Security Stream')}
                 </Text>
                 <Text variant="bodySmall" style={styles.cardSubtitle}>
                   Real-time entry/exit logs & active pass scanner
@@ -70,25 +70,25 @@ export default function GuardHomeScreen() {
           </Card.Content>
           <Card.Actions style={styles.cardActions}>
             <Button mode="contained" icon="qrcode-scan" buttonColor="#1E3A8A" onPress={() => router.push('/(app)/guard/gate-dashboard')} style={styles.actionBtn}>
-              Open Gate Dashboard
+              {t('Open Gate Dashboard')}
             </Button>
           </Card.Actions>
         </Card>
 
         
-        <Text style={styles.sectionTitle}>QUICK SECURITY ACTIONS</Text>
+        <Text style={styles.sectionTitle}>{t('QUICK SECURITY ACTIONS')}</Text>
         <View style={styles.actionGrid}>
           <Button mode="contained-tonal" icon="camera" onPress={() => router.push('/(app)/guard/scan')} style={styles.gridBtn}>
-            Scan Pass
+            {t('Scan Pass')}
           </Button>
           <Button mode="contained-tonal" icon="notebook-edit" onPress={() => router.push('/(app)/guard/manual-log')} style={styles.gridBtn}>
-            Visitor Notepad
+            {t('Visitor Notepad')}
           </Button>
           <Button mode="contained-tonal" icon="account-group" onPress={() => router.push('/(app)/guard/currently-inside')} style={styles.gridBtn}>
-            Inside (1-Tap Exit)
+            {t('Inside (1-Tap Exit)')}
           </Button>
           <Button mode="contained-tonal" icon="home-search" onPress={() => router.push('/(app)/guard/flat-search')} style={styles.gridBtn}>
-            Flat Presence
+            {t('Flat Presence')}
           </Button>
         </View>
 
@@ -101,7 +101,7 @@ export default function GuardHomeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="titleMedium" style={styles.cardTitle}>
-                  Today's Society Events & Notes
+                  {t("Today's Society Events & Notes")}
                 </Text>
                 <Text variant="bodySmall" style={styles.cardSubtitle}>
                   Check flat guest numbers, sound limits & handover
@@ -114,10 +114,10 @@ export default function GuardHomeScreen() {
           </Card.Content>
           <Card.Actions style={styles.cardActions}>
             <Button mode="outlined" icon="calendar" onPress={() => router.push('/(app)/guard/events')}>
-              Events
+              {t('Events')}
             </Button>
             <Button mode="outlined" icon="transfer" onPress={() => router.push('/(app)/guard/handover')}>
-              Handover
+              {t('Handover')}
             </Button>
             <Button mode="contained" buttonColor="#059669" icon="cash-check" onPress={() => router.push('/(app)/guard/salary')}>
               My Salary

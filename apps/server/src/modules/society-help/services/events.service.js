@@ -23,13 +23,37 @@ async function createCommunityEvent(societyId, hostUserId, hostFlatCode, dto) {
     }
     const startDateIso = new Date(dto.startDate).toISOString();
     const endDateIso = new Date(dto.endDate).toISOString();
+    const cleanAreaName = dto.commonAreaName ? String(dto.commonAreaName).trim() : '';
+    if (dto.useCommonAreas) {
+        if (!cleanAreaName) {
+            throw new Error('Please specify the exact common area or clubhouse venue.');
+        }
+        const startDay = startDateIso.slice(0, 10);
+        const endDay = endDateIso.slice(0, 10);
+        const timeFrom = dto.dailyTimeFrom || '00:00';
+        const timeTo = dto.dailyTimeTo || '23:59';
+        const conflictRes = await (0, supabase_1.query)(`SELECT title, host_flat_code, daily_time_from, daily_time_to, common_area_name
+       FROM community_events
+       WHERE society_id = $1
+         AND use_common_areas = TRUE
+         AND LOWER(COALESCE(common_area_name, '')) = LOWER($2)
+         AND start_date <= $4::date
+         AND end_date >= $3::date
+         AND COALESCE(daily_time_from, '00:00') < $6
+         AND COALESCE(daily_time_to, '23:59') > $5
+       LIMIT 1`, [societyId, cleanAreaName, startDay, endDay, timeFrom, timeTo]);
+        if (conflictRes.rows.length > 0) {
+            const c = conflictRes.rows[0];
+            throw new Error(`${c.common_area_name || cleanAreaName} is already booked by Flat ${c.host_flat_code} from ${c.daily_time_from} to ${c.daily_time_to} on this date.`);
+        }
+    }
     const insertRes = await (0, supabase_1.query)(`INSERT INTO community_events (
       society_id, host_id, host_flat_code, title, event_type,
       start_date, end_date, daily_time_from, daily_time_to,
       estimated_visitors, has_loud_sound, loud_sound_type,
       loud_sound_end_time, expected_vehicles, use_common_areas,
-      notes, is_quiet_hours_flagged, quiet_hours_warning
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+      common_area_name, notes, is_quiet_hours_flagged, quiet_hours_warning
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
     RETURNING *`, [
         societyId,
         hostUserId,
@@ -46,6 +70,7 @@ async function createCommunityEvent(societyId, hostUserId, hostFlatCode, dto) {
         dto.loudSoundEndTime || null,
         dto.expectedVehicles || 0,
         dto.useCommonAreas || false,
+        dto.useCommonAreas ? cleanAreaName : null,
         dto.notes?.trim() || null,
         isQuietHoursFlagged,
         quietHoursWarning,
@@ -58,6 +83,7 @@ async function createCommunityEvent(societyId, hostUserId, hostFlatCode, dto) {
         validUntil: endDateIso,
         expectedPeople: dto.estimatedVisitors || 20,
     });
+    await (0, supabase_1.query)(`UPDATE community_events SET guest_pass_code = $1 WHERE id = $2`, [guestPass.passCode, event.id]);
     (0, audit_service_1.log)(hostUserId, societyId, 'COMMUNITY_EVENT_ANNOUNCED', event.id, 'CommunityEvent', {
         title: event.title,
         hostFlatCode,
@@ -84,7 +110,7 @@ async function createCommunityEvent(societyId, hostUserId, hostFlatCode, dto) {
         quietHoursWarning,
     };
 }
-async function getEventsDashboard(societyId, userRole) {
+async function getEventsDashboard(societyId, userRole, viewer = {}) {
     const res = await (0, supabase_1.query)(`SELECT * FROM community_events WHERE society_id = $1 ORDER BY start_date ASC`, [societyId]);
     const events = res.rows;
     const now = new Date();
@@ -95,6 +121,8 @@ async function getEventsDashboard(societyId, userRole) {
     const pastEvents = [];
     const isStaff = userRole === 'guard' || userRole === 'president';
     for (const ev of events) {
+        const isHost = (viewer.userId && ev.host_id === viewer.userId) ||
+            (viewer.flatCode && ev.host_flat_code === viewer.flatCode);
         const formatted = {
             _id: ev.id,
             id: ev.id,
@@ -111,6 +139,9 @@ async function getEventsDashboard(societyId, userRole) {
             isQuietHoursFlagged: ev.is_quiet_hours_flagged,
             presidentNotes: ev.president_notes,
             useCommonAreas: ev.use_common_areas,
+            commonAreaName: ev.common_area_name,
+            guestPassCode: (isStaff || isHost) ? ev.guest_pass_code : undefined,
+            isHost,
             estimatedVisitors: isStaff ? ev.estimated_visitors : undefined,
             expectedVehicles: isStaff ? ev.expected_vehicles : undefined,
             notes: isStaff ? ev.notes : undefined,

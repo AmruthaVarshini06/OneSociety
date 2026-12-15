@@ -14,7 +14,7 @@ describe('Smart Complaint AI Priority Scoring Engine', () => {
         expect(result.score).toBeLessThan(35);
         expect(result.level).toBe('LOW');
         expect(result.isSafetyOverride).toBe(false);
-        expect(result.targetResponseHours).toBe(168); // 7 days
+        expect(result.targetResponseHours).toBe(168);
         expect(result.reason).toContain('reported');
     });
     test('Case 2: 6 reports on a lift (severity 4, 6 reports, 2 days waiting, block scope)', () => {
@@ -26,15 +26,10 @@ describe('Smart Complaint AI Priority Scoring Engine', () => {
             reopenCount: 0,
             issueTitle: 'Lift 2 in Block B not working',
         });
-        // Severity 4/5 = 0.8 * 0.40 = 0.32
-        // 6 reports count_score = ln(7)/ln(11) = 1.9459 / 2.3979 = 0.8115 * 0.25 = 0.2028
-        // Scope BLOCK = 0.7 * 0.15 = 0.105
-        // Waiting 2/14 = 0.1428 * 0.10 = 0.0142
-        // Total = 0.32 + 0.2028 + 0.105 + 0.0142 = 0.642 -> 64
         expect(result.score).toBeGreaterThanOrEqual(60);
         expect(result.score).toBeLessThanOrEqual(75);
         expect(result.level).toBe('HIGH');
-        expect(result.targetResponseHours).toBe(24); // 24 hours for HIGH
+        expect(result.targetResponseHours).toBe(24);
         expect(result.reason).toContain('reported by 6 residents');
     });
     test('Case 3: Safety Override (severity 5: exposed wiring, even with 1 report)', () => {
@@ -50,7 +45,7 @@ describe('Smart Complaint AI Priority Scoring Engine', () => {
         expect(result.score).toBe(100);
         expect(result.level).toBe('CRITICAL');
         expect(result.isSafetyOverride).toBe(true);
-        expect(result.targetResponseHours).toBe(4); // 4 hours for CRITICAL
+        expect(result.targetResponseHours).toBe(4);
         expect(result.reason).toContain('Safety Override');
     });
     test('Case 4: Waiting-time growth (older issues slowly rise)', () => {
@@ -68,7 +63,6 @@ describe('Smart Complaint AI Priority Scoring Engine', () => {
             daysWaiting: 14,
             reopenCount: 0,
         });
-        // 14 days waiting adds 10 points (0.10 * 1.0 * 100)
         expect(twoWeeksLater.score).toBeGreaterThan(initial.score);
         expect(twoWeeksLater.score - initial.score).toBe(10);
     });
@@ -87,7 +81,6 @@ describe('Smart Complaint AI Priority Scoring Engine', () => {
             daysWaiting: 1,
             reopenCount: 1,
         });
-        // Reopen factor 1 * 0.5 = 0.5 * 0.10 = 0.05 * 100 = +5 points
         expect(afterReopen.score).toBeGreaterThan(beforeReopen.score);
         expect(afterReopen.reason).toContain('reopened 1 time');
     });

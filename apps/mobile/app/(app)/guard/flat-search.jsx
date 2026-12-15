@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, FlatList, ActivityIndicator, } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { searchFlatPresence } from '../../../src/services/society-help';
+import { useTranslation } from 'react-i18next';
 export default function FlatSearchScreen() {
+    const { t } = useTranslation();
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -29,14 +31,13 @@ export default function FlatSearchScreen() {
       <View style={styles.privacyBanner}>
         <MaterialCommunityIcons name="shield-check" size={20} color="#1E3A8A"/>
         <Text style={styles.privacyText}>
-          Privacy Protected: Displays ONLY presence status and timestamp. Strictly no resident
-          names or phone numbers.
+          {t('Privacy Protected: Displays ONLY presence status and timestamp. Strictly no resident names or phone numbers.')}
         </Text>
       </View>
 
       
       <View style={styles.searchBox}>
-        <TextInput style={styles.input} placeholder="Type Flat (e.g. A-101, B, 202)..." value={query} onChangeText={(v) => {
+        <TextInput style={styles.input} placeholder={t('Type Flat (e.g. A-101, B, 202)...')} value={query} onChangeText={(v) => {
             setQuery(v);
             if (v.length >= 2)
                 handleSearch(v);
@@ -53,7 +54,7 @@ export default function FlatSearchScreen() {
                 setQuery(q);
                 handleSearch(q);
             }}>
-            <Text style={styles.blockPillText}>{b}</Text>
+            <Text style={styles.blockPillText}>{t(b)}</Text>
           </TouchableOpacity>))}
       </View>
 
@@ -61,10 +62,10 @@ export default function FlatSearchScreen() {
           <ActivityIndicator size="large" color="#1E3A8A"/>
         </View>) : (<FlatList contentContainerStyle={{ padding: 16 }} data={results} keyExtractor={(item) => item.flatCode} ListEmptyComponent={hasSearched ? (<View style={styles.emptyBox}>
                 <MaterialCommunityIcons name="home-alert" size={40} color="#94A3B8"/>
-                <Text style={styles.emptyText}>No matching flats found</Text>
+                <Text style={styles.emptyText}>{t('No matching flats found')}</Text>
               </View>) : (<View style={styles.emptyBox}>
                 <MaterialCommunityIcons name="home-search" size={48} color="#CBD5E1"/>
-                <Text style={styles.emptyText}>Search a flat number to view presence status</Text>
+                <Text style={styles.emptyText}>{t('Search a flat number to view presence status')}</Text>
               </View>)} renderItem={({ item }) => {
                 const isPresent = item.status === 'PRESENT';
                 return (<View style={[
@@ -72,7 +73,7 @@ export default function FlatSearchScreen() {
                         isPresent ? styles.cardPresent : styles.cardNotPresent,
                     ]}>
                 <View style={styles.cardHeader}>
-                  <Text style={styles.flatCodeText}>Flat {item.flatCode}</Text>
+                  <Text style={styles.flatCodeText}>{t('Flat {{flatCode}}', { flatCode: item.flatCode })}</Text>
                   <View style={[
                         styles.statusBadge,
                         isPresent ? styles.badgePresent : styles.badgeNotPresent,
@@ -85,7 +86,7 @@ export default function FlatSearchScreen() {
                         styles.statusText,
                         { color: isPresent ? '#15803D' : '#991B1B' },
                     ]}>
-                      {isPresent ? 'PRESENT' : 'NOT PRESENT'}
+                      {isPresent ? t('PRESENT') : t('NOT PRESENT')}
                     </Text>
                   </View>
                 </View>
@@ -93,20 +94,20 @@ export default function FlatSearchScreen() {
                 {item.activeEventTitle ? (<View style={styles.eventNotice}>
                     <MaterialCommunityIcons name="party-popper" size={16} color="#B45309"/>
                     <Text style={styles.eventNoticeText}>
-                      Active Event: {item.activeEventTitle} (Counts as Present)
+                      {t('Active Event: {{title}} (Counts as Present)', { title: item.activeEventTitle })}
                     </Text>
                   </View>) : null}
 
                 <View style={styles.cardFooter}>
                   <MaterialCommunityIcons name="clock-outline" size={14} color="#64748B"/>
                   <Text style={styles.timeLabel}>
-                    Updated: {item.lastUpdated || 'Not set recently'}
+                    {t('Updated: {{time}}', { time: item.lastUpdated || t('Not set recently') })}
                   </Text>
                 </View>
 
                 {item.isStale ? (<View style={styles.staleWarning}>
                     <MaterialCommunityIcons name="alert-circle-outline" size={14} color="#D97706"/>
-                    <Text style={styles.staleText}>Status not updated in &gt; 24 hrs</Text>
+                    <Text style={styles.staleText}>{t('Status not updated in > 24 hrs')}</Text>
                   </View>) : null}
               </View>);
             }}/>)}
