@@ -37,6 +37,26 @@ const QUICK_PERSONAS = [
         bg: '#F0F9FF',
     },
     {
+        id: 'service_provider',
+        label: 'Service Provider',
+        role: 'Maid • Tutor',
+        icon: 'briefcase-account',
+        color: '#D97706',
+        bg: '#FFFBEB',
+    },
+    {
+        label: 'Delivery Agent',
+        role: 'Delivery Partner',
+        username: 'delivery.1',
+        pass: 'Delivery@1',
+        icon: 'truck-delivery',
+        color: '#475569',
+        bg: '#F8FAFC',
+    },
+];
+
+const SERVICE_PROVIDER_OPTIONS = [
+    {
         label: 'Maid (Sunita)',
         role: 'Domestic Help',
         username: 'sunita_maid',
@@ -54,15 +74,6 @@ const QUICK_PERSONAS = [
         color: '#15803D',
         bg: '#F0FDF4',
     },
-    {
-        label: 'Delivery Agent',
-        role: 'Delivery Partner',
-        username: 'delivery.1',
-        pass: 'Delivery@1',
-        icon: 'truck-delivery',
-        color: '#475569',
-        bg: '#F8FAFC',
-    },
 ];
 
 export default function LoginScreen() {
@@ -76,6 +87,7 @@ export default function LoginScreen() {
     const [passwordError, setPasswordError] = useState('');
     const [snackbarVisible, setSnackbarVisible] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
+    const [showServiceProviders, setShowServiceProviders] = useState(false);
 
     const loginMutation = useMutation({
         mutationFn: () => authService.login(username, password),
@@ -236,11 +248,22 @@ export default function LoginScreen() {
               </View>
               <View style={styles.personaGrid}>
                 {QUICK_PERSONAS.map((p) => {
-                    const isSelected = username === p.username;
+                    const isServiceProviderGroup = p.id === 'service_provider';
+                    const isSelected = isServiceProviderGroup
+                        ? showServiceProviders || SERVICE_PROVIDER_OPTIONS.some((sp) => sp.username === username)
+                        : username === p.username;
                     return (
                       <TouchableOpacity
-                        key={p.username}
-                        onPress={() => selectPersona(p)}
+                        key={p.username ?? p.id}
+                        onPress={() => {
+                            if (isServiceProviderGroup) {
+                                setShowServiceProviders((prev) => !prev);
+                            }
+                            else {
+                                setShowServiceProviders(false);
+                                selectPersona(p);
+                            }
+                        }}
                         style={[
                             styles.personaCard,
                             isSelected && { borderColor: p.color, backgroundColor: p.bg },
@@ -256,10 +279,48 @@ export default function LoginScreen() {
                           </Text>
                           <Text style={styles.personaRole} numberOfLines={1}>{p.role}</Text>
                         </View>
+                        {isServiceProviderGroup && (
+                          <MaterialCommunityIcons
+                            name={showServiceProviders ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={isSelected ? p.color : '#64748B'}
+                          />
+                        )}
                       </TouchableOpacity>
                     );
                 })}
               </View>
+              {showServiceProviders && (
+                <View style={styles.subPersonaWrap}>
+                  <Text style={styles.subPersonaHeader}>SELECT SERVICE PROVIDER</Text>
+                  <View style={styles.personaGrid}>
+                    {SERVICE_PROVIDER_OPTIONS.map((sp) => {
+                        const isSelected = username === sp.username;
+                        return (
+                          <TouchableOpacity
+                            key={sp.username}
+                            onPress={() => selectPersona(sp)}
+                            style={[
+                                styles.personaCard,
+                                isSelected && { borderColor: sp.color, backgroundColor: sp.bg },
+                            ]}
+                            activeOpacity={0.75}
+                          >
+                            <View style={[styles.personaIconBox, { backgroundColor: sp.bg }]}>
+                              <MaterialCommunityIcons name={sp.icon} size={18} color={sp.color}/>
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.personaTitle, isSelected && { color: sp.color }]} numberOfLines={1}>
+                                {sp.label}
+                              </Text>
+                              <Text style={styles.personaRole} numberOfLines={1}>{sp.role}</Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                    })}
+                  </View>
+                </View>
+              )}
             </Surface>
           </View>
         </ScrollView>
@@ -353,4 +414,12 @@ const styles = StyleSheet.create({
     },
     personaTitle: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
     personaRole: { fontSize: 11, color: '#64748B', marginTop: 1 },
+    subPersonaWrap: {
+        marginTop: 4,
+        paddingTop: 10,
+        borderTopWidth: 1,
+        borderTopColor: '#E2E8F0',
+        gap: 8,
+    },
+    subPersonaHeader: { fontSize: 10, fontWeight: '800', color: '#64748B', letterSpacing: 0.7 },
 });
