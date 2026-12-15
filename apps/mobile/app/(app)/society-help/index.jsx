@@ -5,6 +5,7 @@ import { getPresenceStatus, updatePresenceStatus, getMaintenanceAccounts, getMai
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../src/i18n';
 export default function SocietyHelpIndexScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -80,7 +81,7 @@ export default function SocietyHelpIndexScreen() {
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={styles.dueBannerTitle}>{t('society_help.maintenance_due', 'Maintenance Due')}: {pendingDue.billingMonth}</Text>
             <Text style={styles.dueBannerSub}>
-              ₹{(pendingDue.amountPaise / 100).toLocaleString('en-IN')} {t('society_help.pending_pay_receipt', 'pending • Pay now with receipt')}
+              ₹{formatLocaleNumber(pendingDue.amountPaise / 100)} {t('society_help.pending_pay_receipt', 'pending • Pay now with receipt')}
             </Text>
           </View>
           <View style={styles.payNowBtn}>
@@ -113,7 +114,7 @@ export default function SocietyHelpIndexScreen() {
         <View style={{ flex: 1, marginLeft: 14 }}>
           <Text style={styles.pillarTitle}>{t('society_help.maintenance_title', 'Maintenance Money')}</Text>
           <Text style={styles.pillarDesc}>
-            {balanceRs !== null ? `${t('society_help.fund_balance', 'Fund Balance')}: ₹${balanceRs.toLocaleString('en-IN')}` : t('common.loading', 'Loading...')} •{' '}
+            {balanceRs !== null ? `${t('society_help.fund_balance', 'Fund Balance')}: ₹${formatLocaleNumber(balanceRs)}` : t('common.loading', 'Loading...')} •{' '}
             {t('society_help.maintenance_desc', 'Every rupee with proof & queries.')}
           </Text>
         </View>

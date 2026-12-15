@@ -232,7 +232,7 @@ export default function NewEventScreen() {
                   <Text style={styles.linkLabel}>{t('Shareable Pass Link:')}</Text>
                   <Text style={styles.linkText} numberOfLines={1}>{getShareableUrl(createdEvent.guestPassCode)}</Text>
                 </View>
-                {copiedBanner ? (<Text style={styles.copiedText}>✓ Link copied to clipboard!</Text>) : null}
+                {copiedBanner ? (<Text style={styles.copiedText}>{t('✓ Link copied to clipboard!')}</Text>) : null}
                 <TouchableOpacity style={styles.copyLinkBtn} onPress={handleCopyEventLink}>
                   <MaterialCommunityIcons name="content-copy" size={18} color="#FFFFFF"/>
                   <Text style={styles.copyLinkBtnText}>{t('Copy Pass Link')}</Text>

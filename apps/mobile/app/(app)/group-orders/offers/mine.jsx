@@ -7,6 +7,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { getMyOffer } from '../../../../src/services/offers';
 import { getGroupOrder } from '../../../../src/services/group-orders';
+import { formatLocaleDateTime, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 const STATUS_COLORS = {
     PENDING: '#FF9800',
     ACCEPTED: '#4CAF50',
@@ -18,7 +19,7 @@ const STATUS_LABELS = {
     REJECTED: 'Rejected',
 };
 function formatPaise(p) {
-    return `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${formatLocaleNumber((p || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 export default function MyOfferScreen() {
     const { t } = useTranslation();
@@ -79,7 +80,7 @@ export default function MyOfferScreen() {
                   {tier.minQuantity}+ {unit}
                 </Text>
                 <Text variant="bodyMedium" style={styles.tierPrice}>
-                  {formatPaise(tier.pricePerUnit)} / {unit}
+                  {formatPaise(tier.pricePerUnit)} / {translateIfKnown(`unit.${unit}`, unit)}
                 </Text>
               </View>))}
           </Card.Content>
@@ -92,8 +93,8 @@ export default function MyOfferScreen() {
             <Divider style={styles.divider}/>
             <InfoRow label={t('Delivery estimate')} value={t('{{days}} day(s) after confirmation', { days: offer.deliveryDays })}/>
             {offer.note && <InfoRow label={t('Note')} value={offer.note}/>}
-            <InfoRow label={t('Submitted')} value={new Date(offer.createdAt).toLocaleString('en-IN')}/>
-            {offer.updatedAt !== offer.createdAt && (<InfoRow label={t('Last updated')} value={new Date(offer.updatedAt).toLocaleString('en-IN')}/>)}
+            <InfoRow label={t('Submitted')} value={formatLocaleDateTime(offer.createdAt)}/>
+            {offer.updatedAt !== offer.createdAt && (<InfoRow label={t('Last updated')} value={formatLocaleDateTime(offer.updatedAt)}/>)}
           </Card.Content>
         </Card>
       </ScrollView>

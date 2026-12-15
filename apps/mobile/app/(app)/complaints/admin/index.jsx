@@ -4,6 +4,7 @@ import { Text, Card, Chip, Button, SegmentedButtons, ActivityIndicator, Divider,
 import { useRouter } from 'expo-router';
 import { getPresidentDashboard, getComplaintsFeed, getBatchingSuggestions, } from '../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../../src/i18n';
 export default function PresidentComplaintsCenter() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -94,7 +95,7 @@ export default function PresidentComplaintsCenter() {
           <Card style={[styles.metricCard, { backgroundColor: '#F0FDF4' }]} mode="contained">
             <Card.Content>
               <Text style={styles.metricVal}>
-                {t('Rs.')} {Math.round((metrics.totalSpentThisMonthPaise || 0) / 100).toLocaleString()}
+                {t('Rs.')} {formatLocaleNumber(Math.round((metrics.totalSpentThisMonthPaise || 0) / 100))}
               </Text>
               <Text style={styles.metricLabel}>{t('Spent This Month')}</Text>
             </Card.Content>

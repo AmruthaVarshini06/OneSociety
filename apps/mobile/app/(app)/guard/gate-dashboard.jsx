@@ -4,8 +4,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getLiveGateDashboard, } from '../../../src/services/society-help';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber, formatLocaleTime } from '../../../src/i18n/index';
 export default function GateDashboardScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
     const router = useRouter();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -66,29 +68,29 @@ export default function GateDashboardScreen() {
           </View>
         </View>
 
-        <Text style={styles.headcountNumber}>{data?.totalInside ?? 0}</Text>
+        <Text style={styles.headcountNumber}>{formatLocaleNumber(data?.totalInside ?? 0, i18n.language)}</Text>
         <Text style={styles.headcountSub}>{t('Total Valid Persons Currently Inside')}</Text>
 
         
         <View style={styles.pillsRow}>
           <View style={styles.pillBox}>
             <MaterialCommunityIcons name="home-account" size={18} color="#1E3A8A"/>
-            <Text style={styles.pillNum}>{data?.breakdown?.residents ?? 0}</Text>
+            <Text style={styles.pillNum}>{formatLocaleNumber(data?.breakdown?.residents ?? 0, i18n.language)}</Text>
             <Text style={styles.pillLabel}>{t('Residents')}</Text>
           </View>
           <View style={styles.pillBox}>
             <MaterialCommunityIcons name="account-multiple" size={18} color="#D97706"/>
-            <Text style={styles.pillNum}>{data?.breakdown?.visitors ?? 0}</Text>
+            <Text style={styles.pillNum}>{formatLocaleNumber(data?.breakdown?.visitors ?? 0, i18n.language)}</Text>
             <Text style={styles.pillLabel}>{t('Visitors')}</Text>
           </View>
           <View style={styles.pillBox}>
             <MaterialCommunityIcons name="hammer-wrench" size={18} color="#059669"/>
-            <Text style={styles.pillNum}>{data?.breakdown?.providers ?? 0}</Text>
+            <Text style={styles.pillNum}>{formatLocaleNumber(data?.breakdown?.providers ?? 0, i18n.language)}</Text>
             <Text style={styles.pillLabel}>{t('Providers')}</Text>
           </View>
           <View style={styles.pillBox}>
             <MaterialCommunityIcons name="moped" size={18} color="#7C3AED"/>
-            <Text style={styles.pillNum}>{data?.breakdown?.delivery ?? 0}</Text>
+            <Text style={styles.pillNum}>{formatLocaleNumber(data?.breakdown?.delivery ?? 0, i18n.language)}</Text>
             <Text style={styles.pillLabel}>{t('Delivery')}</Text>
           </View>
         </View>
@@ -98,7 +100,9 @@ export default function GateDashboardScreen() {
       {data?.alerts && data.alerts.length > 0 ? (<View style={styles.alertCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
             <MaterialCommunityIcons name="alert" size={20} color="#DC2626"/>
-            <Text style={styles.alertHeader}>{t('Active Gate Alerts ({{count}})', { count: data.alerts.length })}</Text>
+            <Text style={styles.alertHeader}>
+              {t('Active Gate Alerts ({{count}})', { count: formatLocaleNumber(data.alerts.length, i18n.language) })}
+            </Text>
           </View>
           {data.alerts.map((al, idx) => (<Text key={idx} style={styles.alertItem}>
               • {al}
@@ -130,22 +134,22 @@ export default function GateDashboardScreen() {
                   {ev.flatCode ? <Text style={styles.flatTag}>({ev.flatCode})</Text> : null}
                 </Text>
                 <Text style={styles.eventSub}>
-                  {ev.passType} • {ev.passCode}
+                  {translateKnown(ev.passType)} • {ev.passCode}
                 </Text>
               </View>
 
-              <View style={{ alignItems: 'flex-end' }}>
+              <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
                 <Text style={[
                 styles.eventDirBadge,
                 ev.direction === 'ENTRY' ? { color: '#16A34A' } : { color: '#DC2626' },
             ]}>
-                  {ev.direction} +{ev.count}
+                  {translateKnown(ev.direction)} +{formatLocaleNumber(ev.count, i18n.language)}
                 </Text>
                 <Text style={styles.eventTime}>
-                  {new Date(ev.scannedAt).toLocaleTimeString([], {
+                  {formatLocaleTime(ev.scannedAt, {
                 hour: '2-digit',
                 minute: '2-digit',
-            })}
+            }, i18n.language)}
                 </Text>
               </View>
             </View>))) : (<Text style={styles.emptyText}>{t('No gate events recorded yet today')}</Text>)}
@@ -167,8 +171,8 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 2,
     },
-    actionCardTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', marginTop: 8 },
-    actionCardSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: 12, marginTop: 2 },
+    actionCardTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', marginTop: 8, flexShrink: 1 },
+    actionCardSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: 12, marginTop: 2, flexShrink: 1 },
     headcountCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
@@ -203,7 +207,7 @@ const styles = StyleSheet.create({
         borderColor: '#E2E8F0',
     },
     pillNum: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 2 },
-    pillLabel: { fontSize: 10, color: '#64748B', marginTop: 1 },
+    pillLabel: { fontSize: 10, color: '#64748B', marginTop: 1, textAlign: 'center' },
     alertCard: {
         backgroundColor: '#FEF2F2',
         borderRadius: 12,
@@ -226,6 +230,7 @@ const styles = StyleSheet.create({
     eventRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 8,
         paddingVertical: 10,
         borderBottomWidth: 1,
         borderBottomColor: '#F1F5F9',

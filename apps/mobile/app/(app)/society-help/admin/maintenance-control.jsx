@@ -162,7 +162,7 @@ export default function MaintenanceControlScreen() {
           <TextInput style={styles.input} keyboardType="number-pad" value={salaryAmount} onChangeText={setSalaryAmount} placeholder="26000"/>
 
           <Text style={styles.label}>{t('Bank Transfer Reference / UTR')}</Text>
-          <TextInput style={styles.input} value={salaryRef} onChangeText={setSalaryRef} placeholder="NEFT-12345"/>
+          <TextInput style={styles.input} value={salaryRef} onChangeText={setSalaryRef} placeholder={t('NEFT-12345')}/>
 
           <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#059669' }]} onPress={handleDisburseSalary} disabled={payingSalary}>
             {payingSalary ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.actionBtnText}>{t('Disburse Salary (₹{{amount}})', { amount: salaryAmount })}</Text>)}

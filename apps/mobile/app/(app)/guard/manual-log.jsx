@@ -4,8 +4,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { logManualVisitor, searchFlatPresence } from '../../../src/services/society-help';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime, formatLocaleNumber } from '../../../src/i18n/index';
 export default function GuardManualLogScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
     const [visitorType, setVisitorType] = useState('VISITOR');
     const [visitorName, setVisitorName] = useState('');
@@ -35,7 +36,10 @@ export default function GuardManualLogScreen() {
                 const item = res.data[0];
                 setFlatStatus(item.status || 'PRESENT');
                 if (item.status === 'NOT_PRESENT') {
-                    setPresenceAlert(t('⚠️ NOBODY AT HOME in Flat {{code}} since {{time}}', { code, time: item.lastUpdated || t('recently') }));
+                    const updatedTime = item.lastUpdated
+                        ? formatLocaleDateTime(item.lastUpdated, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, i18n.language)
+                        : t('recently');
+                    setPresenceAlert(t('⚠️ NOBODY AT HOME in Flat {{code}} since {{time}}', { code, time: updatedTime }));
                     if (visitorType === 'DELIVERY') {
                         setAcceptedParcelAtGate(true);
                     }
@@ -237,7 +241,7 @@ export default function GuardManualLogScreen() {
           <TouchableOpacity style={styles.counterBtn} onPress={() => setPeopleCount((p) => Math.max(1, p - 1))}>
             <MaterialCommunityIcons name="minus" size={22} color="#1E3A8A"/>
           </TouchableOpacity>
-          <Text style={styles.counterText}>{peopleCount}</Text>
+          <Text style={styles.counterText}>{formatLocaleNumber(peopleCount, i18n.language)}</Text>
           <TouchableOpacity style={styles.counterBtn} onPress={() => setPeopleCount((p) => p + 1)}>
             <MaterialCommunityIcons name="plus" size={22} color="#1E3A8A"/>
           </TouchableOpacity>
@@ -261,8 +265,8 @@ export default function GuardManualLogScreen() {
                 : acceptedParcelAtGate
                     ? t('Log Gate Parcel (Agent Stays at Gate)')
                     : peopleCount > 1
-                        ? t('Allow Entry ({{count}} Persons)', { count: peopleCount })
-                        : t('Allow Entry ({{count}} Person)', { count: peopleCount })}
+                        ? t('Allow Entry ({{count}} Persons)', { count: formatLocaleNumber(peopleCount, i18n.language) })
+                        : t('Allow Entry ({{count}} Person)', { count: formatLocaleNumber(peopleCount, i18n.language) })}
           </Text>)}
       </TouchableOpacity>
     </ScrollView>);
@@ -286,7 +290,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
     },
     toggleBtnActive: { backgroundColor: '#1E3A8A', borderColor: '#1E3A8A' },
-    toggleBtnText: { fontSize: 14, fontWeight: '700', color: '#475569' },
+    toggleBtnText: { fontSize: 14, fontWeight: '700', color: '#475569', textAlign: 'center', flexShrink: 1 },
     toggleBtnTextActive: { color: '#FFFFFF' },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
     chip: {
@@ -301,7 +305,7 @@ const styles = StyleSheet.create({
     chipText: { fontSize: 12, fontWeight: '600', color: '#475569' },
     chipTextActive: { color: '#1E40AF' },
     formGroup: { marginBottom: 14 },
-    row: { flexDirection: 'row', gap: 10 },
+    row: { flexDirection: 'row', gap: 10, alignItems: 'flex-end' },
     label: { fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 6 },
     input: {
         backgroundColor: '#FFFFFF',
@@ -358,5 +362,5 @@ const styles = StyleSheet.create({
         marginTop: 10,
         marginBottom: 30,
     },
-    submitBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+    submitBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8 },
 });

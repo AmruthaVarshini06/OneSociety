@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
 import { getBookingById, respondToBooking, payForBooking, cancelBooking, uploadPickupPhotos, confirmHandover, requestExtension, respondExtension, payExtension, uploadReturnPhotos, confirmReturn, payOvertime, renterConfirmReturn, settleBooking, } from '../../../../src/services/rental-bookings';
+import { formatLocaleDateTime, formatLocaleTime, translateIfKnown } from '../../../../src/i18n';
 import { getDisputeByBookingId, createDispute, respondToDispute, escalateDispute, } from '../../../../src/services/rental-disputes';
 import { getRatingsForBooking, submitRating, } from '../../../../src/services/rental-ratings';
 const STATUS_COLORS = {
@@ -25,7 +26,7 @@ const STATUS_COLORS = {
     EXPIRED: { bg: '#F5F5F5', text: '#9E9E9E' },
 };
 function formatDate(d) {
-    return new Date(d).toLocaleDateString('en-IN', {
+    return formatLocaleDateTime(d, {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
@@ -35,7 +36,7 @@ function formatDate(d) {
     });
 }
 function formatTime(d) {
-    return new Date(d).toLocaleTimeString('en-IN', {
+    return formatLocaleTime(d, {
         hour: '2-digit',
         minute: '2-digit',
     });
@@ -337,7 +338,7 @@ export default function BookingDetailScreen() {
                 </Text>
               </View>
               <Chip style={{ backgroundColor: statusStyle.bg }} textStyle={{ color: statusStyle.text, fontWeight: '800' }}>
-                {booking.status.replace(/_/g, ' ')}
+                {translateIfKnown(`rentals.status.${booking.status}`, booking.status.replace(/_/g, ' '))}
               </Chip>
             </View>
 
@@ -424,7 +425,7 @@ export default function BookingDetailScreen() {
                   ⚠️ {t('Damage Claim / Dispute')}
                 </Text>
                 <Chip compact style={{ backgroundColor: '#FFCDD2' }}>
-                  {dispute.status.replace(/_/g, ' ')}
+                  {translateIfKnown(`rentals.status.${dispute.status}`, dispute.status.replace(/_/g, ' '))}
                 </Chip>
               </View>
 
@@ -432,7 +433,7 @@ export default function BookingDetailScreen() {
 
               <View style={styles.scheduleRow}>
                 <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{t('Issue Category:')}</Text>
-                <Chip compact>{dispute.issueCategory.replace(/_/g, ' ')}</Chip>
+                <Chip compact>{translateIfKnown(`rentalDisputeCategory.${dispute.issueCategory}`, dispute.issueCategory.replace(/_/g, ' '))}</Chip>
               </View>
 
               <View style={styles.scheduleRow}>

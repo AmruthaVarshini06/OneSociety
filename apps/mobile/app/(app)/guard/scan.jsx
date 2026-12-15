@@ -4,8 +4,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { scanPass, confirmScan } from '../../../src/services/society-help';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime, formatLocaleNumber } from '../../../src/i18n/index';
 export default function GuardScanScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
     const [passCodeInput, setPassCodeInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [scanResult, setScanResult] = useState(null);
@@ -76,7 +78,7 @@ export default function GuardScanScreen() {
         if (direction === 'EXIT') {
             const inside = scanResult?.pass?.peopleCurrentlyInside || 0;
             if (count >= inside) {
-                Alert.alert(t('Limit Reached'), t('Only {{inside}} person(s) currently recorded inside on this pass.', { inside }));
+                Alert.alert(t('Limit Reached'), t('Only {{inside}} person(s) currently recorded inside on this pass.', { inside: formatLocaleNumber(inside, i18n.language) }));
                 return;
             }
         }
@@ -93,7 +95,7 @@ export default function GuardScanScreen() {
         if (direction === 'EXIT') {
             const inside = scanResult.pass.peopleCurrentlyInside || 0;
             if (count > inside) {
-                Alert.alert(t('Error'), t('Exit count ({{count}}) cannot be greater than people inside ({{inside}}).', { count, inside }));
+                Alert.alert(t('Error'), t('Exit count ({{count}}) cannot be greater than people inside ({{inside}}).', { count: formatLocaleNumber(count, i18n.language), inside: formatLocaleNumber(inside, i18n.language) }));
                 return;
             }
         }
@@ -116,11 +118,11 @@ export default function GuardScanScreen() {
             setPassCodeInput('');
             const p = res.data.pass;
             const summary = t('{{entered}} entered, {{exited}} exited, {{inside}} currently inside.', {
-                entered: p.peopleEnteredTotal,
-                exited: p.peopleExitedTotal,
-                inside: p.peopleCurrentlyInside,
+                entered: formatLocaleNumber(p.peopleEnteredTotal, i18n.language),
+                exited: formatLocaleNumber(p.peopleExitedTotal, i18n.language),
+                inside: formatLocaleNumber(p.peopleCurrentlyInside, i18n.language),
             });
-            setConfirmationSummary(t('Scan Confirmed! ({{direction}} of {{count}}): {{summary}}', { direction: t(direction), count, summary }));
+            setConfirmationSummary(t('Scan Confirmed! ({{direction}} of {{count}}): {{summary}}', { direction: t(direction), count: formatLocaleNumber(count, i18n.language), summary }));
             Alert.alert(t('Scan Confirmed'), summary);
         }
         catch (err) {
@@ -146,7 +148,7 @@ export default function GuardScanScreen() {
           </Text>)}
 
         <View style={styles.inputRow}>
-          <TextInput style={styles.input} placeholder="PASS-XXXX-XXXX" value={passCodeInput} onChangeText={setPassCodeInput} autoCapitalize="characters"/>
+          <TextInput style={[styles.input, passCodeInput ? styles.inputMono : null]} placeholder="PASS-XXXX-XXXX" value={passCodeInput} onChangeText={setPassCodeInput} autoCapitalize="characters"/>
           <TouchableOpacity style={styles.scanBtn} onPress={() => handleScan()} disabled={loading}>
             {loading ? (<ActivityIndicator color="#FFFFFF" size="small"/>) : (<Text style={styles.scanBtnText}>{t('Verify')}</Text>)}
           </TouchableOpacity>
@@ -180,7 +182,7 @@ export default function GuardScanScreen() {
         <View style={{ flex: 1, backgroundColor: '#000000' }}>
           <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={scannedLock ? undefined : handleBarCodeScanned}/>
           <View style={{ position: 'absolute', top: 48, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(15,23,42,0.75)', padding: 12, borderRadius: 12 }}>
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>{t('Point camera at Visitor / Gate QR Pass')}</Text>
+            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15, flex: 1, marginRight: 8 }}>{t('Point camera at Visitor / Gate QR Pass')}</Text>
             <TouchableOpacity onPress={() => setCameraVisible(false)}>
               <MaterialCommunityIcons name="close" size={26} color="#FFFFFF"/>
             </TouchableOpacity>
@@ -214,7 +216,7 @@ export default function GuardScanScreen() {
                         {scanResult.pass.visitorName || scanResult.pass.ownerName}
                       </Text>
                       <Text style={styles.passTypeBadge}>
-                        {scanResult.pass.passType.replace('_', ' ')}
+                        {(scanResult.pass.passType && i18n.exists(scanResult.pass.passType) ? t(scanResult.pass.passType) : scanResult.pass.passType.replace('_', ' '))}
                       </Text>
                       {scanResult.pass.flatCode ? (<Text style={styles.flatText}>{t('Flat: {{flatCode}}', { flatCode: scanResult.pass.flatCode })}</Text>) : null}
                     </View>
@@ -226,7 +228,7 @@ export default function GuardScanScreen() {
                         {t('🛠️ ServiceHub Verified Provider')}
                       </Text>
                       <Text style={styles.providerInfoText}>
-                        {t('Category: {{category}}', { category: scanResult.serviceHubDetails.category })}
+                        {t('Category: {{category}}', { category: translateKnown(scanResult.serviceHubDetails.category) })}
                       </Text>
                       <Text style={styles.providerInfoText}>
                         {t('Scheduled: Flat {{flat}} ({{slot}})', { flat: scanResult.serviceHubDetails.scheduledFlat, slot: scanResult.serviceHubDetails.timeSlot })}
@@ -239,7 +241,11 @@ export default function GuardScanScreen() {
                       <View style={{ flex: 1, marginLeft: 8 }}>
                         <Text style={styles.redAlertTitle}>{t('NOBODY AT HOME')}</Text>
                         <Text style={styles.redAlertDesc}>
-                          {t('Resident marked flat empty at {{time}}. Visitor entry cannot be allowed!', { time: scanResult.flatPresence.lastUpdated })}
+                          {t('Resident marked flat empty at {{time}}. Visitor entry cannot be allowed!', {
+                    time: scanResult.flatPresence.lastUpdated
+                        ? formatLocaleDateTime(scanResult.flatPresence.lastUpdated, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, i18n.language)
+                        : t('recently'),
+                })}
                         </Text>
                       </View>
                     </View>) : null}
@@ -247,16 +253,16 @@ export default function GuardScanScreen() {
                   
                   <View style={styles.statsRow}>
                     <View style={styles.statBox}>
-                      <Text style={styles.statNum}>{scanResult.pass.peopleEnteredTotal}</Text>
+                      <Text style={styles.statNum}>{formatLocaleNumber(scanResult.pass.peopleEnteredTotal, i18n.language)}</Text>
                       <Text style={styles.statLabel}>{t('Entered')}</Text>
                     </View>
                     <View style={styles.statBox}>
-                      <Text style={styles.statNum}>{scanResult.pass.peopleExitedTotal}</Text>
+                      <Text style={styles.statNum}>{formatLocaleNumber(scanResult.pass.peopleExitedTotal, i18n.language)}</Text>
                       <Text style={styles.statLabel}>{t('Exited')}</Text>
                     </View>
                     <View style={[styles.statBox, { backgroundColor: '#EFF6FF' }]}>
                       <Text style={[styles.statNum, { color: '#1E3A8A' }]}>
-                        {scanResult.pass.peopleCurrentlyInside}
+                        {formatLocaleNumber(scanResult.pass.peopleCurrentlyInside, i18n.language)}
                       </Text>
                       <Text style={styles.statLabel}>{t('Inside')}</Text>
                     </View>
@@ -305,13 +311,13 @@ export default function GuardScanScreen() {
                   <TouchableOpacity style={styles.counterBtn} onPress={decrementCount} disabled={count <= 1}>
                     <MaterialCommunityIcons name="minus" size={24} color="#1E3A8A"/>
                   </TouchableOpacity>
-                  <Text style={styles.countText}>{count}</Text>
+                  <Text style={styles.countText}>{formatLocaleNumber(count, i18n.language)}</Text>
                   <TouchableOpacity style={styles.counterBtn} onPress={incrementCount}>
                     <MaterialCommunityIcons name="plus" size={24} color="#1E3A8A"/>
                   </TouchableOpacity>
                 </View>
                 {direction === 'EXIT' ? (<Text style={styles.hintText}>
-                    {t('Max allowed exit: {{inside}} (currently inside)', { inside: scanResult.pass.peopleCurrentlyInside })}
+                    {t('Max allowed exit: {{inside}} (currently inside)', { inside: formatLocaleNumber(scanResult.pass.peopleCurrentlyInside, i18n.language) })}
                   </Text>) : null}
 
                 
@@ -326,8 +332,8 @@ export default function GuardScanScreen() {
             ]} onPress={handleConfirm} disabled={confirming}>
                   {confirming ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.confirmBtnText}>
                       {count > 1
-                        ? t('Confirm {{direction}} ({{count}} persons)', { direction: t(direction), count })
-                        : t('Confirm {{direction}} ({{count}} person)', { direction: t(direction), count })}
+                        ? t('Confirm {{direction}} ({{count}} persons)', { direction: t(direction), count: formatLocaleNumber(count, i18n.language) })
+                        : t('Confirm {{direction}} ({{count}} person)', { direction: t(direction), count: formatLocaleNumber(count, i18n.language) })}
                     </Text>)}
                 </TouchableOpacity>
               </ScrollView>) : null}
@@ -357,9 +363,11 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         paddingVertical: 12,
         fontSize: 16,
-        fontFamily: 'monospace',
         fontWeight: '700',
         color: '#0F172A',
+    },
+    inputMono: {
+        fontFamily: 'monospace',
     },
     scanBtn: {
         backgroundColor: '#1E3A8A',
@@ -487,7 +495,7 @@ const styles = StyleSheet.create({
     },
     dirBtnActiveEntry: { backgroundColor: '#16A34A', borderColor: '#16A34A' },
     dirBtnActiveExit: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
-    dirBtnText: { fontSize: 15, fontWeight: '700', color: '#475569' },
+    dirBtnText: { fontSize: 15, fontWeight: '700', color: '#475569', flexShrink: 1, textAlign: 'center' },
     dirBtnTextActive: { color: '#FFFFFF' },
     counterRow: {
         flexDirection: 'row',
@@ -524,5 +532,5 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginTop: 8,
     },
-    confirmBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+    confirmBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8 },
 });

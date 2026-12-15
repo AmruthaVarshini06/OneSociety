@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listBookings } from '../../../../src/services/rental-bookings';
+import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#E3F2FD', text: '#1565C0' },
     ACCEPTED: { bg: '#E8EAF6', text: '#283593' },
@@ -22,7 +23,7 @@ const STATUS_COLORS = {
     EXPIRED: { bg: '#F5F5F5', text: '#9E9E9E' },
 };
 function formatDate(d) {
-    return new Date(d).toLocaleDateString('en-IN', {
+    return formatLocaleDateTime(d, {
         day: 'numeric',
         month: 'short',
         hour: '2-digit',
@@ -50,7 +51,7 @@ function BookingCard({ booking }) {
             </Text>
           </View>
           <Chip compact style={{ backgroundColor: statusStyle.bg }} textStyle={{ color: statusStyle.text, fontWeight: '700', fontSize: 10 }}>
-            {booking.status.replace('_', ' ')}
+            {translateIfKnown(`rentals.status.${booking.status}`, booking.status.replace('_', ' '))}
           </Chip>
         </View>
 

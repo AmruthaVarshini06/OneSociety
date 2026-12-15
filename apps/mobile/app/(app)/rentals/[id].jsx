@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
 import { getRentalItem, toggleItemAvailability, deleteRentalItem, escalateRentalItem, } from '../../../src/services/rentals';
+import { translateIfKnown } from '../../../src/i18n';
 import { getRatingsForItem } from '../../../src/services/rental-ratings';
 export default function RentalItemDetailScreen() {
     const { t } = useTranslation();
@@ -78,7 +79,7 @@ export default function RentalItemDetailScreen() {
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
                   <Text variant="bodySmall" style={styles.categorySub}>
-                    {item.category.toUpperCase()} • {t('Flat')} {flatNumber}
+                    {translateIfKnown(`rentalCategory.${item.category.toUpperCase()}`, item.category.toUpperCase())} • {t('Flat')} {flatNumber}
                   </Text>
                   {item.ratingCount && item.ratingCount > 0 ? (<Chip compact icon="star" style={{ backgroundColor: '#FFF8E1' }}>
                       {item.averageRating} ({item.ratingCount})
@@ -152,7 +153,7 @@ export default function RentalItemDetailScreen() {
               <Text variant="bodyMedium" style={styles.metaLabel}>
                 {t('Condition:')}
               </Text>
-              <Chip compact>{item.condition.replace('_', ' ')}</Chip>
+              <Chip compact>{translateIfKnown(`rentals.condition.${item.condition}`, item.condition.replace('_', ' '))}</Chip>
             </View>
 
             <View style={styles.metaRow}>

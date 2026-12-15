@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getMyRentalItems, toggleItemAvailability, deleteRentalItem, escalateRentalItem, } from '../../../src/services/rentals';
+import { translateIfKnown } from '../../../src/i18n';
 export default function MyRentalItemsScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -78,12 +79,12 @@ export default function MyRentalItemsScreen() {
                       {item.name}
                     </Text>
                     <Text variant="bodySmall" style={styles.categoryLabel}>
-                      {item.category.toUpperCase()}
+                      {translateIfKnown(`rentalCategory.${item.category.toUpperCase()}`, item.category.toUpperCase())}
                     </Text>
                   </View>
 
                   <Chip compact style={{ backgroundColor: statusStyle.bg }} textStyle={{ color: statusStyle.text, fontWeight: '700', fontSize: 11 }}>
-                    {item.status}
+                    {translateIfKnown(`rentals.status.${item.status}`, item.status)}
                   </Chip>
                 </View>
 

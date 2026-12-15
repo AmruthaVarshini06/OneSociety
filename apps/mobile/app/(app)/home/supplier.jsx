@@ -17,7 +17,7 @@ export default function SupplierHomeScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.badgeText}>{t('supplier.badge', 'VERIFIED SUPPLIER PORTAL')}</Text>
               <Text variant="headlineSmall" style={styles.nameText}>
-                FreshFarm Organics
+                {user?.fullName || t('FreshFarm Organics')}
               </Text>
               <Text style={styles.subText}>{t('supplier.subtext', 'Green Valley Bulk Purchasing Partner')}</Text>
             </View>

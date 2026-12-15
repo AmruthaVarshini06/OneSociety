@@ -7,6 +7,7 @@ import { router, usePathname } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
 import { getMaintenanceDues } from '../../../src/services/society-help';
+import { formatLocaleNumber } from '../../../src/i18n';
 
 export default function ResidentHomeScreen() {
     const { t } = useTranslation();
@@ -32,8 +33,8 @@ export default function ResidentHomeScreen() {
         return null;
     }
 
-    const displayName = user?.fullName || user?.username || 'Suresh Kumar';
-    const flatTag = user?.flatCode ? `Flat ${user.flatCode}` : 'Flat A-102 • Block A';
+    const displayName = user?.fullName || user?.username || t('Suresh Kumar');
+    const flatTag = user?.flatCode ? t('Flat {{flat}}', { flat: user.flatCode }) : t('Flat A-102 • Block A');
     const totalDue = unpaidDues.reduce((sum, d) => sum + Number(d.amount || 0), 0) || 2500;
 
     const quickActions = [
@@ -50,7 +51,7 @@ export default function ResidentHomeScreen() {
             <Surface style={styles.profileHeader} elevation={2}>
               <View style={styles.profileTopRow}>
                 <View style={styles.profileInfo}>
-                  <Text style={styles.societyName}>Green Valley Apartments</Text>
+                  <Text style={styles.societyName}>{t('Green Valley Apartments')}</Text>
                   <Text variant="headlineSmall" style={styles.residentName}>
                     {displayName}
                   </Text>
@@ -74,7 +75,7 @@ export default function ResidentHomeScreen() {
                     <MaterialCommunityIcons name="cash-fast" size={22} color="#D97706"/>
                   </View>
                   <View style={{ marginLeft: 12, flex: 1 }}>
-                    <Text style={styles.duesTitle}>{t('Maintenance Due')}: ₹{totalDue.toLocaleString('en-IN')}</Text>
+                    <Text style={styles.duesTitle}>{t('Maintenance Due')}: ₹{formatLocaleNumber(totalDue)}</Text>
                     <Text style={styles.duesSub}>
                       {unpaidDues.length} {unpaidDues.length === 1 ? t('pending bill') : t('pending bills')} • {t('Instant digital receipt')}
                     </Text>

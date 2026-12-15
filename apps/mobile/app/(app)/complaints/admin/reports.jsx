@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { Text, Card, Chip, ActivityIndicator, } from 'react-native-paper';
 import { getPresidentReports } from '../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../../src/i18n';
 export default function ComplaintsReportsScreen() {
     const { t } = useTranslation();
     const [loading, setLoading] = useState(true);
@@ -75,7 +76,7 @@ export default function ComplaintsReportsScreen() {
           <Text style={styles.sectionTitle}>{t('💰 Repair Spending by Category')}</Text>
           {Object.keys(reports.spendingByCategory || {}).length === 0 ? (<Text style={styles.emptyText}>{t('No repair expenses recorded yet.')}</Text>) : (Object.entries(reports.spendingByCategory).map(([cat, paise], idx) => (<View key={idx} style={styles.spendRow}>
                 <Text style={styles.spendCat}>{t(cat)}</Text>
-                <Text style={styles.spendVal}>{t('Rs.')} {Math.round(paise / 100).toLocaleString()}</Text>
+                <Text style={styles.spendVal}>{t('Rs.')} {formatLocaleNumber(Math.round(paise / 100))}</Text>
               </View>)))}
         </Card.Content>
       </Card>

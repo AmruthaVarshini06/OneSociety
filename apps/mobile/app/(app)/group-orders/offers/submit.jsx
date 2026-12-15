@@ -7,8 +7,9 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { submitOffer, getMyOffer } from '../../../../src/services/offers';
 import { getGroupOrder } from '../../../../src/services/group-orders';
+import { formatLocaleNumber } from '../../../../src/i18n';
 function formatPaise(p) {
-    return `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${formatLocaleNumber((p || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 function emptyTier() {
     return { minQuantity: '', pricePerUnit: '' };

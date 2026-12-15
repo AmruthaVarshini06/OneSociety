@@ -8,6 +8,7 @@ import { getMyProviderPass } from '../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../src/components/QrCodeDisplay';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../src/i18n';
 export default function ProviderHomeScreen() {
     const { t } = useTranslation();
     const user = useAuthStore((s) => s.user);
@@ -73,13 +74,13 @@ export default function ProviderHomeScreen() {
 
               {providerPass ? (<>
                   <Text style={styles.passSub}>
-                    {providerPass.ownerName} • {providerPass.serviceCategory || 'Service Provider'}
+                    {providerPass.ownerName} • {providerPass.serviceCategory ? translateIfKnown(`provider.category.${providerPass.serviceCategory}`, providerPass.serviceCategory) : t('provider.service_provider', 'Service Provider')}
                   </Text>
-                  <QrCodeDisplay code={providerPass.passCode} size={180} sublabel="Show to security guard at gate. Shows your daily ServiceHub schedule."/>
+                  <QrCodeDisplay code={providerPass.passCode} size={180} sublabel={t('provider.qr_sublabel')}/>
                   <View style={styles.statsRow}>
                     <Text style={styles.statLabel}>
-                      Entered: {providerPass.peopleEnteredTotal} • Exited:{' '}
-                      {providerPass.peopleExitedTotal} • Inside Society:{' '}
+                      {t('Entered:')} {providerPass.peopleEnteredTotal} • {t('Exited:')}{' '}
+                      {providerPass.peopleExitedTotal} • {t('Inside Society:')}{' '}
                       <Text style={{ fontWeight: '800', color: '#16A34A' }}>
                         {providerPass.peopleCurrentlyInside}
                       </Text>

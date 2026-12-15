@@ -5,19 +5,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import i18n from '../../src/i18n/index';
+import i18n, { hydrateLanguage, normalizeLocale, resetLanguageToDefault, setAppLanguage } from '../../src/i18n/index';
 import { useAuthStore } from '../../src/store/auth';
 import { authService } from '../../src/services/auth';
 import { ModuleHeader } from '../../src/components/ModuleHeader';
-const LANGUAGE_STORAGE_KEY = 'preferred_language';
 const LANGUAGES = [
     { code: 'en', nativeLabel: 'English', englishLabel: 'Default' },
     { code: 'te', nativeLabel: 'తెలుగు', englishLabel: 'Telugu' },
     { code: 'hi', nativeLabel: 'हिंदी', englishLabel: 'Hindi' }
 ];
 export default function ProfileScreen() {
-    const { t } = useTranslation();
+    const { t, i18n: activeI18n } = useTranslation();
     const router = useRouter();
     const { user, clearAuth } = useAuthStore();
     const updateProfile = useAuthStore().updateProfile;
@@ -43,31 +41,31 @@ export default function ProfileScreen() {
     const [showConfirm, setShowConfirm] = useState(false);
     const [isChangingPass, setIsChangingPass] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
-    const [selectedLanguage, setSelectedLanguage] = useState('en');
+    const [selectedLanguage, setSelectedLanguage] = useState(() => normalizeLocale(activeI18n.language || i18n.language));
     useEffect(() => {
-        (async () => {
-            try {
-                const saved = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
-                if (saved && ['en', 'hi', 'te'].includes(saved)) {
-                    const lang = saved;
-                    setSelectedLanguage(lang);
-                    await i18n.changeLanguage(lang);
-                }
-                else if (i18n.language && ['en', 'hi', 'te'].includes(i18n.language)) {
-                    setSelectedLanguage(i18n.language);
-                }
+        let mounted = true;
+        hydrateLanguage()
+            .then((lang) => {
+            if (mounted) {
+                setSelectedLanguage(normalizeLocale(lang));
             }
-            catch (err) {
-                console.warn('[Profile] Failed to load language preference:', err);
-            }
-        })();
+        })
+            .catch((err) => {
+            console.warn('[Profile] Failed to load language preference:', err);
+        });
+        return () => {
+            mounted = false;
+        };
     }, []);
+    useEffect(() => {
+        setSelectedLanguage(normalizeLocale(activeI18n.language));
+    }, [activeI18n.language]);
     const handleLanguageChange = async (lang) => {
         try {
-            setSelectedLanguage(lang);
-            await i18n.changeLanguage(lang);
-            await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
-            setSnackbarMessage(t('Language updated to {{lang}}', { lang: lang === 'te' ? 'తెలుగు' : lang === 'hi' ? 'हिंदी' : 'English' }));
+            const nextLang = await setAppLanguage(lang);
+            setSelectedLanguage(nextLang);
+            const nextT = activeI18n.getFixedT(nextLang);
+            setSnackbarMessage(nextT('Language updated to {{lang}}', { lang: nextLang === 'te' ? 'తెలుగు' : nextLang === 'hi' ? 'हिंदी' : 'English' }));
             setSnackbarVisible(true);
         }
         catch (err) {
@@ -106,12 +104,12 @@ export default function ProfileScreen() {
                     'hammer-wrench' :
                     'home-account';
     const unitLocation = user?.role === 'resident' || user?.role === 'president' ?
-        'Flat A-102 • Block A' :
+        t('Flat A-102 • Block A') :
         user?.role === 'guard' ?
-            'Security Gate 1 • Main Entrance' :
+            t('Security Gate 1 • Main Entrance') :
             user?.role === 'supplier' ?
-                'Verified Supplier Partner • GSTIN Registered' :
-                u?.serviceName || 'Community Domestic Specialist';
+                t('Verified Supplier Partner • GSTIN Registered') :
+                u?.serviceName || t('Community Domestic Specialist');
     const handleChangePassword = async () => {
         if (!currentPassword.trim()) {
             Alert.alert(t('Required'), t('Please enter your current password.'));
@@ -192,13 +190,13 @@ export default function ProfileScreen() {
             updateProfile?.({ societyName: societyName.trim() });
             setSnackbarMessage(t('Society name updated successfully!'));
             setSnackbarVisible(true);
-            Alert.alert(t('Success! 🎉'), t(`Society name is now "${societyName.trim()}".`));
+            Alert.alert(t('Success! 🎉'), t('Society name is now "{{name}}".', { name: societyName.trim() }));
         }
         catch {
             updateProfile?.({ societyName: societyName.trim() });
             setSnackbarMessage(t('Society name updated!'));
             setSnackbarVisible(true);
-            Alert.alert(t('Success! 🎉'), t(`Society name is now "${societyName.trim()}".`));
+            Alert.alert(t('Success! 🎉'), t('Society name is now "{{name}}".', { name: societyName.trim() }));
         }
         finally {
             setIsUpdatingSociety(false);
@@ -268,6 +266,7 @@ export default function ProfileScreen() {
         catch {
         }
         finally {
+            await resetLanguageToDefault().catch(() => undefined);
             clearAuth();
             setIsLoggingOut(false);
             router.replace('/(auth)/login');
@@ -310,7 +309,7 @@ export default function ProfileScreen() {
           <View style={styles.metaGrid}>
             <View style={styles.metaItem}>
               <Text style={styles.metaLabel}>{t('Society')}</Text>
-              <Text style={styles.metaValue}>{u?.societyName || societyName || 'Green Valley Apts'}</Text>
+              <Text style={styles.metaValue}>{(u?.societyName === 'Green Valley Apartments' ? t('Green Valley Apartments') : u?.societyName) || (societyName === 'Green Valley Apartments' ? t('Green Valley Apartments') : societyName) || t('Green Valley Apts')}</Text>
             </View>
             <View style={styles.metaItem}>
               <Text style={styles.metaLabel}>{t('Flat / Unit')}</Text>
@@ -341,13 +340,13 @@ export default function ProfileScreen() {
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>{t('Flat Number / Unit Code')} *</Text>
-            <TextInput mode="outlined" value={flatNumber} onChangeText={setFlatNumber} placeholder="e.g. A-102, B-204" left={<TextInput.Icon icon="home-edit"/>} style={styles.input}/>
+            <TextInput mode="outlined" value={flatNumber} onChangeText={setFlatNumber} placeholder={t('e.g. A-102, B-204')} left={<TextInput.Icon icon="home-edit"/>} style={styles.input}/>
             
           </View>
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>{t('Phone Number')} *</Text>
-            <TextInput mode="outlined" value={phoneNumber} onChangeText={setPhoneNumber} placeholder="10-digit phone number" keyboardType="phone-pad" left={<TextInput.Icon icon="phone"/>} style={styles.input}/>
+            <TextInput mode="outlined" value={phoneNumber} onChangeText={setPhoneNumber} placeholder={t('10-digit phone number')} keyboardType="phone-pad" left={<TextInput.Icon icon="phone"/>} style={styles.input}/>
             
           </View>
 
@@ -378,7 +377,7 @@ export default function ProfileScreen() {
 
             <View style={styles.formGroup}>
               <Text style={styles.inputLabel}>{t('Society Name')} *</Text>
-              <TextInput mode="outlined" value={societyName} onChangeText={setSocietyName} placeholder="e.g. Green Valley Apartments" left={<TextInput.Icon icon="office-building"/>} style={styles.input}/>
+              <TextInput mode="outlined" value={societyName} onChangeText={setSocietyName} placeholder={t('e.g. Green Valley Apartments')} left={<TextInput.Icon icon="office-building"/>} style={styles.input}/>
             
             </View>
 
@@ -537,13 +536,13 @@ export default function ProfileScreen() {
             </View>
 
             <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
-              <TextInput label={`${t('Resident Full Name')} *`} placeholder="e.g. Rajesh Kumar" value={resFullName} onChangeText={setResFullName} mode="outlined" style={styles.modalInput}/>
+              <TextInput label={`${t('Resident Full Name')} *`} placeholder={t('e.g. Rajesh Kumar')} value={resFullName} onChangeText={setResFullName} mode="outlined" style={styles.modalInput}/>
               
-              <TextInput label={`${t('Flat / Block Number')} *`} placeholder="e.g. A-102 or B-301" value={resFlatNumber} onChangeText={setResFlatNumber} mode="outlined" style={styles.modalInput}/>
+              <TextInput label={`${t('Flat / Block Number')} *`} placeholder={t('e.g. A-102 or B-301')} value={resFlatNumber} onChangeText={setResFlatNumber} mode="outlined" style={styles.modalInput}/>
               
-              <TextInput label={t('Mobile Phone')} placeholder="10-digit mobile number" value={resPhone} onChangeText={setResPhone} keyboardType="phone-pad" mode="outlined" style={styles.modalInput}/>
+              <TextInput label={t('Mobile Phone')} placeholder={t('10-digit mobile number')} value={resPhone} onChangeText={setResPhone} keyboardType="phone-pad" mode="outlined" style={styles.modalInput}/>
               
-              <TextInput label={t('Username (optional)')} placeholder="auto-generated if empty" value={resUsername} onChangeText={setResUsername} autoCapitalize="none" mode="outlined" style={styles.modalInput}/>
+              <TextInput label={t('Username (optional)')} placeholder={t('auto-generated if empty')} value={resUsername} onChangeText={setResUsername} autoCapitalize="none" mode="outlined" style={styles.modalInput}/>
               
               <TextInput label={t('Temporary Password')} value={resPassword} onChangeText={setResPassword} mode="outlined" style={styles.modalInput}/>
               

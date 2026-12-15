@@ -6,15 +6,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { listGroupOrders } from '../../../src/services/group-orders';
 import { getDeliveryManifest, acceptGateManifest, getGatePickups, verifyDeliveryQr, requestOtpFallback, verifyOtpFallback, } from '../../../src/services/delivery';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../src/i18n/index';
 export default function GuardDeliveriesScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
     const queryClient = useQueryClient();
     const [selectedOrderId, setSelectedOrderId] = useState(null);
     const [otpModalVisible, setOtpModalVisible] = useState(false);
     const [otpFlatId, setOtpFlatId] = useState('');
     const [otpFlatLabel, setOtpFlatLabel] = useState('');
     const [otpCode, setOtpCode] = useState('');
-    const [otpReason, setOtpReason] = useState('Camera scan failed');
+    const [otpReason, setOtpReason] = useState(() => t('Camera scan failed'));
     const [acceptModalVisible, setAcceptModalVisible] = useState(false);
     const [receivedPackages, setReceivedPackages] = useState('10');
     const { data: ordersData, isLoading: isOrdersLoading } = useQuery({
@@ -112,7 +114,7 @@ export default function GuardDeliveriesScreen() {
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
           {activeOrders.map((o) => (<Chip key={o._id} selected={o._id === activeOrderId} onPress={() => setSelectedOrderId(o._id)} style={[styles.orderChip, o._id === activeOrderId && styles.orderChipSelected]}>
-              {o.productName} ({o.status})
+              {o.productName} ({translateKnown(o.status)})
             </Chip>))}
         </ScrollView>
 
@@ -129,7 +131,7 @@ export default function GuardDeliveriesScreen() {
                 color: manifest.status === 'ACCEPTED_AT_GATE' ? '#2E7D32' : '#F57F17',
                 fontWeight: 'bold',
             }}>
-                  {manifest.status}
+                  {translateKnown(manifest.status)}
                 </Chip>
               </View>
 
@@ -141,12 +143,12 @@ export default function GuardDeliveriesScreen() {
               </View>
               <View style={styles.row}>
                 <Text style={styles.label}>{t('Packages Declared:')}</Text>
-                <Text style={styles.value}>{manifest.totalPackagesDeclared}</Text>
+                <Text style={styles.value}>{formatLocaleNumber(manifest.totalPackagesDeclared, i18n.language)}</Text>
               </View>
               {manifest.totalPackagesReceived !== undefined && (<View style={styles.row}>
                   <Text style={styles.label}>{t('Packages Received:')}</Text>
                   <Text style={[styles.value, { color: '#2E7D32' }]}>
-                    {manifest.totalPackagesReceived}
+                    {formatLocaleNumber(manifest.totalPackagesReceived, i18n.language)}
                   </Text>
                 </View>)}
 
@@ -161,7 +163,7 @@ export default function GuardDeliveriesScreen() {
 
         
         <Text variant="titleMedium" style={styles.sectionHeader}>
-          {t('Resident Pickups ({{count}})', { count: pickups.length })}
+          {t('Resident Pickups ({{count}})', { count: formatLocaleNumber(pickups.length, i18n.language) })}
         </Text>
 
         {isPickupsLoading ? (<ActivityIndicator size="small" style={{ marginVertical: 16 }}/>) : pickups.length === 0 ? (<Card style={styles.card}>
@@ -186,13 +188,13 @@ export default function GuardDeliveriesScreen() {
                     color: isDelivered ? '#2E7D32' : '#F57F17',
                     fontWeight: 'bold',
                 }}>
-                      {p.status}
+                      {translateKnown(p.status)}
                     </Chip>
                   </View>
 
                   <Text style={styles.subtext}>{t('Resident: {{name}}', { name: p.residentName })}</Text>
                   {p.items?.map((it, idx) => (<Text key={idx} style={[styles.subtext, { marginTop: 2 }]}>
-                      • {it.productName}: {it.quantity} {it.unit}s
+                      • {it.productName}: {formatLocaleNumber(it.quantity, i18n.language)} {translateKnown(it.unit)}
                     </Text>))}
 
                   {!isDelivered && (<View style={styles.actionRow}>
@@ -202,6 +204,7 @@ export default function GuardDeliveriesScreen() {
                       <Button mode="outlined" onPress={() => {
                         setOtpFlatId(p.flatId);
                         setOtpFlatLabel(p.flatLabel);
+                        setOtpReason(t('Camera scan failed'));
                         setOtpModalVisible(true);
                         requestOtpMutation.mutate(p.flatId);
                     }}>
@@ -260,10 +263,10 @@ const styles = StyleSheet.create({
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
     card: { marginBottom: 16, backgroundColor: '#FFFFFF' },
     pickupCard: { marginBottom: 10, backgroundColor: '#FFFFFF' },
-    headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     title: { fontWeight: 'bold', flex: 1 },
     divider: { marginVertical: 12 },
-    row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+    row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginBottom: 6 },
     label: { color: '#666666' },
     value: { fontWeight: '600' },
     sectionLabel: { fontWeight: 'bold', marginBottom: 8, color: '#424242' },
@@ -273,7 +276,7 @@ const styles = StyleSheet.create({
     orderChipSelected: { backgroundColor: '#BBDEFB' },
     subtext: { color: '#666666', fontSize: 13 },
     acceptBtn: { marginTop: 12, backgroundColor: '#1565C0' },
-    actionRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+    actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
     verifyBtn: { backgroundColor: '#2E7D32' },
     modalContent: {
         backgroundColor: '#FFFFFF',

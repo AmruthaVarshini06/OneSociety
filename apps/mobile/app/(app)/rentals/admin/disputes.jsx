@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listPendingDisputes, resolveDisputeByPresident, } from '../../../../src/services/rental-disputes';
+import { translateIfKnown } from '../../../../src/i18n';
 export default function PresidentDisputesScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -104,7 +105,7 @@ export default function PresidentDisputesScreen() {
                   <Chip compact style={{
                     backgroundColor: item.status === 'ESCALATED' ? '#FFCDD2' : '#FFF9C4',
                 }}>
-                    {item.status}
+                    {translateIfKnown(`rentals.status.${item.status}`, item.status)}
                   </Chip>
                 </View>
 
@@ -112,7 +113,7 @@ export default function PresidentDisputesScreen() {
 
                 <View style={styles.row}>
                   <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{t('Category:')}</Text>
-                  <Chip compact>{item.issueCategory.replace(/_/g, ' ')}</Chip>
+                  <Chip compact>{translateIfKnown(`rentalDisputeCategory.${item.issueCategory}`, item.issueCategory.replace(/_/g, ' '))}</Chip>
                 </View>
 
                 <View style={styles.row}>

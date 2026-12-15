@@ -5,6 +5,7 @@ import { getVisitorPassByCode } from '../../src/services/society-help';
 import { QrCodeDisplay } from '../../src/components/QrCodeDisplay';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime, translateIfKnown } from '../../src/i18n';
 export default function PublicVisitorPassScreen() {
     const { t } = useTranslation();
     const { code } = useLocalSearchParams();
@@ -51,7 +52,7 @@ export default function PublicVisitorPassScreen() {
               {isValid ? t('VALID PASS') : pass.status === 'REVOKED' ? t('REVOKED') : t('EXPIRED')}
             </Text>
           </View>
-          <Text style={styles.passType}>{String(passType).replace(/_/g, ' ')}</Text>
+          <Text style={styles.passType}>{translateIfKnown(`passType.${passType}`, String(passType).replace(/_/g, ' '))}</Text>
         </View>
 
         <Text style={styles.visitorName}>{pass.visitorName ?? pass.visitor_name ?? pass.ownerName ?? pass.owner_name}</Text>
@@ -71,12 +72,7 @@ export default function PublicVisitorPassScreen() {
           <View style={styles.tableRow}>
             <Text style={styles.tableLabel}>{t('Valid Till')}</Text>
             <Text style={styles.tableVal}>
-              {validUntil ? new Date(validUntil).toLocaleString([], {
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : '-'}
+              {validUntil ? formatLocaleDateTime(validUntil) : '-'}
             </Text>
           </View>
         </View>

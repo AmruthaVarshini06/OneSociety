@@ -7,6 +7,7 @@ import { getVisits, confirmVisitByProvider } from '../../../../src/services/serv
 import { getProviderRequests } from '../../../../src/services/service-hub-requests';
 import { getProviderEarnings } from '../../../../src/services/service-hub-payments';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '../../../../src/i18n';
 export default function ProviderPortalHomeScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -42,7 +43,7 @@ export default function ProviderPortalHomeScreen() {
         },
     });
     const pendingRequestsCount = requests.filter((r) => r.status === 'REQUESTED').length;
-    const todayDateStr = new Date().toLocaleDateString(undefined, {
+    const todayDateStr = formatLocaleDate(new Date(), {
         weekday: 'long',
         month: 'short',
         day: 'numeric',

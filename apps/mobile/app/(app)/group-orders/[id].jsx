@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
 import { getGroupOrder, getMyDemand, upsertDemand, retractDemand, cancelGroupOrder, } from '../../../src/services/group-orders';
 import { getSocket } from '../../../src/services/socket';
+import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 const STATUS_COLORS = {
     DEMAND_OPEN: '#1565C0',
     OFFERS_OPEN: '#7B1FA2',
@@ -40,7 +41,7 @@ function timeLeft(closeAt, t) {
     return t('{{mins}}m left', { mins: m });
 }
 function formatPaise(paise) {
-    return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 export default function GroupOrderDetailScreen() {
     const { t } = useTranslation();
@@ -178,10 +179,10 @@ export default function GroupOrderDetailScreen() {
             <Divider style={styles.divider}/>
             <View style={styles.progressLabelRow}>
               <Text variant="bodyMedium" style={styles.boldText}>
-                {total} {order.unit}
+                {total} {translateIfKnown(`unit.${order.unit}`, order.unit)}
               </Text>
               <Text variant="bodySmall" style={styles.mutedText}>
-                {t('of {{min}} {{unit}} minimum', { min: order.minimumQuantity, unit: order.unit })}
+                {t('of {{min}} {{unit}} minimum', { min: order.minimumQuantity, unit: translateIfKnown(`unit.${order.unit}`, order.unit) })}
               </Text>
             </View>
             <ProgressBar progress={progress} color={progress >= 1 ? '#4CAF50' : color} style={styles.progressBar}/>
@@ -197,10 +198,10 @@ export default function GroupOrderDetailScreen() {
                 const active = total >= tier.minQuantity;
                 return (<View key={i} style={[styles.tierRow, active && styles.tierActive]}>
                       <Text variant="bodySmall" style={active ? styles.tierActiveText : styles.tierText}>
-                        {tier.minQuantity}+ {order.unit}
+                        {tier.minQuantity}+ {translateIfKnown(`unit.${order.unit}`, order.unit)}
                       </Text>
                       <Text variant="bodySmall" style={active ? styles.tierActiveText : styles.tierText}>
-                        {formatPaise(tier.pricePerUnit)} / {order.unit}
+                        {formatPaise(tier.pricePerUnit)} / {translateIfKnown(`unit.${order.unit}`, order.unit)}
                       </Text>
                     </View>);
             })}
@@ -214,9 +215,9 @@ export default function GroupOrderDetailScreen() {
               <Text variant="titleMedium" style={styles.sectionTitle}>{t('My Demand')}</Text>
               <Divider style={styles.divider}/>
               {myQty > 0 && (<Text variant="bodyMedium" style={styles.myQtyText}>
-                  {t('Current: {{qty}} {{unit}}', { qty: myQty, unit: order.unit })}
+                  {t('Current: {{qty}} {{unit}}', { qty: myQty, unit: translateIfKnown(`unit.${order.unit}`, order.unit) })}
                 </Text>)}
-              <TextInput label={t('Quantity ({{unit}})', { unit: order.unit })} value={quantityInput} onChangeText={(v) => {
+              <TextInput label={t('Quantity ({{unit}})', { unit: translateIfKnown(`unit.${order.unit}`, order.unit) })} value={quantityInput} onChangeText={(v) => {
                 setQuantityInput(v.replace(/[^0-9]/g, ''));
                 setQuantityError('');
             }} mode="outlined" keyboardType="number-pad" error={!!quantityError} style={styles.qtyInput}/>

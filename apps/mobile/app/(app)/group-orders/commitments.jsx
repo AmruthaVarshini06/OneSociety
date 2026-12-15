@@ -7,8 +7,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getCommitmentSummary, openOrder, openPaymentWindow, closePaymentWindow, } from '../../../src/services/commitments';
+import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 function formatPaise(paise) {
-    return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 export default function GroupOrderCommitmentsScreen() {
     const { t } = useTranslation();
@@ -87,7 +88,7 @@ export default function GroupOrderCommitmentsScreen() {
                 {order.productName}
               </Text>
               <Chip style={styles.statusChip} textStyle={styles.statusChipText}>
-                {order.status}
+                {translateIfKnown(`groupOrders.status.${order.status}`, order.status)}
               </Chip>
             </View>
 
@@ -205,13 +206,13 @@ export default function GroupOrderCommitmentsScreen() {
                     color: isPaid ? '#2E7D32' : '#F57F17',
                     fontWeight: 'bold',
                 }}>
-                      {c.status}
+                      {translateIfKnown(`groupOrders.status.${c.status}`, c.status)}
                     </Chip>
                   </View>
                   <Text style={styles.subtext}>{t('Resident: {{name}}', { name: c.residentName })}</Text>
                   <View style={[styles.row, { marginTop: 6 }]}>
                     <Text style={styles.subtext}>
-                      {c.quantityWanted} {order.unit}s @ {formatPaise(c.pricePerUnit)}
+                      {c.quantityWanted} {translateIfKnown(`unit.${order.unit}`, order.unit)} @ {formatPaise(c.pricePerUnit)}
                     </Text>
                     <Text style={{ fontWeight: 'bold' }}>{formatPaise(c.totalAmountPaise)}</Text>
                   </View>

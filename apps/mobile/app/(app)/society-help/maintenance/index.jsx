@@ -5,6 +5,7 @@ import { getMaintenanceAccounts, raiseExpenseQuery, getExpenseQueries, } from '.
 import apiClient from '../../../../src/api/client';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 export default function MaintenanceAccountsScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -96,7 +97,7 @@ export default function MaintenanceAccountsScreen() {
       
       <View style={styles.balanceCard}>
         <Text style={styles.balanceLabel}>{t('TOTAL SOCIETY FUND BALANCE')}</Text>
-        <Text style={styles.balanceAmount}>₹{balanceRs.toLocaleString('en-IN')}</Text>
+        <Text style={styles.balanceAmount}>₹{formatLocaleNumber(balanceRs)}</Text>
 
         <View style={styles.cashFlowRow}>
           <View style={styles.cashFlowBox}>
@@ -105,7 +106,7 @@ export default function MaintenanceAccountsScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cashFlowLabel}>{t('Dues Collected')}</Text>
-              <Text style={styles.cashFlowValue}>₹{incomeRs.toLocaleString('en-IN')}</Text>
+              <Text style={styles.cashFlowValue}>₹{formatLocaleNumber(incomeRs)}</Text>
             </View>
           </View>
           <View style={styles.cashFlowBox}>
@@ -114,7 +115,7 @@ export default function MaintenanceAccountsScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cashFlowLabel}>{t('Expense')}</Text>
-              <Text style={styles.cashFlowValue}>₹{expenseRs.toLocaleString('en-IN')}</Text>
+              <Text style={styles.cashFlowValue}>₹{formatLocaleNumber(expenseRs)}</Text>
             </View>
           </View>
         </View>
@@ -211,8 +212,8 @@ export default function MaintenanceAccountsScreen() {
           <Text style={styles.chartTitle}>{t('Category Spending vs Budget')}</Text>
           {data.categorySpending.map((cat) => (<View key={cat.category} style={styles.catRow}>
               <View style={styles.catHeader}>
-                <Text style={styles.catName}>{cat.category}</Text>
-                <Text style={styles.catAmount}>₹{cat.amountRs.toLocaleString('en-IN')}</Text>
+                <Text style={styles.catName}>{translateIfKnown(`expenseCategory.${cat.category}`, cat.category)}</Text>
+                <Text style={styles.catAmount}>₹{formatLocaleNumber(cat.amountRs)}</Text>
               </View>
               <View style={styles.progressTrack}>
                 <View style={[
@@ -224,7 +225,7 @@ export default function MaintenanceAccountsScreen() {
                 ]}/>
               </View>
               <Text style={styles.catMeta}>
-                {t('{{percent}}% of total expenses • Budget: ₹{{budget}}/mo', { percent: cat.sharePercent, budget: cat.budgetRs.toLocaleString('en-IN') })}
+                {t('{{percent}}% of total expenses • Budget: ₹{{budget}}/mo', { percent: cat.sharePercent, budget: formatLocaleNumber(cat.budgetRs) })}
               </Text>
             </View>))}
         </View>) : null}
@@ -246,20 +247,20 @@ export default function MaintenanceAccountsScreen() {
             return (<View key={entry._id} style={styles.txnCard}>
               <View style={styles.txnHeader}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.txnCategory}>{entry.category}</Text>
+                  <Text style={styles.txnCategory}>{translateIfKnown(`expenseCategory.${entry.category}`, entry.category)}</Text>
                   <Text style={styles.txnDesc}>{entry.description}</Text>
                 </View>
                 <Text style={[
                     styles.txnAmount,
                     isIncome ? { color: '#16A34A' } : { color: '#DC2626' },
                 ]}>
-                  {isIncome ? '+' : '-'}₹{(entry.amountPaise / 100).toLocaleString('en-IN')}
+                  {isIncome ? '+' : '-'}₹{formatLocaleNumber(entry.amountPaise / 100)}
                 </Text>
               </View>
 
               <View style={styles.txnMetaRow}>
                 <Text style={styles.txnMeta}>
-                  {entry.entryNumber} • {new Date(entry.date).toLocaleDateString([], { month: 'short', day: 'numeric' })} • {entry.paymentMode}
+                  {entry.entryNumber} • {formatLocaleDate(entry.date, { month: 'short', day: 'numeric' })} • {translateIfKnown(`paymentMode.${entry.paymentMode}`, entry.paymentMode)}
                 </Text>
                 <Text style={styles.txnPayee}>{entry.payeeOrPayer}</Text>
               </View>
@@ -315,8 +316,8 @@ export default function MaintenanceAccountsScreen() {
 
             {queryModalEntry ? (<ScrollView>
                 <Text style={styles.queryEntryName}>
-                  {queryModalEntry.category}: {queryModalEntry.description} (₹
-                  {(queryModalEntry.amountPaise / 100).toLocaleString('en-IN')})
+                  {translateIfKnown(`expenseCategory.${queryModalEntry.category}`, queryModalEntry.category)}: {queryModalEntry.description} (₹
+                  {formatLocaleNumber(queryModalEntry.amountPaise / 100)})
                 </Text>
 
                 

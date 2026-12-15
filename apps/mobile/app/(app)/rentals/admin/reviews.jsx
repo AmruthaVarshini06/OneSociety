@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listPendingReviews, reviewRentalItem, } from '../../../../src/services/rentals';
+import { translateIfKnown } from '../../../../src/i18n';
 export default function PresidentRentalReviewsScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -53,7 +54,7 @@ export default function PresidentRentalReviewsScreen() {
                       {item.name}
                     </Text>
                     <Text variant="bodySmall" style={styles.subText}>
-                      {t('Owner:')} {ownerName} • {t('Flat')} {flatNumber} • {t('Category:')} {item.category}
+                      {t('Owner:')} {ownerName} • {t('Flat')} {flatNumber} • {t('Category:')} {translateIfKnown(`rentalCategory.${String(item.category || '').toUpperCase()}`, item.category)}
                     </Text>
                   </View>
                   <Chip compact style={{ backgroundColor: '#FFF3E0' }}>

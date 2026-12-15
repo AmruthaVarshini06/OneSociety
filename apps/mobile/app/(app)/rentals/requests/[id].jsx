@@ -8,10 +8,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
 import { getItemRequestById, acceptItemOffer, withdrawItemOffer, makeItemOffer, cancelItemRequest } from '../../../../src/services/rental-requests';
+import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
 import { getMyRentalItems } from '../../../../src/services/rentals';
 
 function formatDate(d) {
-    return new Date(d).toLocaleDateString('en-IN', {
+    return formatLocaleDateTime(d, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -50,7 +51,7 @@ function OfferCard({ offer, isRequester, onAccept, onWithdraw }) {
                 {lenderName} • {t('Flat')} {flatNum}
               </Text>
               <Text variant="bodySmall" style={styles.offerItemMeta}>
-                {offer.itemName} • {(offer.condition || 'GOOD').replace('_', ' ')}
+                {offer.itemName} • {translateIfKnown(`rentals.condition.${offer.condition || 'GOOD'}`, (offer.condition || 'GOOD').replace('_', ' '))}
               </Text>
             </View>
             <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>

@@ -8,6 +8,7 @@ import { getMessages, sendMessage, sendPriceOffer, respondToPriceOffer } from '.
 import { getRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleTime } from '../../../../src/i18n';
 const BILLING_UNITS = [
     { value: 'HOURLY', label: '/hr' },
     { value: 'DAILY', label: '/day' },
@@ -100,7 +101,7 @@ export default function ServiceChatScreen() {
         },
     });
     const isAgreementLocked = request?.status === 'AGREED' || request?.status === 'ACTIVE';
-    const unitLabel = BILLING_UNITS.find((u) => u.value === billingUnit)?.label || billingUnit;
+    const unitLabel = t(BILLING_UNITS.find((u) => u.value === billingUnit)?.label || billingUnit);
     const renderItem = ({ item }) => {
         if (item.type === 'SYSTEM') {
             return (<View style={styles.systemMsgWrap}>
@@ -151,7 +152,7 @@ export default function ServiceChatScreen() {
         return (<View style={[styles.msgBubble, isMe ? styles.myBubble : styles.theirBubble]}>
         <Text style={[styles.msgText, isMe ? styles.myText : styles.theirText]}>{item.text}</Text>
         <Text style={[styles.timeText, isMe ? styles.myTimeText : styles.theirTimeText]}>
-          {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {formatLocaleTime(item.createdAt, { hour: '2-digit', minute: '2-digit' })}
         </Text>
       </View>);
     };

@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { listProviders } from '../../../../src/services/service-hub-providers';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 export default function CategoryProvidersScreen() {
     const { t } = useTranslation();
     const { slug } = useLocalSearchParams();
@@ -29,17 +30,18 @@ export default function CategoryProvidersScreen() {
     });
     const formatProviderRate = (p) => {
         if (p.indicativeRate?.amountPaise) {
-            const rs = Math.round(p.indicativeRate.amountPaise / 100).toLocaleString('en-IN');
-            return `₹${rs} / ${(p.indicativeRate.unit || 'mo').toLowerCase()}`;
+            const rs = formatLocaleNumber(Math.round(p.indicativeRate.amountPaise / 100));
+            const rawUnit = (p.indicativeRate.unit || 'mo').toLowerCase();
+            return `₹${rs} / ${translateIfKnown(`rateUnit.${rawUnit}`, rawUnit)}`;
         }
         if (p.monthly_rate_paise) {
-            return `₹${Math.round(Number(p.monthly_rate_paise) / 100).toLocaleString('en-IN')} / mo`;
+            return `₹${formatLocaleNumber(Math.round(Number(p.monthly_rate_paise) / 100))} / ${translateIfKnown('rateUnit.mo', 'mo')}`;
         }
         if (p.daily_rate_paise) {
-            return `₹${Math.round(Number(p.daily_rate_paise) / 100).toLocaleString('en-IN')} / day`;
+            return `₹${formatLocaleNumber(Math.round(Number(p.daily_rate_paise) / 100))} / ${translateIfKnown('rateUnit.day', 'day')}`;
         }
         if (p.hourly_rate_paise) {
-            return `₹${Math.round(Number(p.hourly_rate_paise) / 100).toLocaleString('en-IN')} / hr`;
+            return `₹${formatLocaleNumber(Math.round(Number(p.hourly_rate_paise) / 100))} / ${translateIfKnown('rateUnit.hr', 'hr')}`;
         }
         return t('Negotiable');
     };
@@ -102,7 +104,8 @@ export default function CategoryProvidersScreen() {
           {providers.map((p, idx) => {
             const pId = p.id || p._id;
             const isNeighbour = (p.providerType || p.account_type) === 'INTERNAL';
-            const typeLabel = p.accountType || p.account_type || 'Verified';
+            const rawTypeLabel = p.accountType || p.account_type || 'Verified';
+            const typeLabel = translateIfKnown(rawTypeLabel, t(rawTypeLabel));
             const initials = String(p.name || 'SP').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
             return (<Card key={pId || idx} style={styles.card} mode="elevated" onPress={() => router.push(`/(app)/services/provider/${pId}`)}>
                 <Card.Content style={{ flex: 1, justifyContent: 'space-between', gap: 12 }}>

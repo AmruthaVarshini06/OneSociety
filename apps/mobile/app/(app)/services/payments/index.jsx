@@ -4,6 +4,7 @@ import { Card, Text, Button, Chip, SegmentedButtons, Dialog, Portal, TextInput, 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSeekerPayments, recordPayment } from '../../../../src/services/service-hub-payments';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleDateTime } from '../../../../src/i18n';
 export default function SeekerPaymentsScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -96,9 +97,9 @@ export default function SeekerPaymentsScreen() {
               <View style={styles.windowBox}>
                 <Text variant="labelSmall" style={styles.windowLabel}>{t('Expected Payment Window:')}</Text>
                 <Text variant="bodySmall" style={styles.windowValue}>
-                  {new Date(p.windowStart).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  {formatLocaleDateTime(p.windowStart, { dateStyle: 'short', timeStyle: 'short' })}
                   {'  →  '}
-                  {new Date(p.windowEnd).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  {formatLocaleDateTime(p.windowEnd, { dateStyle: 'short', timeStyle: 'short' })}
                 </Text>
               </View>
 
@@ -111,7 +112,7 @@ export default function SeekerPaymentsScreen() {
                 </Text>)}
 
               {isConfirmed && p.paidAt && (<Text variant="labelSmall" style={{ color: '#2E7D32' }}>
-                  {t('✓ Paid & confirmed on {{date}}', { date: new Date(p.paidAt).toLocaleDateString() })}
+                  {t('✓ Paid & confirmed on {{date}}', { date: formatLocaleDate(p.paidAt) })}
                 </Text>)}
 
               {(isPending || isOverdue) && (<Button mode="contained" buttonColor={isOverdue ? '#D32F2F' : '#1565C0'} style={{ marginTop: 6 }} onPress={() => {

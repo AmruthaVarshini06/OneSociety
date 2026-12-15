@@ -4,6 +4,7 @@ import { Text, Card, TextInput, Button, Chip, SegmentedButtons, ActivityIndicato
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getClusterDetails, getSuggestedVendors, markContacted, startWorkInProgress, markSolved, recordCost, recordPayment, markOutOfScope, overridePriority, checkVendorClash, } from '../../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../../../src/i18n';
 export default function PresidentIssueActionScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -317,7 +318,7 @@ export default function PresidentIssueActionScreen() {
                     selectedVendorId === v.id && styles.vendorCardSelected,
                 ]} onPress={() => handleSelectVendor(v)}>
                   <Text style={styles.vendorCardName}>{v.name}</Text>
-                  <Text style={styles.vendorCardTrade}>{v.trade} • {v.source === 'SERVICE_HUB' ? t('ServiceHub') : t('Local')}</Text>
+                  <Text style={styles.vendorCardTrade}>{translateIfKnown(`vendor.trade.${v.trade}`, v.trade)} • {v.source === 'SERVICE_HUB' ? t('ServiceHub') : t('Local')}</Text>
                   <Text style={styles.vendorCardRating}>⭐ {v.rating} ({t('{{count}} jobs', { count: v.jobsCompleted })})</Text>
                   <Text style={styles.vendorCardPhone}>📞 {v.phone}</Text>
                 </TouchableOpacity>))}

@@ -5,6 +5,7 @@ import { getMyFamilyPass, listMyPasses, createVisitorPass, revokePass, } from '.
 import { QrCodeDisplay } from '../../../src/components/QrCodeDisplay';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime } from '../../../src/i18n';
 export default function PassesScreen() {
     const { t } = useTranslation();
     const [familyPass, setFamilyPass] = useState(null);
@@ -214,7 +215,7 @@ export default function PassesScreen() {
                   </Text>
                 </Text>
                 <Text style={styles.validText}>
-                  {t('Valid till')}: {new Date(p.validUntil).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  {t('Valid till')}: {formatLocaleDateTime(p.validUntil)}
                 </Text>
               </View>
 
@@ -319,7 +320,7 @@ export default function PassesScreen() {
                 </View>
 
                 {copiedBanner ? (<Text style={{ color: '#15803D', fontWeight: '700', fontSize: 13, marginBottom: 8 }}>
-                    ✓ Link copied to clipboard!
+                    {t('✓ Link copied to clipboard!')}
                   </Text>) : null}
 
                 <TouchableOpacity style={styles.whatsappBtn} onPress={() => handleShareVisitorPass(sharePass)}>

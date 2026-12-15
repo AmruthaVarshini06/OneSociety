@@ -3,6 +3,7 @@ import { View, StyleSheet, ScrollView, RefreshControl, Alert } from 'react-nativ
 import { Text, Card, Button, Chip, TextInput, Portal, Dialog, ActivityIndicator, FAB, Divider, } from 'react-native-paper';
 import { getLocalVendors, createLocalVendor, updateLocalVendor } from '../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../../src/i18n';
 export default function LocalVendorsDirectoryScreen() {
     const { t } = useTranslation();
     const [loading, setLoading] = useState(true);
@@ -111,7 +112,7 @@ export default function LocalVendorsDirectoryScreen() {
                 <View style={styles.cardHeader}>
                   <View>
                     <Text style={styles.vendorName}>{v.name}</Text>
-                    <Text style={styles.vendorTrade}>🛠️ {v.trade}</Text>
+                    <Text style={styles.vendorTrade}>🛠️ {translateIfKnown(`vendor.trade.${v.trade}`, v.trade)}</Text>
                   </View>
                   <Button mode="outlined" compact onPress={() => openEditDialog(v)}>
                     {t('Edit')}

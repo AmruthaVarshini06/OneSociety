@@ -17,7 +17,7 @@ export default function DeliveryHomeScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.badgeText}>{t('delivery.badge', 'DELIVERY PARTNER CONSOLE')}</Text>
               <Text variant="headlineSmall" style={styles.nameText}>
-                Ramana Delivery
+                {user?.fullName || t('Ramana Delivery')}
               </Text>
               <Text style={styles.subText}>{t('delivery.subtext', 'Green Valley Apartments • Verified Courier')}</Text>
             </View>

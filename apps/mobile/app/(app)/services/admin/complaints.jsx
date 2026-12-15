@@ -4,6 +4,7 @@ import { Card, Text, Button, Chip, Divider, TextInput, Dialog, Portal, ActivityI
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAdminComplaints, resolveComplaint } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../../src/i18n';
 export default function AdminComplaintsScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -63,7 +64,7 @@ export default function AdminComplaintsScreen() {
               <View style={styles.cardHeader}>
                 <View style={{ flex: 1 }}>
                   <Text variant="titleMedium" style={{ fontWeight: '700', color: '#C62828' }}>
-                    {c.category}
+                    {translateIfKnown(c.category, c.category)}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#616161' }}>
                     {t('Provider: {{name}}', { name: c.againstProviderId?.name || t('Provider') })}

@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { getSeekerRequests } from '../../../src/services/service-hub-requests';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#DBEAFE', text: '#1D4ED8' },
     PENDING: { bg: '#FEF3C7', text: '#B45309' },
@@ -83,7 +84,7 @@ export default function MyActiveServicesScreen() {
             const slotText = schedule.time || (req.dailyTimeSlot?.from ? `${req.dailyTimeSlot.from} - ${req.dailyTimeSlot.to}` : '-');
             const daysText = Array.isArray(schedule.days) && schedule.days.length > 0 ? schedule.days.join(', ') : '';
             const rawDate = req.startDate || req.created_at || req.createdAt;
-            const dateText = rawDate && !Number.isNaN(new Date(rawDate).getTime()) ? new Date(rawDate).toLocaleDateString() : '';
+            const dateText = rawDate && !Number.isNaN(new Date(rawDate).getTime()) ? formatLocaleDate(rawDate) : '';
             const rateRs = req.rate_paise ? Math.round(Number(req.rate_paise) / 100) : null;
             const initials = String(providerName).trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'SP';
             return (<Card key={reqId || idx} style={styles.card} mode="elevated">
@@ -127,7 +128,7 @@ export default function MyActiveServicesScreen() {
                       <MaterialCommunityIcons name="currency-inr" size={16} color="#64748B"/>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.detailLabel}>{t('Agreed Rate')}</Text>
-                        <Text style={styles.detailValue}>₹{rateRs.toLocaleString('en-IN')} / {req.frequency || 'MONTHLY'}</Text>
+                        <Text style={styles.detailValue}>₹{formatLocaleNumber(rateRs)} / {translateIfKnown(req.frequency || 'MONTHLY', req.frequency || 'MONTHLY')}</Text>
                       </View>
                     </View>) : null}
 
@@ -136,7 +137,7 @@ export default function MyActiveServicesScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.detailLabel}>{t('Duration:')}</Text>
                       <Text style={styles.detailValue}>
-                        {dateText || '-'}{req.endDate ? ` ${t('to')} ${new Date(req.endDate).toLocaleDateString()}` : ` ${t('(Ongoing)')}`}
+                        {dateText || '-'}{req.endDate ? ` ${t('to')} ${formatLocaleDate(req.endDate)}` : ` ${t('(Ongoing)')}`}
                       </Text>
                     </View>
                   </View>

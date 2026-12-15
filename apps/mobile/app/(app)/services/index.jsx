@@ -7,6 +7,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { listCategories } from '../../../src/services/service-hub-admin';
 import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../src/i18n';
 const CATEGORY_ICONS = {
     'domestic-help': 'broom',
     'education-tutoring': 'school',
@@ -164,7 +165,7 @@ export default function ServiceHubHomeScreen() {
                 </View>
                 {cat.options && (<View style={styles.optionsWrap}>
                     {cat.options.slice(0, 3).map((opt, idx) => (<Chip key={idx} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optChip}>
-                        {opt.name}
+                        {translateIfKnown(opt.name, opt.name)}
                       </Chip>))}
                     {cat.options.length > 3 && (<Text variant="labelSmall" style={styles.moreText}>
                         +{cat.options.length - 3} {t('services_hub.more', 'more')}

@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getMaintenanceDues, payMaintenanceDue, } from '../../../../src/services/society-help';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 export default function PayMaintenanceScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -65,7 +66,7 @@ export default function PayMaintenanceScreen() {
 
               <View style={styles.amountRow}>
                 <Text style={styles.amountLabel}>{t('Total Due:')}</Text>
-                <Text style={styles.amountVal}>₹{(due.amountPaise / 100).toLocaleString('en-IN')}</Text>
+                <Text style={styles.amountVal}>₹{formatLocaleNumber(due.amountPaise / 100)}</Text>
               </View>
 
               {isPaid ? (<View style={styles.receiptBox}>
@@ -76,7 +77,7 @@ export default function PayMaintenanceScreen() {
                   <View style={styles.receiptRow}>
                     <Text style={styles.receiptLabel}>{t('Paid At:')}</Text>
                     <Text style={styles.receiptVal}>
-                      {due.paidAt ? new Date(due.paidAt).toLocaleDateString() : t('Paid')} ({due.paymentMode})
+                      {due.paidAt ? formatLocaleDate(due.paidAt) : t('Paid')} ({translateIfKnown(`paymentMode.${due.paymentMode}`, due.paymentMode)})
                     </Text>
                   </View>
                   <TouchableOpacity style={styles.downloadReceiptBtn} onPress={() => setReceiptDue(due)}>
@@ -87,7 +88,7 @@ export default function PayMaintenanceScreen() {
                   {isPaying ? (<ActivityIndicator color="#FFFFFF"/>) : (<>
                       <MaterialCommunityIcons name="shield-check" size={18} color="#FFFFFF"/>
                       <Text style={styles.payBtnText}>
-                        {t('Pay ₹{{amount}} (UPI / Cards)', { amount: (due.amountPaise / 100).toLocaleString('en-IN') })}
+                        {t('Pay ₹{{amount}} (UPI / Cards)', { amount: formatLocaleNumber(due.amountPaise / 100) })}
                       </Text>
                     </>)}
                 </TouchableOpacity>)}
@@ -109,28 +110,28 @@ export default function PayMaintenanceScreen() {
             {receiptDue ? (<View style={styles.modalBody}>
                 <View style={styles.receiptBanner}>
                   <MaterialCommunityIcons name="check-decagram" size={28} color="#16A34A"/>
-                  <Text style={styles.receiptBannerText}>₹{(receiptDue.amountPaise / 100).toLocaleString('en-IN')} PAID</Text>
+                  <Text style={styles.receiptBannerText}>₹{formatLocaleNumber(receiptDue.amountPaise / 100)} {t('PAID')}</Text>
                 </View>
                 <View style={styles.receiptRow}>
-                  <Text style={styles.receiptLabel}>Society</Text>
-                  <Text style={styles.receiptVal}>Green Valley Apartments</Text>
+                  <Text style={styles.receiptLabel}>{t('Society')}</Text>
+                  <Text style={styles.receiptVal}>{t('Green Valley Apartments')}</Text>
                 </View>
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>{t('Receipt Number:')}</Text>
                   <Text style={styles.receiptVal}>{receiptDue.receiptNumber || '-'}</Text>
                 </View>
                 <View style={styles.receiptRow}>
-                  <Text style={styles.receiptLabel}>Flat</Text>
+                  <Text style={styles.receiptLabel}>{t('Flat')}</Text>
                   <Text style={styles.receiptVal}>{receiptDue.flatCode}</Text>
                 </View>
                 <View style={styles.receiptRow}>
-                  <Text style={styles.receiptLabel}>Billing Month</Text>
+                  <Text style={styles.receiptLabel}>{t('Billing Month')}</Text>
                   <Text style={styles.receiptVal}>{receiptDue.billingMonth}</Text>
                 </View>
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>{t('Paid At:')}</Text>
                   <Text style={styles.receiptVal}>
-                    {receiptDue.paidAt ? new Date(receiptDue.paidAt).toLocaleDateString() : t('Paid')} ({receiptDue.paymentMode || 'IN_APP'})
+                    {receiptDue.paidAt ? formatLocaleDate(receiptDue.paidAt) : t('Paid')} ({translateIfKnown(`paymentMode.${receiptDue.paymentMode || 'IN_APP'}`, receiptDue.paymentMode || 'IN_APP')})
                   </Text>
                 </View>
               </View>) : null}

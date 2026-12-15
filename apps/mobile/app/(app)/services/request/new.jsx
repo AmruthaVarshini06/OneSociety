@@ -7,6 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 import { createRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../../src/i18n';
 const DAYS = [
     { label: 'Mon', value: 1 },
     { label: 'Tue', value: 2 },
@@ -125,7 +126,7 @@ export default function NewServiceRequestScreen() {
             <View style={styles.chipRow}>
               {(parsedOptions.length > 0 ? parsedOptions : ['General Service']).map((opt) => (<TouchableOpacity key={opt} style={[styles.selectPill, selectedOption === opt && styles.selectPillActive]} onPress={() => setSelectedOption(opt)}>
                   <Text style={[styles.selectPillText, selectedOption === opt && styles.selectPillTextActive]}>
-                    {opt}
+                    {translateIfKnown(opt, opt)}
                   </Text>
                 </TouchableOpacity>))}
             </View>

@@ -8,6 +8,7 @@ import { useAuthStore } from '../../../src/store/auth';
 import { listGroupOrders } from '../../../src/services/group-orders';
 import { useTranslation } from 'react-i18next';
 import TranslatedText from '../../../src/components/TranslatedText';
+import { translateIfKnown } from '../../../src/i18n';
 const STATUS_FILTERS = ['ALL', 'DEMAND_OPEN', 'OFFERS_OPEN', 'COMPLETED', 'CANCELLED'];
 const STATUS_COLORS = {
     DEMAND_OPEN: '#1565C0',
@@ -71,7 +72,7 @@ function OrderCard({ order }) {
         <View style={styles.progressSection}>
           <View style={styles.progressLabelRow}>
             <Text variant="bodySmall" style={styles.progressLabel}>
-              {order.totalDemandedQuantity} / {order.minimumQuantity} {order.unit}
+              {order.totalDemandedQuantity} / {order.minimumQuantity} {translateIfKnown(`unit.${order.unit}`, order.unit)}
             </Text>
             <Text variant="bodySmall" style={[styles.progressLabel, { color }]}>
               {pct}%

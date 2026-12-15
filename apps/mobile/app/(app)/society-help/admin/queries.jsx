@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getMaintenanceAccounts, getExpenseQueries, replyExpenseQuery, } from '../../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 export default function PresidentQueriesScreen() {
     const { t } = useTranslation();
     const [entriesWithQueries, setEntriesWithQueries] = useState([]);
@@ -67,9 +68,9 @@ export default function PresidentQueriesScreen() {
 
       {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 40 }}/>) : entriesWithQueries.length > 0 ? (entriesWithQueries.map(({ entry, queries }) => (<View key={entry._id} style={styles.entryCard}>
             <View style={styles.entryHeader}>
-              <Text style={styles.entryCat}>{entry.category}</Text>
+              <Text style={styles.entryCat}>{translateIfKnown(`expenseCategory.${entry.category}`, entry.category)}</Text>
               <Text style={styles.entryAmount}>
-                ₹{(entry.amountPaise / 100).toLocaleString('en-IN')}
+                ₹{formatLocaleNumber(entry.amountPaise / 100)}
               </Text>
             </View>
             <Text style={styles.entryDesc}>{entry.description}</Text>
@@ -80,7 +81,7 @@ export default function PresidentQueriesScreen() {
                 return (<View key={q._id} style={styles.qBox}>
                   <Text style={styles.qText}>{t('❓ Question:')} {q.question}</Text>
                   <Text style={styles.qMeta}>
-                    {t('Asked on {{date}}', { date: new Date(q.createdAt).toLocaleDateString() })}
+                    {t('Asked on {{date}}', { date: formatLocaleDate(q.createdAt) })}
                   </Text>
 
                   {q.answer ? (<View style={styles.aBox}>

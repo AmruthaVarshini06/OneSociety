@@ -8,18 +8,18 @@ import { useTranslation } from 'react-i18next';
 import { getNotifications, markNotificationRead, markAllNotificationsRead, } from '../../src/services/notifications';
 import { resolveNotificationRoute } from '../../src/services/pushNotifications';
 import TranslatedText from '../../src/components/TranslatedText';
-function formatRelativeTime(dateStr) {
+function formatRelativeTime(dateStr, t) {
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60_000);
     if (mins < 1)
-        return 'Just now';
+        return t('Just now');
     if (mins < 60)
-        return `${mins}m ago`;
+        return t('{{count}}m ago', { count: mins });
     const hours = Math.floor(mins / 60);
     if (hours < 24)
-        return `${hours}h ago`;
+        return t('{{count}}h ago', { count: hours });
     const days = Math.floor(hours / 24);
-    return `${days}d ago`;
+    return t('{{count}}d ago', { count: days });
 }
 function getTypeIcon(type) {
     if (type.includes('DELIVERY') || type.includes('PASS') || type.includes('GATE'))
@@ -68,7 +68,7 @@ export default function NotificationsScreen() {
     if (isLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading notifications...</Text>
+        <Text style={styles.subtext}>{t('Loading notifications...')}</Text>
       </SafeAreaView>);
     }
     return (<SafeAreaView style={styles.container}>
@@ -130,7 +130,7 @@ export default function NotificationsScreen() {
                       <View style={styles.timeRow}>
                         {!notif.isRead && <View style={styles.unreadDot}/>}
                         <Text style={styles.timeText}>
-                          {formatRelativeTime(notif.createdAt)}
+                          {formatRelativeTime(notif.createdAt, t)}
                         </Text>
                       </View>
                     </View>
@@ -139,7 +139,7 @@ export default function NotificationsScreen() {
                       {notif.body}
                     </TranslatedText>
 
-                    {notif.referenceId && (<Text style={styles.tapNotice}>Tap to view group order &rarr;</Text>)}
+                    {notif.referenceId && (<Text style={styles.tapNotice}>{t('Tap to view group order →')}</Text>)}
                   </Card.Content>
                 </Card>
               </TouchableOpacity>);

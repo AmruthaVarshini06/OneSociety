@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getMyDeliveryPass } from '../../../src/services/delivery';
 import { reportIssue, listIssues, escalateIssue } from '../../../src/services/disputes';
+import { translateIfKnown } from '../../../src/i18n';
 export default function ReportIssueScreen() {
     const { t } = useTranslation();
     const { id } = useLocalSearchParams();
@@ -129,7 +130,7 @@ export default function ReportIssueScreen() {
                 </View>
               </RadioButton.Group>
 
-              <TextInput label={t('Quantity Affected ({{unit}})', { unit: order.unit })} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" mode="outlined" style={styles.input}/>
+              <TextInput label={t('Quantity Affected ({{unit}})', { unit: translateIfKnown(`unit.${order.unit}`, order.unit) })} value={quantity} onChangeText={setQuantity} keyboardType="number-pad" mode="outlined" style={styles.input}/>
 
               <TextInput label={t('Detailed Description')} value={description} onChangeText={setDescription} mode="outlined" multiline numberOfLines={3} style={styles.input} placeholder={t('Describe the issue clearly for the supplier...')}/>
 
@@ -156,7 +157,7 @@ export default function ReportIssueScreen() {
                 <Card.Content>
                   <View style={styles.headerRow}>
                     <Text variant="titleSmall" style={{ fontWeight: 'bold' }}>
-                      {iss.issueType.replace('_', ' ')}: {iss.item.quantity} {order.unit}(s)
+                      {translateIfKnown(`groupOrders.issueType.${iss.issueType}`, iss.issueType.replace('_', ' '))}: {iss.item.quantity} {translateIfKnown(`unit.${order.unit}`, order.unit)}
                     </Text>
                     <Chip style={{
                     backgroundColor: isResolved
@@ -174,7 +175,7 @@ export default function ReportIssueScreen() {
                             : '#F57F17',
                     fontWeight: 'bold',
                 }}>
-                      {iss.status}
+                      {translateIfKnown(`groupOrders.status.${iss.status}`, iss.status)}
                     </Chip>
                   </View>
 

@@ -4,8 +4,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getGuardSalaryRecords } from '../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber } from '../../../src/i18n/index';
 export default function GuardSalaryScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
     const [records, setRecords] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -46,16 +48,16 @@ export default function GuardSalaryScreen() {
                   <Text style={styles.monthText}>{item.payrollMonth || t('Monthly Salary')}</Text>
                 </View>
                 <Text style={styles.amountText}>
-                  ₹{(item.amountPaise / 100).toLocaleString('en-IN')}
+                  ₹{formatLocaleNumber(item.amountPaise / 100, i18n.language)}
                 </Text>
               </View>
 
               <Text style={styles.descText}>{item.description}</Text>
 
               <View style={styles.metaRow}>
-                <Text style={styles.metaLabel}>{t('Payment Mode: {{mode}}', { mode: item.paymentMode })}</Text>
+                <Text style={styles.metaLabel}>{t('Payment Mode: {{mode}}', { mode: translateKnown(item.paymentMode) })}</Text>
                 <Text style={styles.metaLabel}>
-                  {t('Date: {{date}}', { date: new Date(item.date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) })}
+                  {t('Date: {{date}}', { date: formatLocaleDate(item.date, { month: 'short', day: 'numeric', year: 'numeric' }, i18n.language) })}
                 </Text>
               </View>
 
@@ -82,7 +84,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     monthBadge: {
         backgroundColor: '#EFF6FF',
         paddingHorizontal: 10,
@@ -92,7 +94,7 @@ const styles = StyleSheet.create({
     monthText: { fontSize: 13, fontWeight: '800', color: '#1E40AF' },
     amountText: { fontSize: 18, fontWeight: '900', color: '#16A34A' },
     descText: { fontSize: 13, color: '#334155', marginTop: 8 },
-    metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+    metaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6, marginTop: 8 },
     metaLabel: { fontSize: 12, color: '#64748B' },
     proofBox: { marginTop: 10 },
     proofTitle: { fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 4 },

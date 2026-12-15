@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
 import { getLiveGateDashboard, getMaintenanceAccounts } from '../../../src/services/society-help';
+import { formatLocaleNumber } from '../../../src/i18n';
 export default function PresidentHomeScreen() {
     const { t } = useTranslation();
     const user = useAuthStore((s) => s.user);
@@ -36,8 +37,8 @@ export default function PresidentHomeScreen() {
     const adminModules = [
         {
             title: t('Society Help & Maintenance Accounts'),
-            category: 'GATE, FINANCE & EVENTS',
-            subtitle: 'Audit financial ledger with mandatory bill photos · Pay guard salaries · Public resident Q&A',
+            category: t('GATE, FINANCE & EVENTS'),
+            subtitle: t('Audit financial ledger with mandatory bill photos · Pay guard salaries · Public resident Q&A'),
             icon: 'shield-account',
             iconBg: '#EEF2FF',
             iconColor: '#4F46E5',
@@ -53,8 +54,8 @@ export default function PresidentHomeScreen() {
         },
         {
             title: t('Smart Complaints Control'),
-            category: 'FACILITY REPAIRS',
-            subtitle: 'AI duplicate issue clusters (Lift, Water, Electricity) · Direct vendor quotation & repair tracking',
+            category: t('FACILITY REPAIRS'),
+            subtitle: t('AI duplicate issue clusters (Lift, Water, Electricity) · Direct vendor quotation & repair tracking'),
             icon: 'alert-decagram',
             iconBg: '#FFFBEB',
             iconColor: '#D97706',
@@ -70,8 +71,8 @@ export default function PresidentHomeScreen() {
         },
         {
             title: t('ServiceHub Provider Control'),
-            category: 'SKILLS MARKETPLACE',
-            subtitle: 'Verify external domestic help & tutors · Issue temporary & permanent passes · Resolve provider disputes',
+            category: t('SKILLS MARKETPLACE'),
+            subtitle: t('Verify external domestic help & tutors · Issue temporary & permanent passes · Resolve provider disputes'),
             icon: 'account-wrench',
             iconBg: '#F0F9FF',
             iconColor: '#0284C7',
@@ -87,8 +88,8 @@ export default function PresidentHomeScreen() {
         },
         {
             title: t('Share & Rent Oversight'),
-            category: 'NEIGHBOURHOOD SHARING',
-            subtitle: 'Review contested item prices · Monitor safe escrow security deposits · Mediate item damage claims',
+            category: t('NEIGHBOURHOOD SHARING'),
+            subtitle: t('Review contested item prices · Monitor safe escrow security deposits · Mediate item damage claims'),
             icon: 'swap-horizontal-bold',
             iconBg: '#F0FDF4',
             iconColor: '#16A34A',
@@ -98,24 +99,24 @@ export default function PresidentHomeScreen() {
                 onPress: () => router.push('/(app)/rentals/admin/reviews'),
             },
             secondaryAction: {
-                label: 'Dispute Settlement',
+                label: t('Dispute Settlement'),
                 onPress: () => router.push('/(app)/rentals/admin/disputes'),
             },
         },
         {
-            title: 'Group Buying & Suppliers',
-            category: 'BULK ORDERS',
-            subtitle: 'Verify supplier GST credentials · Open demand windows · Supervise gate delivery manifests',
+            title: t('Group Buying & Suppliers'),
+            category: t('BULK ORDERS'),
+            subtitle: t('Verify supplier GST credentials · Open demand windows · Supervise gate delivery manifests'),
             icon: 'cart-outline',
             iconBg: '#EFF6FF',
             iconColor: '#2563EB',
             btnColor: '#2563EB',
             primaryAction: {
-                label: 'Manage Suppliers',
+                label: t('Manage Suppliers'),
                 onPress: () => router.push('/(app)/suppliers'),
             },
             secondaryAction: {
-                label: 'Bulk Orders',
+                label: t('Bulk Orders'),
                 onPress: () => router.push('/(app)/group-orders'),
             },
         },
@@ -126,11 +127,11 @@ export default function PresidentHomeScreen() {
         <Surface style={styles.headerSurface} elevation={2}>
           <View style={styles.headerTop}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.badgeText}>SOCIETY PRESIDENT & ADMINISTRATOR</Text>
+              <Text style={styles.badgeText}>{t('SOCIETY PRESIDENT & ADMINISTRATOR')}</Text>
               <Text variant="headlineSmall" style={styles.presidentName}>
-                Ramesh Naidu
+                {user?.fullName || t('Ramesh Naidu')}
               </Text>
-              <Text style={styles.subText}>Flat A-101 • Green Valley Apartments</Text>
+              <Text style={styles.subText}>{user?.flatCode ? t('Flat {{flat}} • Green Valley Apartments', { flat: user.flatCode }) : t('Flat A-101 • Green Valley Apartments')}</Text>
             </View>
             <Avatar.Icon size={52} icon="crown" style={styles.crownAvatar} color="#FFFFFF"/>
           </View>
@@ -140,22 +141,22 @@ export default function PresidentHomeScreen() {
             <View style={styles.kpiCard}>
               <MaterialCommunityIcons name="account-group" size={20} color="#4F46E5"/>
               <View style={{ marginLeft: 8 }}>
-                <Text style={styles.kpiLabel}>People Inside</Text>
-                <Text style={styles.kpiValue}>{headcount} inside</Text>
+                <Text style={styles.kpiLabel}>{t('People Inside')}</Text>
+                <Text style={styles.kpiValue}>{t('{{count}} inside', { count: formatLocaleNumber(headcount) })}</Text>
               </View>
             </View>
 
             <View style={styles.kpiCard}>
               <MaterialCommunityIcons name="wallet" size={20} color="#16A34A"/>
               <View style={{ marginLeft: 8 }}>
-                <Text style={styles.kpiLabel}>Treasury Balance</Text>
-                <Text style={styles.kpiValue}>₹{balanceRupees.toLocaleString('en-IN')}</Text>
+                <Text style={styles.kpiLabel}>{t('Treasury Balance')}</Text>
+                <Text style={styles.kpiValue}>₹{formatLocaleNumber(balanceRupees)}</Text>
               </View>
             </View>
           </View>
         </Surface>
 
-        <Text style={styles.sectionTitle}>ADMINISTRATION COMMAND MODULES</Text>
+        <Text style={styles.sectionTitle}>{t('ADMINISTRATION COMMAND MODULES')}</Text>
 
         
         {adminModules.map((m) => (<Card key={m.title} style={styles.card} mode="elevated">

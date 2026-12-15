@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getRentalItem } from '../../../src/services/rentals';
 import { previewBookingCharge, createBooking, } from '../../../src/services/rental-bookings';
+import { translateIfKnown } from '../../../src/i18n';
 export default function BookItemScreen() {
     const { t } = useTranslation();
     const { id } = useLocalSearchParams();
@@ -110,7 +111,7 @@ export default function BookItemScreen() {
               {item.name}
             </Text>
             <Text variant="bodySmall" style={styles.itemSub}>
-              {item.category.toUpperCase()} · {t('Pickup:')} {item.pickupLocation}
+              {translateIfKnown(`rentalCategory.${item.category.toUpperCase()}`, item.category.toUpperCase())} · {t('Pickup:')} {item.pickupLocation}
             </Text>
 
             <Divider style={{ marginVertical: 10 }}/>

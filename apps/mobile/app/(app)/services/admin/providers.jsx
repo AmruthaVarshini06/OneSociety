@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAllAdminProviders, convertExternalToPermanent } from '../../../../src/services/service-hub-admin';
 import { reviewProvider } from '../../../../src/services/service-hub-providers';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '../../../../src/i18n';
 export default function AdminAllProvidersScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -89,7 +90,7 @@ export default function AdminAllProvidersScreen() {
               {p.accessExpiresAt && (<View style={styles.infoRow}>
                   <Text variant="bodySmall" style={styles.label}>{t('Access Expiry:')}</Text>
                   <Text variant="bodySmall" style={{ color: '#E65100' }}>
-                    {new Date(p.accessExpiresAt).toLocaleDateString()}
+                    {formatLocaleDate(p.accessExpiresAt)}
                   </Text>
                 </View>)}
 

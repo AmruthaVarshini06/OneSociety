@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRequest, respondToRequest, cancelRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#DBEAFE', text: '#1D4ED8' },
     PENDING: { bg: '#FEF3C7', text: '#B45309' },
@@ -75,9 +76,12 @@ export default function ServiceRequestDetailScreen() {
     const color = STATUS_COLORS[request.status] || { bg: '#F1F5F9', text: '#334155' };
     const providerName = request.provider_name || request.providerProfileId?.name || t('Service Provider');
     const isNeighbour = (request.provider_type || request.providerProfileId?.providerType) === 'INTERNAL';
-    const categoryLabel = request.category || request.categorySlug || '-';
-    const optionLabel = request.optionSlug || request.category || '-';
-    const durationLabel = request.workType || request.frequency || 'MONTHLY';
+    const rawCat = request.category || request.categorySlug || '-';
+    const categoryLabel = translateIfKnown(rawCat, rawCat);
+    const rawOpt = request.optionSlug || request.category || '-';
+    const optionLabel = translateIfKnown(rawOpt, rawOpt);
+    const rawDur = request.workType || request.frequency || 'MONTHLY';
+    const durationLabel = translateIfKnown(rawDur, rawDur);
     const schedule = request.schedule || {};
     const slotText = schedule.time || (request.dailyTimeSlot?.from ? `${request.dailyTimeSlot.from} - ${request.dailyTimeSlot.to}` : '-');
     const daysText = Array.isArray(schedule.days) && schedule.days.length > 0 ? schedule.days.join(', ') : '';
@@ -197,7 +201,7 @@ export default function ServiceRequestDetailScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.detailKey}>{t('Agreed Rate')}</Text>
                     <Text style={[styles.detailVal, { color: '#15803D' }]}>
-                      ₹{rateRs.toLocaleString('en-IN')} / {request.frequency || 'MONTHLY'}
+                      ₹{formatLocaleNumber(rateRs)} / {translateIfKnown(request.frequency || 'MONTHLY', request.frequency || 'MONTHLY')}
                     </Text>
                   </View>
                 </View>) : null}

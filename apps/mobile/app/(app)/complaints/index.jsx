@@ -7,6 +7,7 @@ import { getComplaintsFeed } from '../../../src/services/complaints';
 import { useAuthStore } from '../../../src/store/auth';
 import TranslatedText from '../../../src/components/TranslatedText';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../src/i18n';
 
 const CATEGORIES = [
     'ALL',
@@ -360,7 +361,7 @@ export default function ComplaintsFeedScreen() {
                               ) : null}
                               {item.costsTotalPaise > 0 ? (
                                 <Text style={styles.costText}>
-                                  ₹{(item.costsTotalPaise / 100).toLocaleString('en-IN')} • {item.isPaid ? t('Paid') : t('Pending')}
+                                  ₹{formatLocaleNumber(item.costsTotalPaise / 100)} • {item.isPaid ? t('Paid') : t('Pending')}
                                 </Text>
                               ) : null}
                             </View>

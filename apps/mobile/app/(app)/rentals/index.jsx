@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
 import { getCatalog, listRentalItems, } from '../../../src/services/rentals';
+import { translateIfKnown } from '../../../src/i18n';
 import TranslatedText from '../../../src/components/TranslatedText';
 export default function RentalsHomeScreen() {
     const { t } = useTranslation();
@@ -154,7 +155,7 @@ function RentalItemCard({ item }) {
               {item.name}
             </TranslatedText>
             <Text variant="bodySmall" style={styles.itemCategory}>
-              {item.category.toUpperCase()} • {t('Flat')} {flatNumber}
+              {translateIfKnown(`rentalCategory.${item.category.toUpperCase()}`, item.category.toUpperCase())} • {t('Flat')} {flatNumber}
             </Text>
           </View>
 

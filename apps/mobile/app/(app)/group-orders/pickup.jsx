@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getMyDeliveryPass, verifyDeliveryQr } from '../../../src/services/delivery';
+import { formatLocaleDateTime, translateIfKnown } from '../../../src/i18n';
 export default function ResidentPickupScreen() {
     const { t } = useTranslation();
     const { id } = useLocalSearchParams();
@@ -62,7 +63,7 @@ export default function ResidentPickupScreen() {
             color: isDelivered ? '#2E7D32' : isAtGate ? '#0277BD' : '#F57F17',
             fontWeight: 'bold',
         }}>
-                {pass.status}
+                {translateIfKnown(`groupOrders.status.${pass.status}`, pass.status)}
               </Chip>
             </View>
 
@@ -88,7 +89,7 @@ export default function ResidentPickupScreen() {
             {pass.items.map((item, idx) => (<View key={idx} style={styles.itemRow}>
                 <Text style={styles.itemBullet}>✓</Text>
                 <Text style={styles.itemName}>
-                  {item.productName} — {item.quantity} {item.unit}s
+                  {item.productName} — {item.quantity} {translateIfKnown(`unit.${item.unit}`, item.unit)}
                 </Text>
               </View>))}
           </Card.Content>
@@ -102,7 +103,7 @@ export default function ResidentPickupScreen() {
               <Text style={[styles.subtext, { marginTop: 6 }]}>
                 {t('Verified via {{method}} on {{date}}.', {
                     method: pass.verificationMethod ?? t('QR scan'),
-                    date: pass.deliveredAt ? new Date(pass.deliveredAt).toLocaleString() : t('today'),
+                    date: pass.deliveredAt ? formatLocaleDateTime(pass.deliveredAt) : t('today'),
                 })}
               </Text>
               <Text style={[styles.subtext, { marginTop: 6 }]}>

@@ -7,8 +7,9 @@ import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
 import { getLiveGateDashboard } from '../../../src/services/society-help';
+import { formatLocaleNumber } from '../../../src/i18n/index';
 export default function GuardHomeScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
     const user = useAuthStore((s) => s.user);
     const [headcount, setHeadcount] = useState(4);
@@ -33,9 +34,9 @@ export default function GuardHomeScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.badgeText}>{t('GATE SECURITY COMMAND')}</Text>
               <Text variant="headlineSmall" style={styles.guardName}>
-                Ramu Guard (Gate 1)
+                {user?.fullName || t('Ramu Guard (Gate 1)')}
               </Text>
-              <Text style={styles.subText}>Gate 1 • Green Valley Main Security Desk</Text>
+              <Text style={styles.subText}>{t('Gate 1 • Green Valley Main Security Desk')}</Text>
             </View>
             <Avatar.Icon size={52} icon="shield-account" style={styles.avatar} color="#FFFFFF"/>
           </View>
@@ -44,7 +45,9 @@ export default function GuardHomeScreen() {
           <View style={styles.headcountBanner}>
             <View style={styles.liveDot}/>
             <Text style={styles.headcountLabel}>{t('SOCIETY HEADCOUNT NOW:')}</Text>
-            <Text style={styles.headcountValue}>{headcount} People Inside</Text>
+            <Text style={styles.headcountValue}>
+              {t('{{count}} People Inside', { count: formatLocaleNumber(headcount, i18n.language) })}
+            </Text>
           </View>
         </Surface>
 
@@ -60,12 +63,12 @@ export default function GuardHomeScreen() {
                   {t('Live Gate Security Stream')}
                 </Text>
                 <Text variant="bodySmall" style={styles.cardSubtitle}>
-                  Real-time entry/exit logs & active pass scanner
+                  {t('Real-time entry/exit logs & active pass scanner')}
                 </Text>
               </View>
             </View>
             <Text style={styles.cardDesc}>
-              View continuous gate events, smart direction suggestion, and live society headcount statistics.
+              {t('View continuous gate events, smart direction suggestion, and live society headcount statistics.')}
             </Text>
           </Card.Content>
           <Card.Actions style={styles.cardActions}>
@@ -104,12 +107,12 @@ export default function GuardHomeScreen() {
                   {t("Today's Society Events & Notes")}
                 </Text>
                 <Text variant="bodySmall" style={styles.cardSubtitle}>
-                  Check flat guest numbers, sound limits & handover
+                  {t('Check flat guest numbers, sound limits & handover')}
                 </Text>
               </View>
             </View>
             <Text style={styles.cardDesc}>
-              Review gatherings past 22:00, monitor expected vehicle arrivals, and view official guard salary slips.
+              {t('Review gatherings past 22:00, monitor expected vehicle arrivals, and view official guard salary slips.')}
             </Text>
           </Card.Content>
           <Card.Actions style={styles.cardActions}>
@@ -120,7 +123,7 @@ export default function GuardHomeScreen() {
               {t('Handover')}
             </Button>
             <Button mode="contained" buttonColor="#059669" icon="cash-check" onPress={() => router.push('/(app)/guard/salary')}>
-              My Salary
+              {t('My Salary')}
             </Button>
           </Card.Actions>
         </Card>
@@ -134,17 +137,17 @@ export default function GuardHomeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="titleMedium" style={styles.cardTitle}>
-                  Group Buying Gate Consignments
+                  {t('Group Buying Gate Consignments')}
                 </Text>
                 <Text variant="bodySmall" style={styles.cardSubtitle}>
-                  Accept supplier consignments & verify resident pickups
+                  {t('Accept supplier consignments & verify resident pickups')}
                 </Text>
               </View>
             </View>
           </Card.Content>
           <Card.Actions style={styles.cardActions}>
             <Button mode="contained" icon="clipboard-check" buttonColor="#475569" onPress={() => router.push('/(app)/guard/deliveries')} style={styles.actionBtn}>
-              Open Gate Deliveries & Pickups
+              {t('Open Gate Deliveries & Pickups')}
             </Button>
           </Card.Actions>
         </Card>
@@ -168,7 +171,9 @@ const styles = StyleSheet.create({
     avatar: { backgroundColor: '#1E3A8A' },
     headcountBanner: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
+        gap: 6,
         backgroundColor: '#F8FAFC',
         borderRadius: 12,
         paddingHorizontal: 12,
@@ -182,9 +187,9 @@ const styles = StyleSheet.create({
         height: 10,
         borderRadius: 5,
         backgroundColor: '#16A34A',
-        marginRight: 8,
+        marginRight: 2,
     },
-    headcountLabel: { fontSize: 11, fontWeight: '800', color: '#475569', letterSpacing: 0.5 },
+    headcountLabel: { fontSize: 11, fontWeight: '800', color: '#475569', letterSpacing: 0.5, flexShrink: 1 },
     headcountValue: { fontSize: 13, fontWeight: '900', color: '#16A34A', marginLeft: 'auto' },
     sectionTitle: {
         fontSize: 11,
@@ -200,7 +205,7 @@ const styles = StyleSheet.create({
     cardTitle: { fontWeight: '800', color: '#0F172A' },
     cardSubtitle: { color: '#64748B', marginTop: 1 },
     cardDesc: { fontSize: 12, color: '#475569', lineHeight: 18, marginTop: 4 },
-    cardActions: { justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 14, gap: 8 },
+    cardActions: { flexWrap: 'wrap', justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 14, gap: 8 },
     actionBtn: { borderRadius: 10 },
     actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     gridBtn: { flexGrow: 1, minWidth: '45%', borderRadius: 10 },

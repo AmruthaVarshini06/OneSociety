@@ -4,8 +4,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { recordHandover, getCurrentlyInside } from '../../../src/services/society-help';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../src/i18n/index';
 export default function ShiftHandoverScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
     const [notes, setNotes] = useState('');
     const [toGuardName, setToGuardName] = useState('');
@@ -26,7 +27,7 @@ export default function ShiftHandoverScreen() {
             await recordHandover({
                 notes: notes.trim(),
             });
-            Alert.alert(t('Handover Completed'), t('Shift handover logged. Carried over {{count}} active people inside count.', { count: activeInside }));
+            Alert.alert(t('Handover Completed'), t('Shift handover logged. Carried over {{count}} active people inside count.', { count: formatLocaleNumber(activeInside, i18n.language) }));
             router.back();
         }
         catch (err) {
@@ -48,7 +49,7 @@ export default function ShiftHandoverScreen() {
           <MaterialCommunityIcons name="transfer" size={24} color="#1E3A8A"/>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.snapshotLabel}>{t('Carried Over Inside Count')}</Text>
-            <Text style={styles.snapshotNum}>{t('{{count}} Persons Currently Inside', { count: activeInside })}</Text>
+            <Text style={styles.snapshotNum}>{t('{{count}} Persons Currently Inside', { count: formatLocaleNumber(activeInside, i18n.language) })}</Text>
           </View>
         </View>
       </View>

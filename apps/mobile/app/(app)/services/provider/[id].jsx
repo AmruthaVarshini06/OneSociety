@@ -8,6 +8,7 @@ import { getProvider } from '../../../../src/services/service-hub-providers';
 import { getProviderReviews } from '../../../../src/services/service-hub-reviews';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 const DAYS_MAP = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default function ProviderProfileScreen() {
     const { t } = useTranslation();
@@ -46,17 +47,18 @@ export default function ProviderProfileScreen() {
     const initials = String(provider.name || 'SP').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
     const formatProviderRate = () => {
         if (provider.indicativeRate?.amountPaise) {
-            return `₹${Math.round(provider.indicativeRate.amountPaise / 100).toLocaleString('en-IN')} / ${(provider.indicativeRate.unit || 'mo').toLowerCase()}`;
+            const rawUnit = (provider.indicativeRate.unit || 'mo').toLowerCase();
+            return `₹${formatLocaleNumber(Math.round(provider.indicativeRate.amountPaise / 100))} / ${translateIfKnown(`rateUnit.${rawUnit}`, rawUnit)}`;
         }
         if (provider.monthlyRatePaise || provider.monthly_rate_paise) {
             const p = Number(provider.monthlyRatePaise || provider.monthly_rate_paise);
             if (p > 0)
-                return `₹${Math.round(p / 100).toLocaleString('en-IN')} / mo`;
+                return `₹${formatLocaleNumber(Math.round(p / 100))} / ${translateIfKnown('rateUnit.mo', 'mo')}`;
         }
         if (provider.dailyRatePaise || provider.daily_rate_paise) {
             const p = Number(provider.dailyRatePaise || provider.daily_rate_paise);
             if (p > 0)
-                return `₹${Math.round(p / 100).toLocaleString('en-IN')} / day`;
+                return `₹${formatLocaleNumber(Math.round(p / 100))} / ${translateIfKnown('rateUnit.day', 'day')}`;
         }
         return t('To be negotiated');
     };

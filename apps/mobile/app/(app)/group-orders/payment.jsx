@@ -7,8 +7,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getMyCommitment, initiatePayment, confirmPayment, } from '../../../src/services/commitments';
+import { formatLocaleDateTime, formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 function formatPaise(paise) {
-    return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 export default function GroupOrderPaymentScreen() {
     const { t } = useTranslation();
@@ -107,7 +108,7 @@ export default function GroupOrderPaymentScreen() {
                         : '#C62828',
             fontWeight: 'bold',
         }}>
-                {commitment.status}
+                {translateIfKnown(`groupOrders.status.${commitment.status}`, commitment.status)}
               </Chip>
             </View>
 
@@ -116,7 +117,7 @@ export default function GroupOrderPaymentScreen() {
             <View style={styles.row}>
               <Text style={styles.label}>{t('Quantity Ordered:')}</Text>
               <Text style={styles.value}>
-                {commitment.quantityWanted} {order.unit}s
+                {commitment.quantityWanted} {translateIfKnown(`unit.${order.unit}`, order.unit)}
               </Text>
             </View>
 
@@ -147,7 +148,7 @@ export default function GroupOrderPaymentScreen() {
                 {t('Your payment of {{amount}} is securely held in the society escrow ledger. It will only be released to the supplier after your delivery is confirmed.', { amount: formatPaise(commitment.totalAmountPaise) })}
               </Text>
               {commitment.paidAt && (<Text style={[styles.subtext, { marginTop: 6 }]}>
-                  {t('Paid on: {{date}}', { date: new Date(commitment.paidAt).toLocaleString() })}
+                  {t('Paid on: {{date}}', { date: formatLocaleDateTime(commitment.paidAt) })}
                 </Text>)}
             </Card.Content>
           </Card>)}

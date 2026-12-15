@@ -3,8 +3,9 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, FlatList, Activity
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { searchFlatPresence } from '../../../src/services/society-help';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime } from '../../../src/i18n/index';
 export default function FlatSearchScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -37,7 +38,7 @@ export default function FlatSearchScreen() {
 
       
       <View style={styles.searchBox}>
-        <TextInput style={styles.input} placeholder={t('Type Flat (e.g. A-101, B, 202)...')} value={query} onChangeText={(v) => {
+        <TextInput style={[styles.input, query ? styles.inputMono : null]} placeholder={t('Type Flat (e.g. A-101, B, 202)...')} value={query} onChangeText={(v) => {
             setQuery(v);
             if (v.length >= 2)
                 handleSearch(v);
@@ -101,7 +102,11 @@ export default function FlatSearchScreen() {
                 <View style={styles.cardFooter}>
                   <MaterialCommunityIcons name="clock-outline" size={14} color="#64748B"/>
                   <Text style={styles.timeLabel}>
-                    {t('Updated: {{time}}', { time: item.lastUpdated || t('Not set recently') })}
+                    {t('Updated: {{time}}', {
+                        time: item.lastUpdated
+                            ? formatLocaleDateTime(item.lastUpdated, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, i18n.language)
+                            : t('Not set recently'),
+                    })}
                   </Text>
                 </View>
 
@@ -135,9 +140,11 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         paddingVertical: 10,
         fontSize: 16,
-        fontFamily: 'monospace',
         fontWeight: '700',
         color: '#0F172A',
+    },
+    inputMono: {
+        fontFamily: 'monospace',
     },
     searchBtn: {
         backgroundColor: '#1E3A8A',
@@ -147,7 +154,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    blockRow: { flexDirection: 'row', paddingHorizontal: 16, gap: 8, marginBottom: 8 },
+    blockRow: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, gap: 8, marginBottom: 8 },
     blockPill: {
         paddingHorizontal: 10,
         paddingVertical: 5,
@@ -169,7 +176,7 @@ const styles = StyleSheet.create({
     },
     cardPresent: { borderColor: '#BBF7D0' },
     cardNotPresent: { borderColor: '#FECACA' },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     flatCodeText: { fontSize: 18, fontWeight: '800', color: '#1E293B' },
     statusBadge: {
         flexDirection: 'row',
@@ -192,7 +199,7 @@ const styles = StyleSheet.create({
         marginTop: 8,
         gap: 6,
     },
-    eventNoticeText: { fontSize: 12, fontWeight: '700', color: '#92400E' },
+    eventNoticeText: { fontSize: 12, fontWeight: '700', color: '#92400E', flex: 1 },
     cardFooter: { flexDirection: 'row', alignItems: 'center', marginTop: 10, gap: 4 },
     timeLabel: { fontSize: 12, color: '#64748B' },
     staleWarning: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },

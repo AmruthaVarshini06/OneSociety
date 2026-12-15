@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProviderRequests, respondToRequest } from '../../../../src/services/service-hub-requests';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '../../../../src/i18n';
 export default function ProviderInboxScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -80,8 +81,8 @@ export default function ProviderInboxScreen() {
               <View style={styles.infoRow}>
                 <Text variant="bodySmall" style={styles.label}>{t('Duration:')}</Text>
                 <Text variant="bodySmall">
-                  {new Date(r.startDate).toLocaleDateString()}
-                  {r.endDate ? ` ${t('to')} ${new Date(r.endDate).toLocaleDateString()}` : ` ${t('(Ongoing)')}`}
+                  {formatLocaleDate(r.startDate)}
+                  {r.endDate ? ` ${t('to')} ${formatLocaleDate(r.endDate)}` : ` ${t('(Ongoing)')}`}
                 </Text>
               </View>
 

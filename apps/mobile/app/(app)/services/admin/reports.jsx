@@ -4,6 +4,7 @@ import { Card, Text, Chip, SegmentedButtons, ActivityIndicator } from 'react-nat
 import { useQuery } from '@tanstack/react-query';
 import { getAdminReports } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '../../../../src/i18n';
 export default function AdminReportsScreen() {
     const { t } = useTranslation();
     const [tab, setTab] = useState('ACTIVE');
@@ -76,7 +77,7 @@ export default function AdminReportsScreen() {
                   <Chip compact style={{ backgroundColor: '#FFCDD2' }}>{t('OVERDUE')}</Chip>
                 </View>
                 <Text variant="bodySmall">
-                  {t('Window Ended: {{date}}', { date: new Date(p.windowEnd).toLocaleDateString() })}
+                  {t('Window Ended: {{date}}', { date: formatLocaleDate(p.windowEnd) })}
                 </Text>
                 <Text variant="labelSmall" style={{ color: '#D32F2F', marginTop: 4 }}>
                   {t('⚠️ Reminder sent to resident. Society intervention may be initiated.')}

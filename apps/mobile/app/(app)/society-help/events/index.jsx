@@ -5,6 +5,7 @@ import { getEventsDashboard } from '../../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, translateIfKnown } from '../../../../src/i18n';
 export default function EventsIndexScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -93,17 +94,14 @@ export default function EventsIndexScreen() {
                   <Text style={styles.flatPillText}>{t('Flat {{flatCode}}', { flatCode: ev.hostFlatCode })}</Text>
                 </View>
                 <Text style={styles.eventDate}>
-                  {new Date(ev.startDate).toLocaleDateString([], {
-                month: 'short',
-                day: 'numeric',
-            })}{' '}
+                  {formatLocaleDate(ev.startDate, { month: 'short', day: 'numeric' })}{' '}
                   • {ev.dailyTimeFrom} - {ev.dailyTimeTo}
                 </Text>
               </View>
 
               <Text style={styles.eventTitle}>{ev.title}</Text>
               <Text style={styles.eventType}>
-                {ev.eventType}{ev.useCommonAreas && ev.commonAreaName ? ` • 📍 ${ev.commonAreaName}` : ''}
+                {translateIfKnown(ev.eventType, ev.eventType)}{ev.useCommonAreas && ev.commonAreaName ? ` • 📍 ${ev.commonAreaName}` : ''}
               </Text>
 
               
@@ -184,7 +182,7 @@ export default function EventsIndexScreen() {
                   <Text style={styles.linkLabel}>{t('Shareable Pass Link:')}</Text>
                   <Text style={styles.linkText} numberOfLines={1}>{getShareableUrl(passModalEvent.guestPassCode)}</Text>
                 </View>
-                {copiedBanner ? (<Text style={styles.copiedText}>✓ Link copied to clipboard!</Text>) : null}
+                {copiedBanner ? (<Text style={styles.copiedText}>{t('✓ Link copied to clipboard!')}</Text>) : null}
                 <TouchableOpacity style={styles.copyLinkBtn} onPress={() => handleCopyEventLink(passModalEvent)}>
                   <MaterialCommunityIcons name="content-copy" size={18} color="#FFFFFF"/>
                   <Text style={styles.copyLinkBtnText}>{t('Copy Pass Link')}</Text>

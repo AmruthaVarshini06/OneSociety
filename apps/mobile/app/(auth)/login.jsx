@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { authService } from '../../src/services/auth';
 import { useAuthStore } from '../../src/store/auth';
+import { normalizeLocale, setAppLanguage, translateIfKnown, translateServerMessage } from '../../src/i18n';
 
 const QUICK_PERSONAS = [
     {
@@ -66,7 +67,8 @@ const QUICK_PERSONAS = [
 ];
 
 export default function LoginScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const currentLang = normalizeLocale(i18n.language);
     const router = useRouter();
     const { setTokens, setUser } = useAuthStore();
     const [username, setUsername] = useState('suresh.kumar');
@@ -92,9 +94,12 @@ export default function LoginScreen() {
             }
         },
         onError: (error) => {
+            const rawMessage = error.response?.data?.message;
             const message = !error.response
-                ? 'Cannot reach server. Make sure the backend is running on port 3000.'
-                : (error.response?.data?.message ?? t('login.error.invalidCredentials'));
+                ? t('login.error.network')
+                : rawMessage
+                    ? translateServerMessage(rawMessage, 'login.error.invalidCredentials')
+                    : t('login.error.invalidCredentials');
             setSnackbarMessage(message);
             setSnackbarVisible(true);
         },
@@ -149,13 +154,34 @@ export default function LoginScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={styles.innerWrap}>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+              {[
+                { code: 'en', label: 'English' },
+                { code: 'te', label: 'తెలుగు' },
+                { code: 'hi', label: 'हिंदी' },
+              ].map((lang) => {
+                const active = currentLang === lang.code;
+                return (<TouchableOpacity key={lang.code} onPress={() => setAppLanguage(lang.code)} style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 14,
+                    backgroundColor: active ? '#1565C0' : '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: active ? '#1565C0' : '#D1D5DB',
+                }}>
+                  <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? '#FFFFFF' : '#374151' }}>
+                    {lang.label}
+                  </Text>
+                </TouchableOpacity>);
+              })}
+            </View>
             <Surface style={styles.heroBanner} elevation={2}>
               <View style={styles.logoBadge}>
                 <MaterialCommunityIcons name="office-building" size={30} color="#FFFFFF"/>
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="headlineSmall" style={styles.brandTitle}>OneSociety</Text>
-                <Text style={styles.brandSubtitle}>Green Valley Apartments • Smart Living</Text>
+                <Text style={styles.brandSubtitle}>{t('login.brandSubtitle')}</Text>
               </View>
             </Surface>
 
@@ -252,9 +278,9 @@ export default function LoginScreen() {
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={[styles.personaTitle, isSelected && { color: p.color }]} numberOfLines={1}>
-                            {p.label}
+                            {translateIfKnown(`login.persona.${p.label}`, p.label)}
                           </Text>
-                          <Text style={styles.personaRole} numberOfLines={1}>{p.role}</Text>
+                          <Text style={styles.personaRole} numberOfLines={1}>{translateIfKnown(`login.role.${p.role}`, p.role)}</Text>
                         </View>
                       </TouchableOpacity>
                     );

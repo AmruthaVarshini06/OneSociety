@@ -1,9 +1,94 @@
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { I18nManager } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import en from './locales/en.json';
 import hi from './locales/hi.json';
 import te from './locales/te.json';
+
+export const SUPPORTED_LANGUAGES = ['en', 'hi', 'te'];
+export const LANGUAGE_STORAGE_KEY = 'preferred_language';
+
+const LOCALE_ALIASES = {
+    en: 'en',
+    english: 'en',
+    eng: 'en',
+    hi: 'hi',
+    hindi: 'hi',
+    hin: 'hi',
+    te: 'te',
+    telugu: 'te',
+    tel: 'te',
+};
+
+const INTL_LOCALES = {
+    en: 'en-IN',
+    hi: 'hi-IN',
+    te: 'te-IN',
+};
+
+export function parseSupportedLocale(code) {
+    if (!code || typeof code !== 'string') {
+        return null;
+    }
+    const cleaned = code.trim().toLowerCase().replace(/_/g, '-');
+    if (LOCALE_ALIASES[cleaned]) {
+        return LOCALE_ALIASES[cleaned];
+    }
+    const base = cleaned.split('-')[0];
+    return LOCALE_ALIASES[base] || null;
+}
+
+export function normalizeLocale(code) {
+    return parseSupportedLocale(code) || 'en';
+}
+
+export function getIntlLocale(lang) {
+    return INTL_LOCALES[normalizeLocale(lang || i18next.language)] || 'en-IN';
+}
+
+function formatDateWithMethod(method, value, options, lang) {
+    if (!value) {
+        return '';
+    }
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) {
+        return String(value);
+    }
+    const locale = getIntlLocale(lang);
+    try {
+        return d[method](locale, options);
+    }
+    catch {
+        return d[method]('en-IN', options);
+    }
+}
+
+export function formatLocaleDate(value, options = { month: 'short', day: 'numeric', year: 'numeric' }, lang) {
+    return formatDateWithMethod('toLocaleDateString', value, options, lang);
+}
+
+export function formatLocaleTime(value, options = { hour: '2-digit', minute: '2-digit' }, lang) {
+    return formatDateWithMethod('toLocaleTimeString', value, options, lang);
+}
+
+export function formatLocaleDateTime(value, options = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, lang) {
+    return formatDateWithMethod('toLocaleString', value, options, lang);
+}
+
+export function formatLocaleNumber(value, lang, options) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) {
+        return String(value ?? '');
+    }
+    const locale = getIntlLocale(lang);
+    try {
+        return num.toLocaleString(locale, options);
+    }
+    catch {
+        return num.toLocaleString('en-IN', options);
+    }
+}
 
 function flattenTranslations(obj, prefix = '') {
     const out = {};
@@ -19,29 +104,118 @@ function flattenTranslations(obj, prefix = '') {
     return out;
 }
 
+const enTranslations = flattenTranslations(en);
+const hiTranslations = flattenTranslations(hi);
+const teTranslations = flattenTranslations(te);
+
+if (I18nManager?.isRTL) {
+    I18nManager.allowRTL(false);
+    I18nManager.forceRTL(false);
+}
+
 i18next.use(initReactI18next).init({
     compatibilityJSON: 'v3',
     keySeparator: false,
     nsSeparator: false,
+    supportedLngs: SUPPORTED_LANGUAGES,
+    nonExplicitSupportedLngs: true,
+    load: 'languageOnly',
     resources: {
-        en: { translation: flattenTranslations(en) },
-        hi: { translation: flattenTranslations(hi) },
-        te: { translation: flattenTranslations(te) },
+        en: { translation: enTranslations },
+        hi: { translation: hiTranslations },
+        te: { translation: teTranslations },
     },
     defaultNS: 'translation',
     lng: 'en',
-    fallbackLng: 'en',
+    fallbackLng: (code) => (normalizeLocale(code) === 'en' ? ['en'] : []),
+    returnEmptyString: false,
+    returnNull: false,
+    parseMissingKeyHandler: (key, defaultValue) => {
+        const active = normalizeLocale(i18next.language);
+        const baseText =
+            (typeof defaultValue === 'string' && defaultValue) ||
+            (typeof enTranslations[key] === 'string' && enTranslations[key]) ||
+            key;
+        if (active === 'hi' || active === 'te') {
+            return `[${active.toUpperCase()} TODO] ${baseText}`;
+        }
+        return baseText;
+    },
     interpolation: {
         escapeValue: false,
     },
+    react: {
+        useSuspense: false,
+    },
 });
 
-AsyncStorage.getItem('preferred_language')
-    .then((saved) => {
-    if (saved && ['en', 'hi', 'te'].includes(saved) && saved !== i18next.language) {
-        i18next.changeLanguage(saved);
+let hydrationPromise = null;
+
+export function hydrateLanguage() {
+    if (!hydrationPromise) {
+        hydrationPromise = AsyncStorage.getItem(LANGUAGE_STORAGE_KEY)
+            .then(async (saved) => {
+                const parsed = parseSupportedLocale(saved);
+                if (parsed) {
+                    if (normalizeLocale(i18next.language) !== parsed || i18next.language !== parsed) {
+                        await i18next.changeLanguage(parsed);
+                    }
+                    if (saved !== parsed) {
+                        await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, parsed).catch(() => {});
+                    }
+                }
+                return normalizeLocale(i18next.language);
+            })
+            .catch(() => normalizeLocale(i18next.language));
     }
-})
-    .catch(() => {});
+    return hydrationPromise;
+}
+
+export async function setAppLanguage(lang) {
+    const next = normalizeLocale(lang);
+    hydrationPromise = Promise.resolve(next);
+    await i18next.changeLanguage(next);
+    await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, next).catch(() => undefined);
+    return next;
+}
+
+export async function resetLanguageToDefault() {
+    return setAppLanguage('en');
+}
+
+export function hasTranslationKey(key) {
+    if (typeof key !== 'string' || !key) {
+        return false;
+    }
+    return i18next.exists(key) || Object.prototype.hasOwnProperty.call(enTranslations, key);
+}
+
+export function translateIfKnown(key, fallbackOrOptions, maybeOptions) {
+    const options = typeof fallbackOrOptions === 'object' && fallbackOrOptions !== null
+        ? fallbackOrOptions
+        : maybeOptions;
+    const fallback = typeof fallbackOrOptions === 'string' ? fallbackOrOptions : undefined;
+    if (hasTranslationKey(key)) {
+        return options ? i18next.t(key, options) : i18next.t(key);
+    }
+    if (typeof fallback === 'string') {
+        return fallback;
+    }
+    return typeof key === 'string' ? key : '';
+}
+
+export function translateServerMessage(message, fallbackKey = 'common.error') {
+    if (typeof message === 'string' && message.trim()) {
+        const trimmed = message.trim();
+        const serverKey = `serverMessage.${trimmed}`;
+        if (hasTranslationKey(serverKey)) {
+            return i18next.t(serverKey);
+        }
+        return trimmed;
+    }
+    return i18next.t(fallbackKey);
+}
+
+hydrateLanguage();
 
 export default i18next;

@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProvider, registerInternal, uploadDocument, getDocuments } from '../../../../src/services/service-hub-providers';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, translateIfKnown } from '../../../../src/i18n';
 const SKILL_CATEGORIES = [
     'Education & Tutoring',
     'Music & Dance',
@@ -150,7 +151,7 @@ export default function ProviderProfileEditScreen() {
             <View style={styles.pillRow}>
               {SKILL_CATEGORIES.map((cat) => (<TouchableOpacity key={cat} style={[styles.catPill, category === cat && styles.catPillActive]} onPress={() => setCategory(cat)}>
                   <Text style={[styles.catPillText, category === cat && styles.catPillTextActive]}>
-                    {cat}
+                    {translateIfKnown(cat, cat)}
                   </Text>
                 </TouchableOpacity>))}
             </View>
@@ -192,7 +193,7 @@ export default function ProviderProfileEditScreen() {
                 <View style={{ flex: 1 }}>
                   <Text variant="titleSmall" style={{ fontWeight: '600' }}>{d.title}</Text>
                   <Text variant="bodySmall" style={{ color: '#757575' }}>
-                    {d.docType} {d.expiryDate ? `• ${t('Exp: {{date}}', { date: new Date(d.expiryDate).toLocaleDateString() })}` : ''}
+                    {translateIfKnown(`docType.${d.docType}`, d.docType)} {d.expiryDate ? `• ${t('Exp: {{date}}', { date: formatLocaleDate(d.expiryDate) })}` : ''}
                   </Text>
                   {d.reviewerNote && (<Text variant="labelSmall" style={{ color: '#D32F2F', marginTop: 2 }}>
                       {t('President Note: {{note}}', { note: d.reviewerNote })}
@@ -209,7 +210,7 @@ export default function ProviderProfileEditScreen() {
             <Text variant="labelMedium" style={{ fontWeight: '700' }}>{t('Upload New Proof / Certificate')}</Text>
 
             <TextInput label={t('Document Title')} value={docTitle} onChangeText={setDocTitle} mode="outlined" style={{ backgroundColor: '#FFFFFF' }}/>
-            <TextInput label={t('Document Type')} value={docType} onChangeText={setDocType} mode="outlined" placeholder="GOVERNMENT_ID, CERTIFICATE, POLICE_VERIFICATION" style={{ backgroundColor: '#FFFFFF' }}/>
+            <TextInput label={t('Document Type')} value={docType} onChangeText={setDocType} mode="outlined" placeholder={t('GOVERNMENT_ID, CERTIFICATE, POLICE_VERIFICATION')} style={{ backgroundColor: '#FFFFFF' }}/>
             <TextInput label={t('Document Expiry Date (YYYY-MM-DD)')} value={docExpiryDate} onChangeText={setDocExpiryDate} mode="outlined" style={{ backgroundColor: '#FFFFFF' }}/>
 
             <Button mode="contained" buttonColor="#15803D" icon="file-upload" loading={uploadDocMutation.isPending} onPress={() => uploadDocMutation.mutate()}>
