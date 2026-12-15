@@ -28,7 +28,7 @@ export default function LocalVendorsDirectoryScreen() {
             setLoading(false);
             setRefreshing(false);
         }
-    }, []);
+    }, [t]);
     useEffect(() => {
         fetchVendors();
     }, [fetchVendors]);

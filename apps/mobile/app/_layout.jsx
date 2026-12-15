@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import { hydrateLanguage } from '../src/i18n/index';
+import { I18nextProvider } from 'react-i18next';
+import i18n, { hydrateLanguage } from '../src/i18n/index';
 SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -48,10 +49,12 @@ export default function RootLayout() {
         return null;
     }
     return (<SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <PaperProvider theme={theme}>
-          <Stack screenOptions={{ headerShown: false }}/>
-        </PaperProvider>
-      </QueryClientProvider>
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={queryClient}>
+          <PaperProvider theme={theme}>
+            <Stack screenOptions={{ headerShown: false }}/>
+          </PaperProvider>
+        </QueryClientProvider>
+      </I18nextProvider>
     </SafeAreaProvider>);
 }

@@ -4,7 +4,7 @@ import { Card, Text, Button, Chip, SegmentedButtons, Dialog, Portal, TextInput, 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSeekerPayments, recordPayment } from '../../../../src/services/service-hub-payments';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleDate, formatLocaleDateTime } from '../../../../src/i18n';
+import { formatLocaleDate, formatLocaleDateTime, translateIfKnown, translateServiceOption } from '../../../../src/i18n';
 export default function SeekerPaymentsScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -108,7 +108,7 @@ export default function SeekerPaymentsScreen() {
                 </Text>)}
 
               {isWaitingConfirm && (<Text variant="labelSmall" style={{ color: '#0277BD' }}>
-                  {t('⏳ Paid via {{mode}}. Waiting for provider to confirm receipt on their device.', { mode: p.mode })}
+                  {t('⏳ Paid via {{mode}}. Waiting for provider to confirm receipt on their device.', { mode: translateIfKnown(`paymentMode.${p.mode}`, translateServiceOption(p.mode)) })}
                 </Text>)}
 
               {isConfirmed && p.paidAt && (<Text variant="labelSmall" style={{ color: '#2E7D32' }}>

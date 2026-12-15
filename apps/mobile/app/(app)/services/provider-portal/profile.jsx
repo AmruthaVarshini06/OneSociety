@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProvider, registerInternal, uploadDocument, getDocuments } from '../../../../src/services/service-hub-providers';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleDate, translateIfKnown } from '../../../../src/i18n';
+import { formatLocaleDate, translateIfKnown, translateServiceCategory } from '../../../../src/i18n';
 const SKILL_CATEGORIES = [
     'Education & Tutoring',
     'Music & Dance',
@@ -151,7 +151,7 @@ export default function ProviderProfileEditScreen() {
             <View style={styles.pillRow}>
               {SKILL_CATEGORIES.map((cat) => (<TouchableOpacity key={cat} style={[styles.catPill, category === cat && styles.catPillActive]} onPress={() => setCategory(cat)}>
                   <Text style={[styles.catPillText, category === cat && styles.catPillTextActive]}>
-                    {translateIfKnown(cat, cat)}
+                    {translateServiceCategory(cat)}
                   </Text>
                 </TouchableOpacity>))}
             </View>

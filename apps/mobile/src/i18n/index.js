@@ -107,6 +107,17 @@ function flattenTranslations(obj, prefix = '') {
 const enTranslations = flattenTranslations(en);
 const hiTranslations = flattenTranslations(hi);
 const teTranslations = flattenTranslations(te);
+const normalizedEnglishLabels = new Map();
+
+for (const key of Object.keys(enTranslations)) {
+    if (key.includes('.')) {
+        continue;
+    }
+    const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (normalized && !normalizedEnglishLabels.has(normalized)) {
+        normalizedEnglishLabels.set(normalized, key);
+    }
+}
 
 if (I18nManager?.isRTL) {
     I18nManager.allowRTL(false);
@@ -131,14 +142,10 @@ i18next.use(initReactI18next).init({
     returnEmptyString: false,
     returnNull: false,
     parseMissingKeyHandler: (key, defaultValue) => {
-        const active = normalizeLocale(i18next.language);
         const baseText =
             (typeof defaultValue === 'string' && defaultValue) ||
             (typeof enTranslations[key] === 'string' && enTranslations[key]) ||
             key;
-        if (active === 'hi' || active === 'te') {
-            return `[${active.toUpperCase()} TODO] ${baseText}`;
-        }
         return baseText;
     },
     interpolation: {
@@ -204,6 +211,34 @@ export function translateIfKnown(key, fallbackOrOptions, maybeOptions) {
     return typeof key === 'string' ? key : '';
 }
 
+export function translateServiceCategory(category) {
+    if (typeof category !== 'string' || !category.trim() || category.trim() === '-') {
+        return '';
+    }
+    const value = category.trim();
+    const slug = value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const key = `services_hub.cat_${slug}_name`;
+    if (hasTranslationKey(key)) {
+        return i18next.t(key);
+    }
+    return translateIfKnown(value, value.replace(/[-_]+/g, ' '));
+}
+
+export function translateServiceOption(option) {
+    if (typeof option !== 'string' || !option.trim() || option.trim() === '-') {
+        return '';
+    }
+    const value = option.trim();
+    if (hasTranslationKey(value)) {
+        return i18next.t(value);
+    }
+    const key = normalizedEnglishLabels.get(value.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    if (key) {
+        return i18next.t(key);
+    }
+    return value.replace(/[-_]+/g, ' ');
+}
+
 export function translateServerMessage(message, fallbackKey = 'common.error') {
     if (typeof message === 'string' && message.trim()) {
         const trimmed = message.trim();
@@ -211,7 +246,10 @@ export function translateServerMessage(message, fallbackKey = 'common.error') {
         if (hasTranslationKey(serverKey)) {
             return i18next.t(serverKey);
         }
-        return trimmed;
+        if (hasTranslationKey(trimmed)) {
+            return i18next.t(trimmed);
+        }
+        return normalizeLocale(i18next.language) === 'en' ? trimmed : i18next.t(fallbackKey);
     }
     return i18next.t(fallbackKey);
 }

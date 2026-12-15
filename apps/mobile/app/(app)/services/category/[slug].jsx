@@ -6,10 +6,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { listProviders } from '../../../../src/services/service-hub-providers';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
+import { formatLocaleNumber, translateIfKnown, translateServiceCategory, translateServiceOption } from '../../../../src/i18n';
 export default function CategoryProvidersScreen() {
     const { t } = useTranslation();
     const { slug } = useLocalSearchParams();
+    const categorySlug = Array.isArray(slug) ? slug[0] : slug;
     const router = useRouter();
     const [providerTypeFilter, setProviderTypeFilter] = useState('ALL');
     const [workTypeFilter, setWorkTypeFilter] = useState('ALL');
@@ -49,7 +50,7 @@ export default function CategoryProvidersScreen() {
       <View style={styles.innerWrap}>
         <View style={styles.heroCard}>
           <Text variant="headlineSmall" style={styles.title}>
-            {slug ? String(slug).replace(/-/g, ' ').toUpperCase() : t('PROVIDERS')}
+            {categorySlug ? translateServiceCategory(String(categorySlug)) : t('PROVIDERS')}
           </Text>
           <Text variant="bodySmall" style={styles.subtitle}>
             {t('Verified providers with background & reference verification')}
@@ -147,7 +148,7 @@ export default function CategoryProvidersScreen() {
                     </View>
 
                     {p.optionsOffered && p.optionsOffered.length > 0 && (<View style={styles.optionsWrap}>
-                        {p.optionsOffered.slice(0, 3).map((opt, i) => (<Chip key={i} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optionChip}>{opt}</Chip>))}
+                        {p.optionsOffered.slice(0, 3).map((opt, i) => (<Chip key={i} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optionChip}>{translateServiceOption(opt)}</Chip>))}
                         {p.optionsOffered.length > 3 && (<Text variant="labelSmall" style={styles.moreOpts}>
                             {t('+{{count}} more', { count: p.optionsOffered.length - 3 })}
                           </Text>)}

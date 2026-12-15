@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProviderRequests, respondToRequest } from '../../../../src/services/service-hub-requests';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleDate } from '../../../../src/i18n';
+import { formatLocaleDate, translateServiceOption } from '../../../../src/i18n';
 export default function ProviderInboxScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -70,7 +70,7 @@ export default function ProviderInboxScreen() {
 
               <View style={styles.infoRow}>
                 <Text variant="bodySmall" style={styles.label}>{t('Service:')}</Text>
-                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{r.optionSlug}</Text>
+                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{translateServiceOption(r.optionSlug)}</Text>
               </View>
 
               <View style={styles.infoRow}>

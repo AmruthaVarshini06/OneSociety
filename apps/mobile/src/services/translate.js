@@ -20,7 +20,9 @@ export async function translateText(text, targetLang) {
         .post('/api/v1/translate', { text: clean, targetLang: lang })
         .then((res) => {
         const result = res.data?.translatedText || clean;
-        clientCache.set(key, result);
+        if (lang === 'en' || result !== clean) {
+            clientCache.set(key, result);
+        }
         pendingRequests.delete(key);
         return result;
     })

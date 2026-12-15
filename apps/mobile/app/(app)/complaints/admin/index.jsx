@@ -4,7 +4,8 @@ import { Text, Card, Chip, Button, SegmentedButtons, ActivityIndicator, Divider,
 import { useRouter } from 'expo-router';
 import { getPresidentDashboard, getComplaintsFeed, getBatchingSuggestions, } from '../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleNumber } from '../../../../src/i18n';
+import { formatLocaleNumber, translateIfKnown, translateServiceCategory } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 export default function PresidentComplaintsCenter() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -146,10 +147,22 @@ export default function PresidentComplaintsCenter() {
                       </Chip>
                     </View>
 
-                    <Text style={styles.queueTitle}>{item.title}</Text>
-                    <Text style={styles.queueLocation}>📍 {item.location?.specificArea} ({item.location?.block || t('Society')})</Text>
+                    <TranslatedText style={styles.queueTitle}>{item.title}</TranslatedText>
+                    <Text style={styles.queueLocation}>
+                      📍{' '}
+                      {item.location?.specificArea ? (
+                        <TranslatedText style={styles.queueLocation}>{item.location.specificArea}</TranslatedText>
+                      ) : (
+                        t('Common Area')
+                      )}{' '}
+                      ({item.location?.block || t('Society')})
+                    </Text>
 
-                    {item.priorityReason && (<Text style={styles.queueReason}>🤖 {item.priorityReason}</Text>)}
+                    {item.priorityReason && (
+                      <Text style={styles.queueReason}>
+                        🤖 <TranslatedText style={styles.queueReason}>{item.priorityReason}</TranslatedText>
+                      </Text>
+                    )}
 
                     <Divider style={styles.queueDivider}/>
 
@@ -183,8 +196,10 @@ export default function PresidentComplaintsCenter() {
                             {t(c.priorityLevel)}
                           </Text>
                         </View>
-                        <Text style={styles.kanbanTitle} numberOfLines={2}>{c.title}</Text>
-                        <Text style={styles.kanbanLocation} numberOfLines={1}>📍 {c.location?.specificArea}</Text>
+                        <TranslatedText style={styles.kanbanTitle} numberOfLines={2}>{c.title}</TranslatedText>
+                        <Text style={styles.kanbanLocation} numberOfLines={1}>
+                          📍 <TranslatedText style={styles.kanbanLocation}>{c.location?.specificArea || t('Common Area')}</TranslatedText>
+                        </Text>
                         <Text style={styles.kanbanReports}>👥 {t('{{count}} reports', { count: c.reportCount })}</Text>
                       </Card.Content>
                     </Card>
@@ -207,12 +222,16 @@ export default function PresidentComplaintsCenter() {
             </Card>) : (batchingSuggestions.map((b, idx) => (<Card key={idx} style={styles.batchCard} mode="elevated">
                 <Card.Content>
                   <View style={styles.batchHeader}>
-                    <Text style={styles.batchTrade}>{t('🛠️ Trade: {{trade}}', { trade: b.trade })}</Text>
+                    <Text style={styles.batchTrade}>{t('🛠️ Trade: {{trade}}', { trade: translateIfKnown(`vendor.trade.${b.trade}`, translateServiceCategory(b.trade)) })}</Text>
                     <Chip style={styles.batchChip} compact>{t('{{count}} open issues', { count: b.count })}</Chip>
                   </View>
 
                   <Text style={styles.batchSub}>{t('Open issues in this trade:')}</Text>
-                  {b.titles.map((titleItem, i) => (<Text key={i} style={styles.batchItem}>• {titleItem}</Text>))}
+                  {b.titles.map((titleItem, i) => (
+                    <Text key={i} style={styles.batchItem}>
+                      • <TranslatedText style={styles.batchItem}>{titleItem}</TranslatedText>
+                    </Text>
+                  ))}
 
                   {b.suggestedVendorNames && b.suggestedVendorNames.length > 0 && (<Text style={styles.batchVendors}>
                       {t('Suggested vendors: {{vendors}}', { vendors: b.suggestedVendorNames.join(', ') })}

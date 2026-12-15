@@ -8,9 +8,9 @@ export const useAuthStore = create()(persist((set) => ({
     user: null,
     setTokens: (access, refresh) => set({ accessToken: access, refreshToken: refresh }),
     setUser: (user) => set({ user }),
-    clearAuth: () => {
-        resetLanguageToDefault().catch(() => undefined);
+    clearAuth: async () => {
         set({ accessToken: null, refreshToken: null, user: null });
+        await resetLanguageToDefault();
     },
 }), {
     name: 'auth-storage',

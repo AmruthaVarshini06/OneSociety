@@ -16,7 +16,9 @@ export default function GuardDeliveriesScreen() {
     const [otpFlatId, setOtpFlatId] = useState('');
     const [otpFlatLabel, setOtpFlatLabel] = useState('');
     const [otpCode, setOtpCode] = useState('');
-    const [otpReason, setOtpReason] = useState(() => t('Camera scan failed'));
+    const [otpReason, setOtpReason] = useState('');
+    const [otpReasonTouched, setOtpReasonTouched] = useState(false);
+    const effectiveOtpReason = otpReasonTouched ? otpReason : t('Camera scan failed');
     const [acceptModalVisible, setAcceptModalVisible] = useState(false);
     const [receivedPackages, setReceivedPackages] = useState('10');
     const { data: ordersData, isLoading: isOrdersLoading } = useQuery({
@@ -75,7 +77,7 @@ export default function GuardDeliveriesScreen() {
         mutationFn: () => verifyOtpFallback(activeOrderId, {
             flatId: otpFlatId,
             otp: otpCode,
-            overrideReason: otpReason,
+            overrideReason: effectiveOtpReason,
         }),
         onSuccess: () => {
             setOtpModalVisible(false);
@@ -204,7 +206,8 @@ export default function GuardDeliveriesScreen() {
                       <Button mode="outlined" onPress={() => {
                         setOtpFlatId(p.flatId);
                         setOtpFlatLabel(p.flatLabel);
-                        setOtpReason(t('Camera scan failed'));
+                        setOtpReason('');
+                        setOtpReasonTouched(false);
                         setOtpModalVisible(true);
                         requestOtpMutation.mutate(p.flatId);
                     }}>
@@ -244,7 +247,10 @@ export default function GuardDeliveriesScreen() {
             {t('OTP Override for Flat {{flatLabel}}', { flatLabel: otpFlatLabel })}
           </Text>
           <TextInput label={t('6-Digit OTP')} value={otpCode} onChangeText={setOtpCode} keyboardType="number-pad" mode="outlined" style={{ marginBottom: 12 }}/>
-          <TextInput label={t('Override Reason')} value={otpReason} onChangeText={setOtpReason} mode="outlined" style={{ marginBottom: 16 }}/>
+          <TextInput label={t('Override Reason')} value={effectiveOtpReason} onChangeText={(val) => {
+                setOtpReasonTouched(true);
+                setOtpReason(val);
+            }} mode="outlined" style={{ marginBottom: 16 }}/>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
             <Button mode="text" onPress={() => setOtpModalVisible(false)}>
               {t('Cancel')}

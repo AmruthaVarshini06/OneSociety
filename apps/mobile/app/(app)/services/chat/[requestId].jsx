@@ -8,7 +8,8 @@ import { getMessages, sendMessage, sendPriceOffer, respondToPriceOffer } from '.
 import { getRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleTime } from '../../../../src/i18n';
+import { formatLocaleTime, translateServiceOption } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 const BILLING_UNITS = [
     { value: 'HOURLY', label: '/hr' },
     { value: 'DAILY', label: '/day' },
@@ -105,7 +106,7 @@ export default function ServiceChatScreen() {
     const renderItem = ({ item }) => {
         if (item.type === 'SYSTEM') {
             return (<View style={styles.systemMsgWrap}>
-          <Text variant="labelSmall" style={styles.systemMsgText}>{item.text}</Text>
+          <TranslatedText variant="labelSmall" style={styles.systemMsgText}>{item.text}</TranslatedText>
         </View>);
         }
         const isMe = (item.senderId || item.sender_id)?.toString() === currentUser?.userId;
@@ -118,7 +119,7 @@ export default function ServiceChatScreen() {
             <Card.Content style={{ gap: 8 }}>
               <View style={styles.offerHeader}>
                 <Chip icon="tag" style={{ backgroundColor: '#DCFCE7' }} textStyle={{ color: '#15803D', fontWeight: '800' }}>
-                  {t('Price Offer: ₹{{amount}} / {{unit}}', { amount: amountRs, unit: offer.billingUnit?.toLowerCase() })}
+                  {t('Price Offer: ₹{{amount}} / {{unit}}', { amount: amountRs, unit: translateServiceOption(offer.billingUnit) })}
                 </Chip>
                 <Chip compact style={{ backgroundColor: offer.status === 'ACCEPTED' ? '#DCFCE7' : '#F1F5F9' }} textStyle={{ fontWeight: '700', fontSize: 11 }}>
                   {t(offer.status)}
@@ -250,7 +251,7 @@ export default function ServiceChatScreen() {
                 <View style={styles.previewBox}>
                   <MaterialCommunityIcons name="information-outline" size={16} color="#1E40AF"/>
                   <Text style={styles.previewText}>
-                    {t('Offering ₹{{amount}} / {{unit}} • {{notice}}d notice', { amount: offerAmountRs || '0', unit: t(unitLabel), notice: noticePeriod || '7' })}
+                    {t('Offering ₹{{amount}} / {{unit}} • {{notice}}d notice', { amount: offerAmountRs || '0', unit: unitLabel, notice: noticePeriod || '7' })}
                   </Text>
                 </View>
               </View>

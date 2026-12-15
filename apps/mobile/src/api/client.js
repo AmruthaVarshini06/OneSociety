@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { Platform } from 'react-native';
 import { useAuthStore } from '../store/auth';
+import { translateServerMessage } from '../i18n';
 const BASE_URL = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname === 'localhost'
     ? 'http://localhost:3000'
     : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000');
@@ -63,11 +64,29 @@ apiClient.interceptors.response.use((response) => {
     }
     return response;
 }, async (error) => {
+    const responseData = error.response?.data;
+    const rawMessage = typeof responseData?.message === 'string'
+        ? responseData.message
+        : typeof responseData?.error === 'string'
+            ? responseData.error
+            : error.message;
+    const localizedMessage = translateServerMessage(rawMessage);
+    if (responseData && typeof responseData === 'object') {
+        if (typeof responseData.message === 'string') {
+            responseData.message = translateServerMessage(responseData.message);
+        }
+        if (typeof responseData.error === 'string') {
+            responseData.error = translateServerMessage(responseData.error);
+        }
+    }
+    if (typeof error.message === 'string') {
+        error.message = localizedMessage;
+    }
     const originalRequest = error.config;
     if (error.response?.status === 401 && !originalRequest._retry) {
         const { refreshToken, setTokens, clearAuth } = useAuthStore.getState();
         if (!refreshToken) {
-            clearAuth();
+            await clearAuth();
             return Promise.reject(error);
         }
         if (isRefreshing) {
@@ -96,7 +115,7 @@ apiClient.interceptors.response.use((response) => {
         }
         catch (refreshError) {
             processQueue(refreshError, null);
-            clearAuth();
+            await clearAuth();
             return Promise.reject(refreshError);
         }
         finally {

@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { getSeekerRequests } from '../../../src/services/service-hub-requests';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown, translateServiceCategory, translateServiceOption } from '../../../src/i18n';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#DBEAFE', text: '#1D4ED8' },
     PENDING: { bg: '#FEF3C7', text: '#B45309' },
@@ -79,10 +79,14 @@ export default function MyActiveServicesScreen() {
             const color = STATUS_COLORS[req.status] || { bg: '#F1F5F9', text: '#334155' };
             const providerName = req.provider_name || req.providerProfileId?.name || t('Service Provider');
             const isNeighbour = (req.provider_type || req.providerProfileId?.providerType) === 'INTERNAL';
-            const serviceLabel = req.category || req.optionSlug || '-';
+            const serviceLabel = req.category
+                ? translateServiceCategory(req.category)
+                : req.optionSlug
+                    ? translateServiceOption(req.optionSlug)
+                    : '-';
             const schedule = req.schedule || {};
             const slotText = schedule.time || (req.dailyTimeSlot?.from ? `${req.dailyTimeSlot.from} - ${req.dailyTimeSlot.to}` : '-');
-            const daysText = Array.isArray(schedule.days) && schedule.days.length > 0 ? schedule.days.join(', ') : '';
+            const daysText = Array.isArray(schedule.days) && schedule.days.length > 0 ? schedule.days.map((day) => t(day)).join(', ') : '';
             const rawDate = req.startDate || req.created_at || req.createdAt;
             const dateText = rawDate && !Number.isNaN(new Date(rawDate).getTime()) ? formatLocaleDate(rawDate) : '';
             const rateRs = req.rate_paise ? Math.round(Number(req.rate_paise) / 100) : null;

@@ -7,7 +7,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { listCategories } from '../../../src/services/service-hub-admin';
 import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
-import { translateIfKnown } from '../../../src/i18n';
+import { translateIfKnown, translateServiceOption } from '../../../src/i18n';
 const CATEGORY_ICONS = {
     'domestic-help': 'broom',
     'education-tutoring': 'school',
@@ -96,8 +96,23 @@ export default function ServiceHubHomeScreen() {
             }
         },
     });
-    const filtered = categories.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()) ||
-        c.description?.toLowerCase().includes(search.toLowerCase()));
+    const normalizedSearch = search.trim().toLowerCase();
+    const filtered = categories.filter((c) => {
+        if (!normalizedSearch)
+            return true;
+        const localizedName = translateIfKnown(`services_hub.cat_${c.slug}_name`, c.name);
+        const localizedDesc = translateIfKnown(`services_hub.cat_${c.slug}_desc`, c.description || '');
+        const optionMatch = Array.isArray(c.options) && c.options.some((opt) => {
+            const rawOpt = String(opt?.name || '');
+            const localizedOpt = translateServiceOption(rawOpt);
+            return rawOpt.toLowerCase().includes(normalizedSearch) || localizedOpt.toLowerCase().includes(normalizedSearch);
+        });
+        return (String(c.name || '').toLowerCase().includes(normalizedSearch) ||
+            String(c.description || '').toLowerCase().includes(normalizedSearch) ||
+            String(localizedName || '').toLowerCase().includes(normalizedSearch) ||
+            String(localizedDesc || '').toLowerCase().includes(normalizedSearch) ||
+            optionMatch);
+    });
     const isProvider = user?.role === 'provider_internal' || user?.role === 'provider_external';
     const isPresident = user?.role === 'president';
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
@@ -150,7 +165,7 @@ export default function ServiceHubHomeScreen() {
                       <MaterialCommunityIcons name={iconName} size={26} color={palette.fg}/>
                     </View>
                     <View style={styles.catTextWrap}>
-                      <Text variant="titleMedium" style={styles.catName}>{t(`services_hub.cat_${cat.slug}_name`, cat.name)}</Text>
+                      <Text variant="titleMedium" style={styles.catName}>{translateIfKnown(`services_hub.cat_${cat.slug}_name`, cat.name)}</Text>
                       {cat.isDomesticHelp ? (<Chip compact textStyle={{ fontSize: 10, fontWeight: '700', color: '#B45309' }} style={styles.externalChip}>
                           {t('services_hub.external_only', 'External Outsiders Only')}
                         </Chip>) : (<Chip compact textStyle={{ fontSize: 10, fontWeight: '700', color: '#15803D' }} style={styles.neighbourChip}>
@@ -160,12 +175,12 @@ export default function ServiceHubHomeScreen() {
                     <MaterialCommunityIcons name="chevron-right" size={22} color="#94A3B8"/>
                   </View>
                   <Text variant="bodySmall" style={styles.catDesc} numberOfLines={2}>
-                    {t(`services_hub.cat_${cat.slug}_desc`, cat.description)}
+                    {translateIfKnown(`services_hub.cat_${cat.slug}_desc`, cat.description)}
                   </Text>
                 </View>
                 {cat.options && (<View style={styles.optionsWrap}>
                     {cat.options.slice(0, 3).map((opt, idx) => (<Chip key={idx} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optChip}>
-                        {translateIfKnown(opt.name, opt.name)}
+                        {translateServiceOption(opt.name)}
                       </Chip>))}
                     {cat.options.length > 3 && (<Text variant="labelSmall" style={styles.moreText}>
                         +{cat.options.length - 3} {t('services_hub.more', 'more')}

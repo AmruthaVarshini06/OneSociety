@@ -321,7 +321,11 @@ export default function ComplaintsFeedScreen() {
                           <View style={styles.locationRow}>
                             <MaterialCommunityIcons name="map-marker-outline" size={16} color="#64748B"/>
                             <Text style={styles.locationText}>
-                              {item.location?.specificArea || t('Common Area')}
+                              {item.location?.specificArea ? (
+                                <TranslatedText style={styles.locationText}>{item.location.specificArea}</TranslatedText>
+                              ) : (
+                                t('Common Area')
+                              )}
                               {item.location?.block ? ` • ${t('Block {{block}}', { block: item.location.block })}` : ''}
                               {item.location?.floor ? ` • ${t('Floor {{floor}}', { floor: item.location.floor })}` : ''}
                             </Text>
@@ -330,9 +334,9 @@ export default function ComplaintsFeedScreen() {
                           {item.priorityReason ? (
                             <View style={styles.aiReasonBox}>
                               <MaterialCommunityIcons name="robot-outline" size={14} color="#4F46E5"/>
-                              <Text style={styles.reasonText} numberOfLines={2}>
+                              <TranslatedText style={styles.reasonText} numberOfLines={2}>
                                 {item.priorityReason}
-                              </Text>
+                              </TranslatedText>
                             </View>
                           ) : null}
 

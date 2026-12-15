@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getVerificationQueue } from '../../../../src/services/service-hub-admin';
 import { reviewProvider } from '../../../../src/services/service-hub-providers';
 import { useTranslation } from 'react-i18next';
+import { translateServiceCategory, translateServiceOption } from '../../../../src/i18n';
 export default function VerificationQueueScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -64,7 +65,7 @@ export default function VerificationQueueScreen() {
                 <View>
                   <Text variant="titleMedium" style={{ fontWeight: '700' }}>{p.name}</Text>
                   <Text variant="bodySmall" style={{ color: '#616161' }}>
-                    {isNeighbour ? t('🏡 Neighbour (Flat {{flat}})', { flat: p.flatCode || t('Resident') }) : t('👤 External Outsider ({{type}})', { type: p.accountType })}
+                    {isNeighbour ? t('🏡 Neighbour (Flat {{flat}})', { flat: p.flatCode || t('Resident') }) : t('👤 External Outsider ({{type}})', { type: translateServiceOption(p.accountType) })}
                   </Text>
                 </View>
                 <Chip compact style={{ backgroundColor: '#FFF9C4' }}>
@@ -76,7 +77,7 @@ export default function VerificationQueueScreen() {
 
               <View style={styles.infoRow}>
                 <Text variant="bodySmall" style={styles.label}>{t('Category:')}</Text>
-                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{p.categorySlug}</Text>
+                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{translateServiceCategory(p.categorySlug)}</Text>
               </View>
 
               <View style={styles.infoRow}>
@@ -94,7 +95,7 @@ export default function VerificationQueueScreen() {
               </Text>
 
               {p.optionsOffered && p.optionsOffered.length > 0 && (<View style={styles.optsWrap}>
-                  {p.optionsOffered.map((opt, i) => (<Chip key={i} compact style={{ backgroundColor: '#ECEFF1' }}>{opt}</Chip>))}
+                  {p.optionsOffered.map((opt, i) => (<Chip key={i} compact style={{ backgroundColor: '#ECEFF1' }}>{translateServiceOption(opt)}</Chip>))}
                 </View>)}
 
               <View style={styles.btnRow}>

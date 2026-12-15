@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getClusterDetails, getSuggestedVendors, markContacted, startWorkInProgress, markSolved, recordCost, recordPayment, markOutOfScope, overridePriority, checkVendorClash, } from '../../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
 import { translateIfKnown } from '../../../../../src/i18n';
+import TranslatedText from '../../../../../src/components/TranslatedText';
 export default function PresidentIssueActionScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -70,7 +71,7 @@ export default function PresidentIssueActionScreen() {
         finally {
             setLoading(false);
         }
-    }, [id]);
+    }, [id, t]);
     useEffect(() => {
         fetchDetails();
     }, [fetchDetails]);
@@ -288,7 +289,7 @@ export default function PresidentIssueActionScreen() {
             <Chip style={styles.statusChip}>{t(issue.status)}</Chip>
             <Chip style={styles.prioChip}>{t(issue.priorityLevel)} ({issue.priorityScore})</Chip>
           </View>
-          <Text style={styles.summaryTitle}>{issue.title}</Text>
+          <TranslatedText style={styles.summaryTitle}>{issue.title}</TranslatedText>
           <Text style={styles.versionTag}>{t('Version: v{{version}} (Optimistic Locking Guard)', { version: issue.version })}</Text>
         </Card.Content>
       </Card>

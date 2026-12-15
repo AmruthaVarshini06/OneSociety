@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import i18n, { hydrateLanguage, normalizeLocale, resetLanguageToDefault, setAppLanguage } from '../../src/i18n/index';
+import i18n, { hydrateLanguage, normalizeLocale, setAppLanguage } from '../../src/i18n/index';
 import { useAuthStore } from '../../src/store/auth';
 import { authService } from '../../src/services/auth';
 import { ModuleHeader } from '../../src/components/ModuleHeader';
@@ -266,8 +266,7 @@ export default function ProfileScreen() {
         catch {
         }
         finally {
-            await resetLanguageToDefault().catch(() => undefined);
-            clearAuth();
+            await clearAuth();
             setIsLoggingOut(false);
             router.replace('/(auth)/login');
         }

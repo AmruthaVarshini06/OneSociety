@@ -5,7 +5,7 @@ import { getVisitorPassByCode } from '../../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
+import { formatLocaleDateTime, translateIfKnown, translateServerMessage } from '../../../../src/i18n';
 export default function VisitorPassLinkScreen() {
     const { t } = useTranslation();
     const { code } = useLocalSearchParams();
@@ -16,7 +16,7 @@ export default function VisitorPassLinkScreen() {
         if (code) {
             getVisitorPassByCode(code)
                 .then((res) => setPass(res.data))
-                .catch((err) => setError(err.response?.data?.error || t('Pass not found or link expired.')))
+                .catch((err) => setError(err.response?.data?.error || 'PASS_NOT_FOUND'))
                 .finally(() => setLoading(false));
         }
     }, [code]);
@@ -27,10 +27,13 @@ export default function VisitorPassLinkScreen() {
       </View>);
     }
     if (error || !pass) {
+        const displayError = error && error !== 'PASS_NOT_FOUND'
+            ? translateServerMessage(error, 'Pass not found or link expired.')
+            : t('Pass not found or link expired.');
         return (<View style={styles.center}>
         <MaterialCommunityIcons name="alert-circle-outline" size={56} color="#DC2626"/>
         <Text style={styles.errorTitle}>{t('Invalid or Expired Pass')}</Text>
-        <Text style={styles.errorDesc}>{error || t('This pass could not be retrieved.')}</Text>
+        <Text style={styles.errorDesc}>{error ? displayError : t('This pass could not be retrieved.')}</Text>
       </View>);
     }
     const isExpired = new Date(pass.validUntil) < new Date();

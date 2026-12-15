@@ -30,7 +30,7 @@ export default function AdminComplaintsScreen() {
             setNotes('');
             setSelectedComplaintId(null);
             queryClient.invalidateQueries({ queryKey: ['admin-complaints-list'] });
-            Alert.alert(t('Complaint Updated'), t('Complaint has been marked {{status}}.', { status: resolutionAction.toLowerCase() }));
+            Alert.alert(t('Complaint Updated'), t('Complaint has been marked {{status}}.', { status: t(resolutionAction) }));
         },
         onError: (err) => {
             Alert.alert(t('Error'), err.response?.data?.message || err.message);

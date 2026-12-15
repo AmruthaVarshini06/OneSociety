@@ -7,6 +7,7 @@ import { getClusterDetails, reopenIssue, confirmIssueFixed } from '../../../src/
 import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleDateTime, formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 
 function safeDateStr(val, withTime = false, t) {
     if (!val)
@@ -47,7 +48,7 @@ export default function IssueDetailsScreen() {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [id]);
+    }, [id, t]);
 
     useEffect(() => {
         fetchDetails();
@@ -166,12 +167,16 @@ export default function IssueDetailsScreen() {
                 </View>
               </View>
 
-              <Text style={styles.title}>{issue.title}</Text>
+              <TranslatedText style={styles.title}>{issue.title}</TranslatedText>
 
               <View style={styles.locationRow}>
                 <MaterialCommunityIcons name="map-marker-outline" size={16} color="#64748B"/>
                 <Text style={styles.location}>
-                  {issue.location?.specificArea || t('Common Area')}
+                  {issue.location?.specificArea ? (
+                    <TranslatedText style={styles.location}>{issue.location.specificArea}</TranslatedText>
+                  ) : (
+                    t('Common Area')
+                  )}
                   {issue.location?.block ? ` • ${t('Block {{block}}', { block: issue.location.block })}` : ''}
                   {issue.location?.floor ? ` • ${t('Floor {{floor}}', { floor: issue.location.floor })}` : ''}
                 </Text>
@@ -202,7 +207,7 @@ export default function IssueDetailsScreen() {
                   <MaterialCommunityIcons name="robot-outline" size={16} color="#4338CA"/>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.reasonLabel}>{t('AI Priority Engine')}</Text>
-                    <Text style={styles.reasonContent}>{issue.priorityReason}</Text>
+                    <TranslatedText style={styles.reasonContent}>{issue.priorityReason}</TranslatedText>
                   </View>
                 </View>
               ) : null}
@@ -241,7 +246,7 @@ export default function IssueDetailsScreen() {
                       <Text style={styles.reportFlat}>{t('Flat')} {c.flatCode || t('Resident')}</Text>
                       <Text style={styles.reportDate}>{safeDateStr(c.createdAt, true, t)}</Text>
                     </View>
-                    <Text style={styles.reportDesc}>{c.description}</Text>
+                    <TranslatedText style={styles.reportDesc}>{c.description}</TranslatedText>
                   </View>
                 ))}
               </Card.Content>

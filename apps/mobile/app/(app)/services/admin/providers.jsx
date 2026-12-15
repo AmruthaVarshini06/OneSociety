@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAllAdminProviders, convertExternalToPermanent } from '../../../../src/services/service-hub-admin';
 import { reviewProvider } from '../../../../src/services/service-hub-providers';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleDate } from '../../../../src/i18n';
+import { formatLocaleDate, translateServiceCategory, translateServiceOption } from '../../../../src/i18n';
 export default function AdminAllProvidersScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -63,7 +63,7 @@ export default function AdminAllProvidersScreen() {
                 <View style={{ flex: 1 }}>
                   <Text variant="titleMedium" style={{ fontWeight: '700' }}>{p.name}</Text>
                   <Text variant="bodySmall" style={{ color: isNeighbour ? '#2E7D32' : '#1565C0' }}>
-                    {isNeighbour ? t('🏡 Neighbour (Flat {{flat}})', { flat: p.flatCode || t('Resident') }) : t('👤 External ({{type}})', { type: p.accountType })}
+                    {isNeighbour ? t('🏡 Neighbour (Flat {{flat}})', { flat: p.flatCode || t('Resident') }) : t('👤 External ({{type}})', { type: translateServiceOption(p.accountType) })}
                   </Text>
                 </View>
                 <Chip compact style={{
@@ -77,7 +77,7 @@ export default function AdminAllProvidersScreen() {
 
               <View style={styles.infoRow}>
                 <Text variant="bodySmall" style={styles.label}>{t('Category:')}</Text>
-                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{p.categorySlug}</Text>
+                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{translateServiceCategory(p.categorySlug)}</Text>
               </View>
 
               <View style={styles.infoRow}>
