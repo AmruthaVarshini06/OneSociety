@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
-import { TextInput, Text, HelperText, Snackbar, ActivityIndicator, Surface } from 'react-native-paper';
+import React, { useState, useRef } from 'react';
+import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Pressable } from 'react-native';
+import { TextInput, Text, Snackbar, ActivityIndicator, Surface } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +16,7 @@ const QUICK_PERSONAS = [
         username: 'suresh.kumar',
         pass: 'Demo@1234',
         icon: 'home-account',
-        color: '#1E3A8A',
+        color: '#1D4ED8',
         bg: '#EFF6FF',
     },
     {
@@ -25,8 +25,8 @@ const QUICK_PERSONAS = [
         username: 'ramesh.naidu',
         pass: 'Demo@1234',
         icon: 'crown',
-        color: '#6D28D9',
-        bg: '#F5F3FF',
+        color: '#4338CA',
+        bg: '#EEF2FF',
     },
     {
         label: 'Security Guard',
@@ -34,8 +34,8 @@ const QUICK_PERSONAS = [
         username: 'guard.gate1',
         pass: 'Guard@1234',
         icon: 'shield-account',
-        color: '#0369A1',
-        bg: '#F0F9FF',
+        color: '#1E3A8A',
+        bg: '#DBEAFE',
     },
     {
         label: 'Maid (Sunita)',
@@ -43,8 +43,8 @@ const QUICK_PERSONAS = [
         username: 'sunita_maid',
         pass: 'Provider#123',
         icon: 'broom',
-        color: '#D97706',
-        bg: '#FFFBEB',
+        color: '#B45309',
+        bg: '#FEF3C7',
     },
     {
         label: 'Tutor (Priya)',
@@ -53,7 +53,7 @@ const QUICK_PERSONAS = [
         pass: 'Provider#123',
         icon: 'school',
         color: '#15803D',
-        bg: '#F0FDF4',
+        bg: '#DCFCE7',
     },
     {
         label: 'Delivery Agent',
@@ -61,8 +61,8 @@ const QUICK_PERSONAS = [
         username: 'delivery.1',
         pass: 'Delivery@1',
         icon: 'truck-delivery',
-        color: '#475569',
-        bg: '#F8FAFC',
+        color: '#334155',
+        bg: '#F1F5F9',
     },
 ];
 
@@ -71,17 +71,23 @@ export default function LoginScreen() {
     const currentLang = normalizeLocale(i18n.language);
     const router = useRouter();
     const { setTokens, setUser } = useAuthStore();
+    const passwordInputRef = useRef(null);
+
     const [username, setUsername] = useState('suresh.kumar');
     const [password, setPassword] = useState('Demo@1234');
     const [passwordVisible, setPasswordVisible] = useState(false);
+    const [focusedField, setFocusedField] = useState(null);
+    const [hoveredTarget, setHoveredTarget] = useState(null);
     const [usernameError, setUsernameError] = useState('');
     const [passwordError, setPasswordError] = useState('');
+    const [formError, setFormError] = useState('');
     const [snackbarVisible, setSnackbarVisible] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
 
     const loginMutation = useMutation({
         mutationFn: () => authService.login(username, password),
         onSuccess: (data) => {
+            setFormError('');
             setTokens(data.accessToken, data.refreshToken);
             setUser(data.user);
             if (data.user.mustChangePassword) {
@@ -100,6 +106,7 @@ export default function LoginScreen() {
                 : rawMessage
                     ? translateServerMessage(rawMessage, 'login.error.invalidCredentials')
                     : t('login.error.invalidCredentials');
+            setFormError(message);
             setSnackbarMessage(message);
             setSnackbarVisible(true);
         },
@@ -138,6 +145,7 @@ export default function LoginScreen() {
     }
 
     function handleLogin() {
+        setFormError('');
         if (!validate())
             return;
         loginMutation.mutate();
@@ -148,142 +156,209 @@ export default function LoginScreen() {
         setPassword(p.pass);
         setUsernameError('');
         setPasswordError('');
+        setFormError('');
     }
+
+    const isSubmitting = loginMutation.isPending;
+    const isFormEmpty = !username.trim() || !password.trim();
+    const isSignInDisabled = isSubmitting;
 
     return (
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={styles.innerWrap}>
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 6, marginBottom: 12 }}>
-              {[
-                { code: 'en', label: 'English' },
-                { code: 'te', label: 'తెలుగు' },
-                { code: 'hi', label: 'हिंदी' },
-              ].map((lang) => {
-                const active = currentLang === lang.code;
-                return (<TouchableOpacity key={lang.code} onPress={() => setAppLanguage(lang.code)} style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 14,
-                    backgroundColor: active ? '#1565C0' : '#FFFFFF',
-                    borderWidth: 1,
-                    borderColor: active ? '#1565C0' : '#D1D5DB',
-                }}>
-                  <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? '#FFFFFF' : '#374151' }}>
-                    {lang.label}
-                  </Text>
-                </TouchableOpacity>);
-              })}
+            <View style={styles.topUtilityBar}>
+              <View style={styles.langPillGroup}>
+                {[
+                    { code: 'en', label: 'English' },
+                    { code: 'te', label: 'తెలుగు' },
+                    { code: 'hi', label: 'हिंदी' },
+                ].map((lang) => {
+                    const active = currentLang === lang.code;
+                    const hovered = hoveredTarget === `lang-${lang.code}`;
+                    return (<Pressable
+                        key={lang.code}
+                        onPress={() => setAppLanguage(lang.code)}
+                        onHoverIn={() => setHoveredTarget(`lang-${lang.code}`)}
+                        onHoverOut={() => setHoveredTarget((cur) => (cur === `lang-${lang.code}` ? null : cur))}
+                        style={({ pressed }) => [
+                            styles.langChip,
+                            active && styles.langChipActive,
+                            !active && hovered && styles.langChipHover,
+                            pressed && styles.pressedScale,
+                        ]}
+                    >
+                      <Text style={[styles.langChipText, active && styles.langChipTextActive]}>
+                        {lang.label}
+                      </Text>
+                    </Pressable>);
+                })}
+              </View>
             </View>
+
             <Surface style={styles.heroBanner} elevation={2}>
               <View style={styles.logoBadge}>
-                <MaterialCommunityIcons name="office-building" size={30} color="#FFFFFF"/>
+                <MaterialCommunityIcons name="shield-lock-outline" size={28} color="#FFFFFF"/>
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={styles.heroTextWrap}>
                 <Text variant="headlineSmall" style={styles.brandTitle}>OneSociety</Text>
                 <Text style={styles.brandSubtitle}>{t('login.brandSubtitle')}</Text>
               </View>
             </Surface>
 
             <Surface style={styles.card} elevation={2}>
-              <Text variant="titleLarge" style={styles.cardHeader}>{t('Sign In')}</Text>
-              <Text style={styles.cardSub}>{t('Sign in with your society account or choose a demo role below.')}</Text>
+              <View style={styles.cardTitleBlock}>
+                <Text variant="headlineSmall" style={styles.cardHeader}>{t('Sign In')}</Text>
+                <Text style={styles.cardSub}>{t('Sign in with your society account or choose a demo role below.')}</Text>
+              </View>
 
-              <TextInput
-                label={t('login.username')}
-                value={username}
-                onChangeText={(text) => {
-                    setUsername(text);
-                    if (usernameError)
-                        setUsernameError('');
-                }}
-                mode="outlined"
-                autoCapitalize="none"
-                autoCorrect={false}
-                outlineColor="#CBD5E1"
-                activeOutlineColor="#1E3A8A"
-                left={<TextInput.Icon icon="account"/>}
-                style={styles.input}
-                error={!!usernameError}
-                testID="username-input"
-              />
-              {!!usernameError && (
-                <HelperText type="error" visible={!!usernameError}>
-                  {usernameError}
-                </HelperText>
-              )}
+              {!!formError && (<View style={styles.formAlertBox} accessibilityRole="alert">
+                  <MaterialCommunityIcons name="alert-circle" size={20} color="#B91C1C"/>
+                  <Text style={styles.formAlertText}>{formError}</Text>
+                </View>)}
 
-              <TextInput
-                label={t('login.password')}
-                value={password}
-                onChangeText={(text) => {
-                    setPassword(text);
-                    if (passwordError)
-                        setPasswordError('');
-                }}
-                mode="outlined"
-                secureTextEntry={!passwordVisible}
-                outlineColor="#CBD5E1"
-                activeOutlineColor="#1E3A8A"
-                left={<TextInput.Icon icon="lock"/>}
-                right={<TextInput.Icon icon={passwordVisible ? 'eye-off' : 'eye'} onPress={() => setPasswordVisible(!passwordVisible)}/>}
-                style={styles.input}
-                error={!!passwordError}
-                testID="password-input"
-              />
-              {!!passwordError && (
-                <HelperText type="error" visible={!!passwordError}>
-                  {passwordError}
-                </HelperText>
-              )}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>{t('login.username')}</Text>
+                <View style={[
+                    styles.inputShell,
+                    focusedField === 'username' && styles.inputShellFocused,
+                    !!usernameError && styles.inputShellError,
+                ]}>
+                  <TextInput
+                    value={username}
+                    onChangeText={(text) => {
+                        setUsername(text);
+                        if (usernameError)
+                            setUsernameError('');
+                        if (formError)
+                            setFormError('');
+                    }}
+                    onFocus={() => setFocusedField('username')}
+                    onBlur={() => setFocusedField((cur) => (cur === 'username' ? null : cur))}
+                    onSubmitEditing={() => passwordInputRef.current?.focus()}
+                    returnKeyType="next"
+                    mode="flat"
+                    underlineColor="transparent"
+                    activeUnderlineColor="transparent"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    disabled={isSubmitting}
+                    textColor="#0F172A"
+                    placeholderTextColor="#64748B"
+                    left={<TextInput.Icon icon="account-outline" color={usernameError ? '#DC2626' : focusedField === 'username' ? '#1D4ED8' : '#475569'}/>}
+                    style={styles.input}
+                    contentStyle={styles.inputContent}
+                    error={!!usernameError}
+                    testID="username-input"
+                  />
+                </View>
+                {!!usernameError && (<View style={styles.inlineErrorRow}>
+                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#B91C1C"/>
+                    <Text style={styles.inlineErrorText}>{usernameError}</Text>
+                  </View>)}
+              </View>
 
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={loginMutation.isPending}
-                style={[styles.signInBtn, loginMutation.isPending && { opacity: 0.7 }]}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>{t('login.password')}</Text>
+                <View style={[
+                    styles.inputShell,
+                    focusedField === 'password' && styles.inputShellFocused,
+                    !!passwordError && styles.inputShellError,
+                ]}>
+                  <TextInput
+                    ref={passwordInputRef}
+                    value={password}
+                    onChangeText={(text) => {
+                        setPassword(text);
+                        if (passwordError)
+                            setPasswordError('');
+                        if (formError)
+                            setFormError('');
+                    }}
+                    onFocus={() => setFocusedField('password')}
+                    onBlur={() => setFocusedField((cur) => (cur === 'password' ? null : cur))}
+                    onSubmitEditing={handleLogin}
+                    returnKeyType="go"
+                    mode="flat"
+                    underlineColor="transparent"
+                    activeUnderlineColor="transparent"
+                    secureTextEntry={!passwordVisible}
+                    disabled={isSubmitting}
+                    textColor="#0F172A"
+                    placeholderTextColor="#64748B"
+                    left={<TextInput.Icon icon="lock-outline" color={passwordError ? '#DC2626' : focusedField === 'password' ? '#1D4ED8' : '#475569'}/>}
+                    right={<TextInput.Icon icon={passwordVisible ? 'eye-off-outline' : 'eye-outline'} color="#334155" onPress={() => setPasswordVisible(!passwordVisible)}/>}
+                    style={styles.input}
+                    contentStyle={styles.inputContent}
+                    error={!!passwordError}
+                    testID="password-input"
+                  />
+                </View>
+                {!!passwordError && (<View style={styles.inlineErrorRow}>
+                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#B91C1C"/>
+                    <Text style={styles.inlineErrorText}>{passwordError}</Text>
+                  </View>)}
+              </View>
+
+              <Pressable
+                disabled={isSignInDisabled}
                 onPress={handleLogin}
+                onHoverIn={() => setHoveredTarget('login-btn')}
+                onHoverOut={() => setHoveredTarget((cur) => (cur === 'login-btn' ? null : cur))}
+                style={({ pressed }) => [
+                    styles.signInBtn,
+                    hoveredTarget === 'login-btn' && !isSignInDisabled && styles.signInBtnHover,
+                    pressed && !isSignInDisabled && styles.signInBtnPressed,
+                    isFormEmpty && !isSubmitting && styles.signInBtnMuted,
+                    isSubmitting && styles.signInBtnDisabled,
+                ]}
                 testID="login-button"
               >
-                {loginMutation.isPending ? (
-                  <ActivityIndicator animating color="#FFFFFF" size="small"/>
-                ) : (
-                  <>
-                    <MaterialCommunityIcons name="login" size={18} color="#FFFFFF"/>
+                {isSubmitting ? (<>
+                    <ActivityIndicator animating color="#FFFFFF" size="small"/>
+                    <Text style={styles.signInBtnText}>{t('common.loading')}</Text>
+                  </>) : (<>
+                    <MaterialCommunityIcons name="login-variant" size={20} color="#FFFFFF"/>
                     <Text style={styles.signInBtnText}>{t('login.button')}</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+                  </>)}
+              </Pressable>
             </Surface>
 
             <Surface style={styles.personaSurface} elevation={1}>
               <View style={styles.personaTop}>
-                <MaterialCommunityIcons name="account-switch" size={16} color="#475569"/>
+                <MaterialCommunityIcons name="badge-account-outline" size={18} color="#334155"/>
                 <Text style={styles.personaHeader}>{t('QUICK DEMO ACCOUNTS')}</Text>
               </View>
               <View style={styles.personaGrid}>
                 {QUICK_PERSONAS.map((p) => {
                     const isSelected = username === p.username;
-                    return (
-                      <TouchableOpacity
+                    const hovered = hoveredTarget === `persona-${p.username}`;
+                    return (<Pressable
                         key={p.username}
+                        disabled={isSubmitting}
                         onPress={() => selectPersona(p)}
-                        style={[
+                        onHoverIn={() => setHoveredTarget(`persona-${p.username}`)}
+                        onHoverOut={() => setHoveredTarget((cur) => (cur === `persona-${p.username}` ? null : cur))}
+                        style={({ pressed }) => [
                             styles.personaCard,
-                            isSelected && { borderColor: p.color, backgroundColor: p.bg },
+                            hovered && !isSelected && styles.personaCardHover,
+                            isSelected && { borderColor: '#1D4ED8', backgroundColor: '#EFF6FF' },
+                            pressed && styles.pressedScale,
                         ]}
-                        activeOpacity={0.75}
-                      >
+                    >
                         <View style={[styles.personaIconBox, { backgroundColor: p.bg }]}>
-                          <MaterialCommunityIcons name={p.icon} size={18} color={p.color}/>
+                          <MaterialCommunityIcons name={p.icon} size={20} color={p.color}/>
                         </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.personaTitle, isSelected && { color: p.color }]} numberOfLines={1}>
+                        <View style={styles.personaMeta}>
+                          <Text style={[styles.personaTitle, isSelected && styles.personaTitleActive]} numberOfLines={1}>
                             {translateIfKnown(`login.persona.${p.label}`, p.label)}
                           </Text>
-                          <Text style={styles.personaRole} numberOfLines={1}>{translateIfKnown(`login.role.${p.role}`, p.role)}</Text>
+                          <Text style={styles.personaRole} numberOfLines={1}>
+                            {translateIfKnown(`login.role.${p.role}`, p.role)}
+                          </Text>
                         </View>
-                      </TouchableOpacity>
-                    );
+                        {isSelected ? (<MaterialCommunityIcons name="check-circle" size={18} color="#1D4ED8"/>) : null}
+                      </Pressable>);
                 })}
               </View>
             </Surface>
@@ -304,79 +379,188 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
     flex: { flex: 1, backgroundColor: '#F1F5F9' },
-    container: { flexGrow: 1, justifyContent: 'center', padding: 16, paddingVertical: 28 },
-    innerWrap: { width: '100%', maxWidth: 520, alignSelf: 'center', gap: 14 },
-    heroBanner: {
-        backgroundColor: '#1E3A8A',
-        borderRadius: 18,
-        padding: 18,
+    container: { flexGrow: 1, justifyContent: 'center', padding: 18, paddingVertical: 28 },
+    innerWrap: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 16 },
+    topUtilityBar: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
+    langPillGroup: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
+        backgroundColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 4,
+        gap: 4,
     },
-    logoBadge: {
-        width: 52,
-        height: 52,
-        borderRadius: 14,
-        backgroundColor: 'rgba(255,255,255,0.16)',
+    langChip: {
+        minHeight: 38,
+        paddingHorizontal: 14,
+        borderRadius: 9,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    brandTitle: { fontWeight: '900', color: '#FFFFFF' },
-    brandSubtitle: { color: '#BFDBFE', fontSize: 13, fontWeight: '500', marginTop: 2 },
+    langChipHover: {
+        backgroundColor: '#F8FAFC',
+    },
+    langChipActive: {
+        backgroundColor: '#0F172A',
+    },
+    langChipText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#334155',
+    },
+    langChipTextActive: {
+        color: '#FFFFFF',
+    },
+    heroBanner: {
+        backgroundColor: '#0F172A',
+        borderRadius: 18,
+        paddingHorizontal: 20,
+        paddingVertical: 18,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 16,
+        borderWidth: 1,
+        borderColor: '#1E293B',
+    },
+    logoBadge: {
+        width: 54,
+        height: 54,
+        borderRadius: 14,
+        backgroundColor: '#1D4ED8',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    heroTextWrap: { flex: 1 },
+    brandTitle: { fontWeight: '900', color: '#FFFFFF', letterSpacing: 0.2 },
+    brandSubtitle: { color: '#CBD5E1', fontSize: 13, fontWeight: '600', marginTop: 3, lineHeight: 18 },
     card: {
         borderRadius: 18,
         padding: 22,
         backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        gap: 8,
+        borderWidth: 1.5,
+        borderColor: '#CBD5E1',
+        gap: 16,
     },
+    cardTitleBlock: { gap: 4 },
     cardHeader: { fontWeight: '900', color: '#0F172A' },
-    cardSub: { fontSize: 13, color: '#64748B', marginBottom: 6 },
-    input: { backgroundColor: '#FFFFFF' },
-    signInBtn: {
-        marginTop: 8,
-        height: 48,
+    cardSub: { fontSize: 14, color: '#475569', lineHeight: 20 },
+    formAlertBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1.5,
+        borderColor: '#FCA5A5',
         borderRadius: 12,
-        backgroundColor: '#1E3A8A',
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+    },
+    formAlertText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#991B1B', lineHeight: 18 },
+    fieldGroup: { gap: 6 },
+    fieldLabel: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
+    inputShell: {
+        borderRadius: 12,
+        borderWidth: 2,
+        borderColor: '#CBD5E1',
+        backgroundColor: '#FFFFFF',
+        overflow: 'hidden',
+    },
+    inputShellFocused: {
+        borderColor: '#1D4ED8',
+        backgroundColor: '#F8FAFC',
+    },
+    inputShellError: {
+        borderColor: '#DC2626',
+        backgroundColor: '#FEF2F2',
+    },
+    input: {
+        backgroundColor: 'transparent',
+        height: 54,
+        fontSize: 16,
+    },
+    inputContent: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#0F172A',
+    },
+    inlineErrorRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        marginTop: 2,
+    },
+    inlineErrorText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#B91C1C',
+        flex: 1,
+    },
+    signInBtn: {
+        marginTop: 4,
+        minHeight: 54,
+        borderRadius: 12,
+        backgroundColor: '#1D4ED8',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 8,
+        gap: 10,
+        paddingHorizontal: 20,
     },
-    signInBtnText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
+    signInBtnHover: {
+        backgroundColor: '#1E40AF',
+    },
+    signInBtnPressed: {
+        backgroundColor: '#1E3A8A',
+        transform: [{ scale: 0.99 }],
+    },
+    signInBtnMuted: {
+        backgroundColor: '#475569',
+    },
+    signInBtnDisabled: {
+        backgroundColor: '#64748B',
+        opacity: 0.85,
+    },
+    signInBtnText: { fontSize: 16, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.2 },
     personaSurface: {
         backgroundColor: '#FFFFFF',
         borderRadius: 18,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        gap: 10,
+        padding: 18,
+        borderWidth: 1.5,
+        borderColor: '#CBD5E1',
+        gap: 12,
     },
-    personaTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    personaHeader: { fontSize: 11, fontWeight: '800', color: '#475569', letterSpacing: 0.7 },
-    personaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    personaTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    personaHeader: { fontSize: 12, fontWeight: '800', color: '#334155', letterSpacing: 0.8 },
+    personaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     personaCard: {
         flexGrow: 1,
-        flexBasis: '48%',
-        minWidth: 200,
+        flexBasis: '47%',
+        minWidth: 196,
+        minHeight: 58,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
         backgroundColor: '#F8FAFC',
         borderWidth: 1.5,
-        borderColor: '#E2E8F0',
+        borderColor: '#CBD5E1',
         borderRadius: 12,
-        padding: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    personaCardHover: {
+        backgroundColor: '#F1F5F9',
+        borderColor: '#94A3B8',
     },
     personaIconBox: {
-        width: 34,
-        height: 34,
+        width: 38,
+        height: 38,
         borderRadius: 10,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    personaTitle: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
-    personaRole: { fontSize: 11, color: '#64748B', marginTop: 1 },
+    personaMeta: { flex: 1 },
+    personaTitle: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
+    personaTitleActive: { color: '#1E3A8A' },
+    personaRole: { fontSize: 12, fontWeight: '600', color: '#475569', marginTop: 1 },
+    pressedScale: { opacity: 0.9 },
 });

@@ -5,7 +5,6 @@ exports.markManualVisitorExit = markManualVisitorExit;
 exports.getCurrentlyInsideManualVisitors = getCurrentlyInsideManualVisitors;
 exports.recordShiftHandover = recordShiftHandover;
 const supabase_1 = require("../../../config/supabase");
-const presence_service_1 = require("./presence.service");
 const notification_service_1 = require("../../../shared/notifications/notification.service");
 const audit_service_1 = require("../../../shared/audit/audit.service");
 async function logManualVisitor(societyId, guardUserId, dto) {
@@ -13,21 +12,7 @@ async function logManualVisitor(societyId, guardUserId, dto) {
     const guard = guardRes.rows[0];
     const guardName = guard?.full_name || guard?.username || 'Security Guard';
     const flatCode = dto.flatCode.trim();
-    const presence = await (0, presence_service_1.isFlatOccupiedNow)(societyId, flatCode);
-    let status = 'ALLOWED';
-    let deniedReason;
-    if (!presence.isAtHome) {
-        if (dto.visitorType === 'VISITOR') {
-            status = 'DENIED';
-            deniedReason = 'Nobody is at home in this flat. Entry denied.';
-        }
-        else if (dto.visitorType === 'DELIVERY') {
-            status = 'DENIED';
-            deniedReason = dto.acceptedParcelAtGate
-                ? 'Nobody at home. Delivery parcel accepted and kept at security gate.'
-                : 'Nobody at home. Delivery agent not allowed to flat.';
-        }
-    }
+    const status = 'ALLOWED';
     const insertRes = await (0, supabase_1.query)(`INSERT INTO manual_visitor_logs (
       society_id, visitor_type, visitor_name, phone, vehicle_number, 
       flat_code, purpose, delivery_company, in_time, people_count, 
@@ -53,7 +38,6 @@ async function logManualVisitor(societyId, guardUserId, dto) {
         flatCode,
         visitorName: dto.visitorName,
         status,
-        deniedReason,
     });
     const parts = flatCode.split('-');
     let residentRes;
@@ -72,12 +56,7 @@ async function logManualVisitor(societyId, guardUserId, dto) {
     }
     if (residentRes.rows.length > 0) {
         const residentUserId = residentRes.rows[0].resident_id;
-        if (status === 'DENIED') {
-            await (0, notification_service_1.sendNotification)(residentUserId, 'Visitor Attempt Denied (Nobody at Home)', `A ${dto.visitorType.toLowerCase()} ("${dto.visitorName}"${dto.deliveryCompany ? ` from ${dto.deliveryCompany}` : ''}) came for your flat while nobody was at home. ${deniedReason || ''}`, 'GATE_VISITOR_DENIED_NOBODY_HOME', logRecord.id);
-        }
-        else {
-            await (0, notification_service_1.sendNotification)(residentUserId, 'Visitor Logged at Gate', `${dto.visitorName} (${dto.visitorType.toLowerCase()}${dto.deliveryCompany ? `, ${dto.deliveryCompany}` : ''}) was logged entering for your flat.`, 'GATE_VISITOR_LOGGED', logRecord.id);
-        }
+        await (0, notification_service_1.sendNotification)(residentUserId, 'Visitor Logged at Gate', `${dto.visitorName} (${dto.visitorType.toLowerCase()}${dto.deliveryCompany ? `, ${dto.deliveryCompany}` : ''}) was logged entering for your flat.`, 'GATE_VISITOR_LOGGED', logRecord.id);
     }
     return {
         _id: logRecord.id,

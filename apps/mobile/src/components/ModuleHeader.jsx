@@ -35,31 +35,13 @@ export function ModuleHeader({ title, subtitle, showBack = true, onBack, rightAc
         }
         const roleHome = getRoleHome(user?.role);
         const cleanPath = (pathname || '').toLowerCase().replace(/\/$/, '');
-        const isModuleRoot = cleanPath === '/(app)/group-orders' ||
-            cleanPath === '/group-orders' ||
-            cleanPath === '/(app)/complaints' ||
-            cleanPath === '/complaints' ||
-            cleanPath === '/(app)/rentals' ||
-            cleanPath === '/rentals' ||
-            cleanPath === '/(app)/services' ||
-            cleanPath === '/services' ||
-            cleanPath === '/(app)/society-help' ||
-            cleanPath === '/society-help' ||
-            cleanPath === '/(app)/suppliers' ||
-            cleanPath === '/suppliers' ||
-            cleanPath === '/(app)/guard' ||
-            cleanPath === '/guard' ||
-            cleanPath === '/(app)/guard/gate-dashboard' ||
-            cleanPath === '/(app)/notifications' ||
-            cleanPath === '/notifications' ||
-            cleanPath === '/(app)/profile' ||
-            cleanPath === '/profile';
-        if (isModuleRoot) {
-            router.replace(roleHome);
-            return;
-        }
         if (router.canGoBack()) {
             router.back();
+            return;
+        }
+        const isModuleRoot = /^\/(?:\(app\)\/)?(?:group-orders|complaints|rentals|services|society-help|suppliers|guard|notifications|profile)(?:\/gate-dashboard)?$/.test(cleanPath);
+        if (isModuleRoot) {
+            router.replace(roleHome);
             return;
         }
         if (cleanPath.includes('/group-orders')) {

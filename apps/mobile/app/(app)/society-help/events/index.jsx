@@ -6,6 +6,7 @@ import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, translateIfKnown } from '../../../../src/i18n';
+import { getSecurityEventType } from '../../../../src/utils/security-events';
 export default function EventsIndexScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -35,7 +36,7 @@ export default function EventsIndexScreen() {
         }
         if (Platform.OS !== 'web') {
             try {
-                await Share.share({ message: `OneSociety Event Guest Pass (${ev.title}): ${url}`, url });
+                await Share.share({ message: `OneSociety Event Guest Pass (${translateIfKnown(ev.title, ev.title)}): ${url}`, url });
                 return;
             }
             catch {
@@ -99,9 +100,9 @@ export default function EventsIndexScreen() {
                 </Text>
               </View>
 
-              <Text style={styles.eventTitle}>{ev.title}</Text>
+              <Text style={styles.eventTitle}>{translateIfKnown(ev.title, ev.title)}</Text>
               <Text style={styles.eventType}>
-                {translateIfKnown(ev.eventType, ev.eventType)}{ev.useCommonAreas && ev.commonAreaName ? ` • 📍 ${ev.commonAreaName}` : ''}
+                {translateIfKnown(getSecurityEventType(ev.eventType), getSecurityEventType(ev.eventType))}{ev.useCommonAreas && ev.commonAreaName ? ` • 📍 ${ev.commonAreaName}` : ''}
               </Text>
 
               
@@ -176,7 +177,7 @@ export default function EventsIndexScreen() {
               </TouchableOpacity>
             </View>
             {passModalEvent ? (<>
-                <Text style={styles.modalSub}>{passModalEvent.title}</Text>
+                <Text style={styles.modalSub}>{translateIfKnown(passModalEvent.title, passModalEvent.title)}</Text>
                 <QrCodeDisplay code={passModalEvent.guestPassCode} size={180} sublabel={t('Share this single pass code with all guests for gate entry')}/>
                 <View style={styles.linkBox}>
                   <Text style={styles.linkLabel}>{t('Shareable Pass Link:')}</Text>

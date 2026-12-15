@@ -27,7 +27,6 @@ export default function GuardLayout() {
       <Stack.Screen name="scan" options={{ title: t('Scan Pass / Verify') }}/>
       <Stack.Screen name="manual-log" options={{ title: t('Visitor Notepad') }}/>
       <Stack.Screen name="currently-inside" options={{ title: t('Currently Inside') }}/>
-      <Stack.Screen name="flat-search" options={{ title: t('Check Flat Presence') }}/>
       <Stack.Screen name="events" options={{ title: t('Society Events') }}/>
       <Stack.Screen name="handover" options={{ title: t('Shift Handover') }}/>
       <Stack.Screen name="salary" options={{ title: t('My Salary Records') }}/>

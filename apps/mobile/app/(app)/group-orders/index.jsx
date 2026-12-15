@@ -9,7 +9,21 @@ import { listGroupOrders } from '../../../src/services/group-orders';
 import { useTranslation } from 'react-i18next';
 import TranslatedText from '../../../src/components/TranslatedText';
 import { translateIfKnown } from '../../../src/i18n';
-const STATUS_FILTERS = ['ALL', 'DEMAND_OPEN', 'OFFERS_OPEN', 'COMPLETED', 'CANCELLED'];
+const STATUS_FILTERS = [
+    'DEMAND_OPEN',
+    'OFFERS_OPEN',
+    'SUPPLIER_SELECTED',
+    'GROUP_ORDER_OPEN',
+    'PAYMENT_WINDOW',
+    'DELIVERY_PENDING',
+    'DISPATCHED',
+    'DELIVERING',
+    'DELIVERED',
+    'COMPLETED',
+    'CANCELLED',
+    'FAILED',
+    'ALL',
+];
 const STATUS_COLORS = {
     DEMAND_OPEN: '#1565C0',
     OFFERS_OPEN: '#7B1FA2',
@@ -17,6 +31,8 @@ const STATUS_COLORS = {
     GROUP_ORDER_OPEN: '#1B5E20',
     PAYMENT_WINDOW: '#F57F17',
     DELIVERY_PENDING: '#00695C',
+    DISPATCHED: '#0277BD',
+    DELIVERING: '#00838F',
     DELIVERED: '#2E7D32',
     COMPLETED: '#4CAF50',
     CANCELLED: '#9E9E9E',
@@ -29,6 +45,8 @@ const STATUS_LABELS = {
     GROUP_ORDER_OPEN: 'Order Open',
     PAYMENT_WINDOW: 'Payment Window',
     DELIVERY_PENDING: 'Delivery Pending',
+    DISPATCHED: 'Dispatched',
+    DELIVERING: 'Out for Delivery',
     DELIVERED: 'Delivered',
     COMPLETED: 'Completed',
     CANCELLED: 'Cancelled',
@@ -91,7 +109,7 @@ export default function GroupOrdersListScreen() {
     const { t } = useTranslation();
     const { user } = useAuthStore();
     const role = user?.role;
-    const [activeFilter, setActiveFilter] = useState('ALL');
+    const [activeFilter, setActiveFilter] = useState('DEMAND_OPEN');
     const { data, isLoading, isError, refetch, isFetching } = useQuery({
         queryKey: ['group-orders', activeFilter],
         queryFn: () => listGroupOrders(activeFilter !== 'ALL' ? { status: activeFilter } : undefined),
@@ -105,7 +123,13 @@ export default function GroupOrdersListScreen() {
       </View>);
     };
     return (<SafeAreaView style={styles.container} edges={['top']}>
-      
+      <View style={styles.intro}>
+        <Text style={styles.introTitle}>{t('Join a community bulk buy')}</Text>
+        <Text style={styles.introText}>
+          {t('Choose an open demand window to add your quantity. Live totals, minimum quantities and closing deadlines help residents decide together.')}
+        </Text>
+      </View>
+
       <FlatList horizontal data={STATUS_FILTERS} keyExtractor={(i) => i} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterList} renderItem={({ item }) => (<Chip selected={activeFilter === item} onPress={() => setActiveFilter(item)} compact style={styles.filterChip}>
             {item === 'ALL' ? t('All') : (STATUS_LABELS[item] ? t(STATUS_LABELS[item]) : item)}
           </Chip>)}/>
@@ -131,6 +155,9 @@ export default function GroupOrdersListScreen() {
 }
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f5f5f5' },
+    intro: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: '#E8F1FF', borderWidth: 1, borderColor: '#BFDBFE' },
+    introTitle: { fontWeight: '800', color: '#1E3A8A', fontSize: 15 },
+    introText: { color: '#334155', fontSize: 12, lineHeight: 18, marginTop: 4 },
     filterList: { paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
     filterChip: { marginRight: 4 },
     addRow: { paddingHorizontal: 16, paddingBottom: 8, alignItems: 'flex-end' },

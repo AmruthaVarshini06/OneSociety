@@ -50,12 +50,6 @@ export default function GateDashboardScreen() {
           <Text style={styles.actionCardTitle}>{t('Currently Inside')}</Text>
           <Text style={styles.actionCardSubtitle}>{t('1-Tap Mark Exit')}</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity style={[styles.actionCard, { backgroundColor: '#475569' }]} onPress={() => router.push('/(app)/guard/flat-search')}>
-          <MaterialCommunityIcons name="home-search" size={28} color="#FFFFFF"/>
-          <Text style={styles.actionCardTitle}>{t('Check Presence')}</Text>
-          <Text style={styles.actionCardSubtitle}>{t('Search Flat Status')}</Text>
-        </TouchableOpacity>
       </View>
 
       
@@ -96,20 +90,6 @@ export default function GateDashboardScreen() {
         </View>
       </View>
 
-      
-      {data?.alerts && data.alerts.length > 0 ? (<View style={styles.alertCard}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-            <MaterialCommunityIcons name="alert" size={20} color="#DC2626"/>
-            <Text style={styles.alertHeader}>
-              {t('Active Gate Alerts ({{count}})', { count: formatLocaleNumber(data.alerts.length, i18n.language) })}
-            </Text>
-          </View>
-          {data.alerts.map((al, idx) => (<Text key={idx} style={styles.alertItem}>
-              • {al}
-            </Text>))}
-        </View>) : null}
-
-      
       <View style={styles.streamSection}>
         <View style={styles.streamHeader}>
           <Text style={styles.streamTitle}>{t('Recent Gate Entries & Exits')}</Text>
@@ -161,7 +141,8 @@ const styles = StyleSheet.create({
     content: { padding: 16 },
     actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
     actionCard: {
-        width: '48%',
+        flexGrow: 1,
+        minWidth: '46%',
         borderRadius: 14,
         padding: 14,
         justifyContent: 'center',
@@ -208,16 +189,6 @@ const styles = StyleSheet.create({
     },
     pillNum: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 2 },
     pillLabel: { fontSize: 10, color: '#64748B', marginTop: 1, textAlign: 'center' },
-    alertCard: {
-        backgroundColor: '#FEF2F2',
-        borderRadius: 12,
-        padding: 12,
-        borderWidth: 1,
-        borderColor: '#FECACA',
-        marginBottom: 16,
-    },
-    alertHeader: { fontSize: 13, fontWeight: '800', color: '#991B1B', marginLeft: 6 },
-    alertItem: { fontSize: 12, color: '#7F1D1D', marginTop: 4, lineHeight: 16 },
     streamSection: {
         backgroundColor: '#FFFFFF',
         borderRadius: 16,

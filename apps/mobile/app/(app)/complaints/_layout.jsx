@@ -8,12 +8,12 @@ export default function ComplaintsLayout() {
     const { from } = useGlobalSearchParams();
     const pathname = usePathname();
     const handleBack = (canGoBack) => {
-        if (from === 'home' && pathname === '/complaints/new') {
-            router.replace('/(app)/home');
-            return;
-        }
         if (canGoBack || router.canGoBack()) {
             router.back();
+            return;
+        }
+        if (from === 'home' && pathname === '/complaints/new') {
+            router.replace('/(app)/home');
             return;
         }
         if (pathname !== '/complaints' && pathname.startsWith('/complaints/')) {

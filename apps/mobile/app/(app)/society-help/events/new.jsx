@@ -5,6 +5,7 @@ import { createCommunityEvent } from '../../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { SECURITY_EVENT_TYPES } from '../../../../src/utils/security-events';
 export default function NewEventScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -132,13 +133,21 @@ export default function NewEventScreen() {
 
       
       <View style={styles.formGroup}>
-        <Text style={styles.label}>{t('Event Category')}</Text>
+        <Text style={styles.label}>{t('Community Event Category')}</Text>
         <View style={styles.chipRow}>
           {['Birthday', 'Puja', 'Housewarming', 'Engagement / Wedding', 'Other'].map((cat) => (<TouchableOpacity key={cat} style={[styles.chip, eventType === cat && styles.chipActive]} onPress={() => setEventType(cat)}>
               <Text style={[styles.chipText, eventType === cat && styles.chipTextActive]}>
                 {t(cat)}
               </Text>
             </TouchableOpacity>))}
+        </View>
+        <Text style={[styles.label, styles.securityCategoryLabel]}>{t('Security & Operations')}</Text>
+        <View style={styles.chipRow}>
+            {SECURITY_EVENT_TYPES.map((cat) => (<TouchableOpacity key={cat} style={[styles.chip, eventType === cat && styles.chipActive]} onPress={() => setEventType(cat)}>
+                <Text style={[styles.chipText, eventType === cat && styles.chipTextActive]}>
+                  {t(cat)}
+                </Text>
+              </TouchableOpacity>))}
         </View>
       </View>
 
@@ -278,6 +287,7 @@ const styles = StyleSheet.create({
     chipActive: { backgroundColor: '#DBEAFE', borderColor: '#93C5FD' },
     chipText: { fontSize: 12, fontWeight: '600', color: '#475569' },
     chipTextActive: { color: '#1E40AF' },
+    securityCategoryLabel: { marginTop: 14 },
     toggleCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 12,

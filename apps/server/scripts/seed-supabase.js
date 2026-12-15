@@ -253,7 +253,9 @@ async function seedSupabase() {
     VALUES
     ($1, 'Aarav 5th Birthday Celebration', 'BIRTHDAY', CURRENT_DATE, CURRENT_DATE, '17:00', '22:30', 'D-101', 35, TRUE, TRUE, 'EVT-D101-BDAY'),
     ($1, 'Satyanarayana Swamy Puja', 'PUJA', CURRENT_DATE + 2, CURRENT_DATE + 2, '09:00', '13:00', 'A-101', 25, FALSE, FALSE, 'EVT-A101-PUJA'),
-    ($1, 'Sunday Terrace Yoga & Breakfast', 'GATHERING', CURRENT_DATE + 5, CURRENT_DATE + 5, '07:00', '09:30', 'B-202', 18, FALSE, FALSE, 'EVT-B202-YOGA');
+    ($1, 'Sunday Terrace Yoga & Breakfast', 'GATHERING', CURRENT_DATE + 5, CURRENT_DATE + 5, '07:00', '09:30', 'B-202', 18, FALSE, FALSE, 'EVT-B202-YOGA'),
+    ($1, 'Visitor Management Briefing', 'VISITOR MANAGEMENT BRIEFING', CURRENT_DATE + 1, CURRENT_DATE + 1, '08:00', '09:00', 'Common', 0, FALSE, FALSE, 'EVT-GATE-BRIEFING'),
+    ($1, 'Fire & Safety Inspection', 'FIRE & SAFETY INSPECTION', CURRENT_DATE + 3, CURRENT_DATE + 3, '10:00', '11:30', 'Common', 0, FALSE, FALSE, 'EVT-FIRE-INSPECTION');
   `, [societyId]);
     console.info('[SUPABASE SEED] Seeding Emergency Alerts...');
     await (0, supabase_1.query)(`

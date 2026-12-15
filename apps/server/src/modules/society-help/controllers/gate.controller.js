@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getMyFamilyPassHandler = getMyFamilyPassHandler;
+exports.generateResidentQrHandler = generateResidentQrHandler;
 exports.getMyPresidentPassHandler = getMyPresidentPassHandler;
 exports.getMyProviderPassHandler = getMyProviderPassHandler;
 exports.createVisitorPassHandler = createVisitorPassHandler;
@@ -9,18 +10,15 @@ exports.listMyPassesHandler = listMyPassesHandler;
 exports.revokePassHandler = revokePassHandler;
 exports.scanPassHandler = scanPassHandler;
 exports.confirmScanHandler = confirmScanHandler;
+exports.getGateScanLogsHandler = getGateScanLogsHandler;
 exports.getLiveDashboardHandler = getLiveDashboardHandler;
 exports.logManualVisitorHandler = logManualVisitorHandler;
 exports.markManualVisitorExitHandler = markManualVisitorExitHandler;
 exports.getCurrentlyInsideHandler = getCurrentlyInsideHandler;
 exports.recordHandoverHandler = recordHandoverHandler;
-exports.getPresenceStatusHandler = getPresenceStatusHandler;
-exports.updatePresenceStatusHandler = updatePresenceStatusHandler;
-exports.searchFlatPresenceHandler = searchFlatPresenceHandler;
 const supabase_1 = require("../../../config/supabase");
 const gate_pass_service_1 = require("../services/gate-pass.service");
 const manual_visitor_service_1 = require("../services/manual-visitor.service");
-const presence_service_1 = require("../services/presence.service");
 async function getMyFamilyPassHandler(req, res) {
     try {
         const user = req.user;
@@ -40,6 +38,22 @@ async function getMyFamilyPassHandler(req, res) {
     }
     catch (err) {
         res.status(500).json({ error: err.message || 'Failed to retrieve family pass.' });
+    }
+}
+async function generateResidentQrHandler(req, res) {
+    try {
+        const user = req.user;
+        if (user.role === 'guard') {
+            res.status(403).json({ error: 'Security guards cannot generate resident entry QR codes.' });
+            return;
+        }
+        const ttlSeconds = req.body?.ttlSeconds;
+        const result = await (0, gate_pass_service_1.generateResidentEntryQr)(user.societyId, user.userId, { ttlSeconds });
+        res.status(201).json(result);
+    }
+    catch (err) {
+        const status = err.statusCode || 400;
+        res.status(status).json({ error: err.message || 'Failed to generate resident QR code.' });
     }
 }
 async function getMyPresidentPassHandler(req, res) {
@@ -191,16 +205,28 @@ async function revokePassHandler(req, res) {
 async function scanPassHandler(req, res) {
     try {
         const user = req.user;
-        const { passCode } = req.body;
-        if (!passCode) {
-            res.status(400).json({ error: 'passCode is required.' });
+        const rawCode = req.body?.qrToken ?? req.body?.token ?? req.body?.passCode;
+        if (!rawCode || typeof rawCode !== 'string' || !rawCode.trim()) {
+            res.status(400).json({
+                valid: false,
+                verificationStatus: 'INVALID',
+                error: 'passCode or qrToken is required.',
+            });
             return;
         }
-        const result = await (0, gate_pass_service_1.scanPassByGuard)(passCode.trim(), user.userId, user.societyId);
+        const result = await (0, gate_pass_service_1.scanPassByGuard)(rawCode.trim(), user.userId, user.societyId);
         res.json(result);
     }
     catch (err) {
-        res.status(400).json({ error: err.message || 'Pass scan failed.' });
+        const status = err.statusCode || 400;
+        res.status(status).json({
+            valid: false,
+            verificationStatus: err.verificationStatus || 'INVALID',
+            error: err.message || 'Pass scan failed.',
+            pass: err.pass || null,
+            resident: err.resident || null,
+            alertLogged: Boolean(err.alertLogged),
+        });
     }
 }
 async function confirmScanHandler(req, res) {
@@ -208,14 +234,36 @@ async function confirmScanHandler(req, res) {
         const user = req.user;
         const { passId, direction, count, notes } = req.body;
         if (!passId || !direction || count === undefined) {
-            res.status(400).json({ error: 'passId, direction (ENTRY|EXIT), and count are required.' });
+            res.status(400).json({
+                admitted: false,
+                verificationStatus: 'INVALID',
+                error: 'passId, direction (ENTRY|EXIT), and count are required.',
+            });
             return;
         }
         const result = await (0, gate_pass_service_1.confirmPassScan)(passId, user.userId, user.societyId, direction, Number(count), notes);
         res.json(result);
     }
     catch (err) {
-        res.status(400).json({ error: err.message || 'Scan confirmation failed.' });
+        const status = err.statusCode || 400;
+        res.status(status).json({
+            admitted: false,
+            verificationStatus: err.verificationStatus || 'INVALID',
+            error: err.message || 'Scan confirmation failed.',
+            pass: err.pass || null,
+            alertLogged: Boolean(err.alertLogged),
+        });
+    }
+}
+async function getGateScanLogsHandler(req, res) {
+    try {
+        const user = req.user;
+        const { status, limit } = req.query;
+        const logs = await (0, gate_pass_service_1.getGateScanLogs)(user.societyId, typeof status === 'string' ? status : 'ALL', limit);
+        res.json({ logs });
+    }
+    catch (err) {
+        res.status(500).json({ error: err.message || 'Failed to load gate scan logs.' });
     }
 }
 async function getLiveDashboardHandler(req, res) {
@@ -293,62 +341,5 @@ async function recordHandoverHandler(req, res) {
     }
     catch (err) {
         res.status(500).json({ error: err.message || 'Failed to record shift handover.' });
-    }
-}
-async function getPresenceStatusHandler(req, res) {
-    try {
-        const user = req.user;
-        const uRes = await (0, supabase_1.query)(`SELECT u.*, f.flat_number, f.is_at_home, f.away_until, b.name as block_name 
-       FROM users u
-       LEFT JOIN flats f ON u.flat_id = f.id
-       LEFT JOIN blocks b ON f.block_id = b.id
-       WHERE u.id = $1`, [user.userId]);
-        const dbUser = uRes.rows[0];
-        if (!dbUser?.flat_id) {
-            res.status(400).json({ error: 'User is not linked to any flat.' });
-            return;
-        }
-        const flatCode = `${dbUser.block_name}-${dbUser.flat_number}`;
-        res.json({
-            flatId: dbUser.flat_id,
-            flatCode,
-            isAtHome: dbUser.is_at_home ?? true,
-            atHomeUpdatedAt: dbUser.away_until || new Date(),
-        });
-    }
-    catch (err) {
-        res.status(500).json({ error: err.message || 'Failed to fetch presence status.' });
-    }
-}
-async function updatePresenceStatusHandler(req, res) {
-    try {
-        const user = req.user;
-        const { isAtHome, awayUntil } = req.body;
-        const uRes = await (0, supabase_1.query)('SELECT flat_id FROM users WHERE id = $1', [user.userId]);
-        const dbUser = uRes.rows[0];
-        if (!dbUser?.flat_id) {
-            res.status(400).json({ error: 'User is not linked to any flat.' });
-            return;
-        }
-        const result = await (0, presence_service_1.updateFlatPresence)(user.societyId, dbUser.flat_id, user.userId, Boolean(isAtHome), awayUntil ? new Date(awayUntil) : undefined);
-        res.json(result);
-    }
-    catch (err) {
-        res.status(400).json({ error: err.message || 'Failed to update presence status.' });
-    }
-}
-async function searchFlatPresenceHandler(req, res) {
-    try {
-        const user = req.user;
-        const { flatCode } = req.query;
-        if (!flatCode || typeof flatCode !== 'string') {
-            res.status(400).json({ error: 'flatCode query param is required.' });
-            return;
-        }
-        const result = await (0, presence_service_1.searchFlatPresence)(user.societyId, flatCode);
-        res.json(result);
-    }
-    catch (err) {
-        res.status(400).json({ error: err.message || 'Failed to search flat presence.' });
     }
 }

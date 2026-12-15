@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { logManualVisitor, searchFlatPresence } from '../../../src/services/society-help';
+import { logManualVisitor } from '../../../src/services/society-help';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleDateTime, formatLocaleNumber } from '../../../src/i18n/index';
+import { formatLocaleNumber } from '../../../src/i18n/index';
 export default function GuardManualLogScreen() {
     const { t, i18n } = useTranslation();
     const router = useRouter();
@@ -18,47 +18,7 @@ export default function GuardManualLogScreen() {
     const [peopleCount, setPeopleCount] = useState(1);
     const [acceptedParcelAtGate, setAcceptedParcelAtGate] = useState(false);
     const [notes, setNotes] = useState('');
-    const [checkingPresence, setCheckingPresence] = useState(false);
-    const [flatStatus, setFlatStatus] = useState(null);
-    const [presenceAlert, setPresenceAlert] = useState(null);
     const [saving, setSaving] = useState(false);
-    const checkFlat = async (val) => {
-        const code = val.trim().toUpperCase();
-        if (!code) {
-            setFlatStatus(null);
-            setPresenceAlert(null);
-            return;
-        }
-        try {
-            setCheckingPresence(true);
-            const res = await searchFlatPresence(code);
-            if (res.data && res.data.length > 0) {
-                const item = res.data[0];
-                setFlatStatus(item.status || 'PRESENT');
-                if (item.status === 'NOT_PRESENT') {
-                    const updatedTime = item.lastUpdated
-                        ? formatLocaleDateTime(item.lastUpdated, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, i18n.language)
-                        : t('recently');
-                    setPresenceAlert(t('⚠️ NOBODY AT HOME in Flat {{code}} since {{time}}', { code, time: updatedTime }));
-                    if (visitorType === 'DELIVERY') {
-                        setAcceptedParcelAtGate(true);
-                    }
-                }
-                else {
-                    setPresenceAlert(null);
-                }
-            }
-            else {
-                setFlatStatus(null);
-                setPresenceAlert(null);
-            }
-        }
-        catch {
-        }
-        finally {
-            setCheckingPresence(false);
-        }
-    };
     const handleSave = async () => {
         if (!visitorName.trim()) {
             Alert.alert(t('Required'), t('Please enter visitor or delivery agent name.'));
@@ -67,16 +27,6 @@ export default function GuardManualLogScreen() {
         if (!flatCode.trim()) {
             Alert.alert(t('Required'), t('Please enter flat number.'));
             return;
-        }
-        if (flatStatus === 'NOT_PRESENT') {
-            if (visitorType === 'VISITOR') {
-                Alert.alert(t('Entry Denied'), t('Nobody is at home in Flat {{flatCode}}. Visitors are strictly not permitted when resident is away!', { flatCode }));
-                return;
-            }
-            else if (visitorType === 'DELIVERY' && !acceptedParcelAtGate) {
-                Alert.alert(t('Action Required'), t('Resident is away from Flat {{flatCode}}. Delivery agent cannot go up. Please toggle "Accept Parcel at Gate" to receive the parcel on behalf of resident.', { flatCode }));
-                return;
-            }
         }
         try {
             setSaving(true);
@@ -131,8 +81,6 @@ export default function GuardManualLogScreen() {
 
         <TouchableOpacity style={[styles.toggleBtn, visitorType === 'DELIVERY' && styles.toggleBtnActive]} onPress={() => {
             setVisitorType('DELIVERY');
-            if (flatStatus === 'NOT_PRESENT')
-                setAcceptedParcelAtGate(true);
         }}>
           <MaterialCommunityIcons name="moped" size={20} color={visitorType === 'DELIVERY' ? '#FFFFFF' : '#475569'}/>
           <Text style={[
@@ -172,35 +120,9 @@ export default function GuardManualLogScreen() {
 
       
       <View style={styles.formGroup}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={styles.label}>{t('Visiting Flat Number *')}</Text>
-          {checkingPresence ? (<ActivityIndicator size="small" color="#1E3A8A"/>) : flatStatus ? (<Text style={{
-                fontSize: 12,
-                fontWeight: '700',
-                color: flatStatus === 'PRESENT' ? '#16A34A' : '#DC2626',
-            }}>
-              {flatStatus === 'PRESENT' ? t('● Someone At Home') : t('● NOBODY AT HOME')}
-            </Text>) : null}
-        </View>
-        <TextInput style={styles.input} placeholder={t('e.g. A-101, B-202')} value={flatCode} onChangeText={(v) => {
-            setFlatCode(v);
-            if (v.length >= 3)
-                checkFlat(v);
-        }} onBlur={() => checkFlat(flatCode)} autoCapitalize="characters"/>
+        <Text style={styles.label}>{t('Visiting Flat Number *')}</Text>
+        <TextInput style={styles.input} placeholder={t('e.g. A-101, B-202')} value={flatCode} onChangeText={setFlatCode} autoCapitalize="characters"/>
       </View>
-
-      
-      {presenceAlert ? (<View style={styles.presenceBox}>
-          <MaterialCommunityIcons name="alert-octagon" size={24} color="#DC2626"/>
-          <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.presenceTitle}>{t('NOBODY IS AT HOME!')}</Text>
-            <Text style={styles.presenceDesc}>
-              {visitorType === 'VISITOR'
-                ? t('Entry cannot be permitted. The resident has marked nobody is at home.')
-                : t('Delivery agent CANNOT go up to the flat. Accept parcel at gate instead.')}
-            </Text>
-          </View>
-        </View>) : null}
 
       
       {visitorType === 'DELIVERY' ? (<TouchableOpacity style={[
@@ -255,18 +177,13 @@ export default function GuardManualLogScreen() {
       </View>
 
       
-      <TouchableOpacity style={[
-            styles.submitBtn,
-            flatStatus === 'NOT_PRESENT' && visitorType === 'VISITOR' && { backgroundColor: '#DC2626' },
-        ]} onPress={handleSave} disabled={saving}>
+      <TouchableOpacity style={styles.submitBtn} onPress={handleSave} disabled={saving}>
         {saving ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.submitBtnText}>
-            {flatStatus === 'NOT_PRESENT' && visitorType === 'VISITOR'
-                ? t('Block Entry (Nobody Home)')
-                : acceptedParcelAtGate
-                    ? t('Log Gate Parcel (Agent Stays at Gate)')
-                    : peopleCount > 1
-                        ? t('Allow Entry ({{count}} Persons)', { count: formatLocaleNumber(peopleCount, i18n.language) })
-                        : t('Allow Entry ({{count}} Person)', { count: formatLocaleNumber(peopleCount, i18n.language) })}
+            {acceptedParcelAtGate
+                ? t('Log Gate Parcel (Agent Stays at Gate)')
+                : peopleCount > 1
+                    ? t('Allow Entry ({{count}} Persons)', { count: formatLocaleNumber(peopleCount, i18n.language) })
+                    : t('Allow Entry ({{count}} Person)', { count: formatLocaleNumber(peopleCount, i18n.language) })}
           </Text>)}
       </TouchableOpacity>
     </ScrollView>);
@@ -317,18 +234,6 @@ const styles = StyleSheet.create({
         fontSize: 15,
         color: '#0F172A',
     },
-    presenceBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#FEF2F2',
-        borderWidth: 1.5,
-        borderColor: '#FCA5A5',
-        borderRadius: 12,
-        padding: 12,
-        marginBottom: 14,
-    },
-    presenceTitle: { fontSize: 13, fontWeight: '800', color: '#991B1B' },
-    presenceDesc: { fontSize: 12, color: '#7F1D1D', marginTop: 2 },
     gateDropCard: {
         flexDirection: 'row',
         alignItems: 'center',

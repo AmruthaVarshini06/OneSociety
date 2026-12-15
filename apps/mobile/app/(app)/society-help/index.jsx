@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, ActivityIndicator, Alert, } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { getPresenceStatus, updatePresenceStatus, getMaintenanceAccounts, getMaintenanceDues, } from '../../../src/services/society-help';
+import { getMaintenanceAccounts, getMaintenanceDues, } from '../../../src/services/society-help';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
@@ -10,16 +10,11 @@ export default function SocietyHelpIndexScreen() {
     const { t } = useTranslation();
     const router = useRouter();
     const user = useAuthStore((s) => s.user);
-    const [presence, setPresence] = useState(null);
-    const [loadingPresence, setLoadingPresence] = useState(true);
-    const [updatingPresence, setUpdatingPresence] = useState(false);
     const [pendingDue, setPendingDue] = useState(null);
     const [balanceRs, setBalanceRs] = useState(null);
     const loadData = async () => {
         try {
             if (user?.role === 'resident') {
-                const presRes = await getPresenceStatus();
-                setPresence(presRes.data);
                 const duesRes = await getMaintenanceDues();
                 const duesList = Array.isArray(duesRes.data) ? duesRes.data : (duesRes.data?.dues || []);
                 const pending = duesList.find((d) => d.status !== 'PAID');
@@ -30,52 +25,11 @@ export default function SocietyHelpIndexScreen() {
         }
         catch {
         }
-        finally {
-            setLoadingPresence(false);
-        }
     };
     useFocusEffect(useCallback(() => {
         loadData();
     }, []));
-    const handleTogglePresence = async (newVal) => {
-        try {
-            setUpdatingPresence(true);
-            const res = await updatePresenceStatus({ isAtHome: newVal });
-            setPresence(res.data);
-            Alert.alert(t('society_help.presence_updated_title', 'Presence Updated'), newVal
-                ? t('society_help.presence_home_alert', 'Flat marked as "Someone is at home". Visitors and deliveries are welcome!')
-                : t('society_help.presence_away_alert', 'Flat marked as "Nobody is at home". Visitors will be blocked at the gate.'));
-        }
-        catch (err) {
-            Alert.alert(t('common.error', 'Error'), err.response?.data?.error || t('society_help.presence_error', 'Failed to update presence.'));
-        }
-        finally {
-            setUpdatingPresence(false);
-        }
-    };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      
-      {user?.role === 'resident' && presence ? (<View style={[
-                styles.presenceCard,
-                presence.isAtHome ? styles.presenceHome : styles.presenceAway,
-            ]}>
-          <View style={styles.presenceHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.presenceTitle}>
-                {presence.isAtHome ? t('society_help.someone_home', '🏡 Someone is at home') : t('society_help.nobody_home', '🔒 Nobody is at home')}
-              </Text>
-              <Text style={styles.presenceSub}>
-                {t('society_help.flat_label', 'Flat')} {presence.flatCode} •{' '}
-                {presence.isAtHome
-                ? t('society_help.visitors_allowed', 'Visitors & deliveries allowed')
-                : t('society_help.visitors_blocked', 'Visitors blocked at gate. Parcels accepted at gate.')}
-              </Text>
-            </View>
-            {updatingPresence ? (<ActivityIndicator size="small" color="#1E3A8A"/>) : (<Switch value={presence.isAtHome} onValueChange={handleTogglePresence} trackColor={{ false: '#FECACA', true: '#BBF7D0' }} thumbColor={presence.isAtHome ? '#16A34A' : '#DC2626'}/>)}
-          </View>
-        </View>) : null}
-
-      
       {pendingDue ? (<TouchableOpacity style={styles.dueBanner} onPress={() => router.push('/(app)/society-help/maintenance/pay')}>
           <MaterialCommunityIcons name="alert-circle" size={24} color="#D97706"/>
           <View style={{ flex: 1, marginLeft: 10 }}>
@@ -135,6 +89,19 @@ export default function SocietyHelpIndexScreen() {
         <MaterialCommunityIcons name="chevron-right" size={24} color="#94A3B8"/>
       </TouchableOpacity>
 
+      {user?.role === 'resident' ? (<TouchableOpacity style={styles.pillarCard} onPress={() => router.push('/(app)/group-orders')}>
+        <View style={[styles.pillarIcon, { backgroundColor: '#DBEAFE' }]}>
+          <MaterialCommunityIcons name="cart-outline" size={26} color="#2563EB"/>
+        </View>
+        <View style={{ flex: 1, marginLeft: 14 }}>
+          <Text style={styles.pillarTitle}>{t('Group Buying & Bulk Orders')}</Text>
+          <Text style={styles.pillarDesc}>
+            {t('Join an open group order, add your quantity and follow its status through delivery.')}
+          </Text>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={24} color="#94A3B8"/>
+      </TouchableOpacity>) : null}
+
       
       {user?.role === 'president' ? (<View style={styles.presidentBox}>
           <Text style={styles.presidentBoxTitle}>{t('society_help.president_controls', 'President Controls')}</Text>
@@ -155,17 +122,6 @@ export default function SocietyHelpIndexScreen() {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F8FAFC' },
     content: { padding: 16 },
-    presenceCard: {
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1.5,
-        marginBottom: 16,
-    },
-    presenceHome: { backgroundColor: '#F0FDF4', borderColor: '#86EFAC' },
-    presenceAway: { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' },
-    presenceHeader: { flexDirection: 'row', alignItems: 'center' },
-    presenceTitle: { fontSize: 16, fontWeight: '800', color: '#1E293B' },
-    presenceSub: { fontSize: 12, color: '#64748B', marginTop: 3 },
     dueBanner: {
         flexDirection: 'row',
         alignItems: 'center',

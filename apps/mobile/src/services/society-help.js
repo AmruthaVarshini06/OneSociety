@@ -1,5 +1,6 @@
 import apiClient from '../api/client';
 export const getMyFamilyPass = () => apiClient.get('/api/v1/society-help/gate/passes/family');
+export const generateResidentQrPass = (ttlSeconds) => apiClient.post('/api/v1/society-help/gate/passes/resident-qr', { ttlSeconds });
 export const getMyPresidentPass = () => apiClient.get('/api/v1/society-help/gate/passes/president');
 export const getMyProviderPass = () => apiClient.get('/api/v1/society-help/gate/passes/provider');
 export const listMyPasses = () => apiClient.get('/api/v1/society-help/gate/passes/my-passes');
@@ -8,16 +9,12 @@ export const getVisitorPassByCode = (passCode) => apiClient.get(`/api/v1/society
 export const revokePass = (passId, reason) => apiClient.post(`/api/v1/society-help/gate/passes/${passId}/revoke`, { reason });
 export const scanPass = (passCode) => apiClient.post('/api/v1/society-help/gate/scan', { passCode });
 export const confirmScan = (data) => apiClient.post('/api/v1/society-help/gate/scan/confirm', data);
+export const getGateScanLogs = (status = 'ALL', limit = 25) => apiClient.get('/api/v1/society-help/gate/scan/logs', { params: { status, limit } });
 export const getLiveGateDashboard = () => apiClient.get('/api/v1/society-help/gate/dashboard');
 export const logManualVisitor = (data) => apiClient.post('/api/v1/society-help/gate/manual-visitor', data);
 export const markManualVisitorExit = (logId) => apiClient.post(`/api/v1/society-help/gate/manual-visitor/${logId}/exit`, {});
 export const getCurrentlyInside = () => apiClient.get('/api/v1/society-help/gate/inside');
 export const recordHandover = (data) => apiClient.post('/api/v1/society-help/gate/handover', data);
-export const getPresenceStatus = () => apiClient.get('/api/v1/society-help/gate/presence');
-export const updatePresenceStatus = (data) => apiClient.post('/api/v1/society-help/gate/presence', data);
-export const searchFlatPresence = (flatCode) => apiClient.get('/api/v1/society-help/gate/presence/search', {
-    params: { flatCode },
-});
 export const getMaintenancePlan = () => apiClient.get('/api/v1/society-help/maintenance/plan');
 export const getMaintenanceAccounts = () => apiClient.get('/api/v1/society-help/maintenance/accounts');
 export const getMaintenanceDues = (month) => apiClient.get('/api/v1/society-help/maintenance/dues', {
