@@ -9,7 +9,21 @@ const supabase_1 = require("../src/config/supabase");
 async function seedSupabase() {
     console.info('[SUPABASE SEED] Starting full society seed into Supabase...');
     console.info('[SUPABASE SEED] Cleaning existing tables...');
-    await (0, supabase_1.query)('TRUNCATE TABLE service_payments, service_reviews, service_complaints, service_chats, service_visits, service_agreements, service_requests, service_providers, rental_ratings, rental_disputes, rental_bookings, item_offers, item_requests, rental_items, group_buy_ratings, group_buy_issues, delivery_manifests, delivery_passes, commitments, demand_items, supplier_offers, suppliers, group_orders, escrow_entries, emergency_alerts, community_events, expense_queries, maintenance_ledgers, maintenance_dues, manual_visitor_logs, gate_events, qr_passes, vendors, complaints, issue_clusters, notifications, users, flats, blocks, societies CASCADE;');
+    const tblRes = await (0, supabase_1.query)(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`);
+    const existingTables = new Set(tblRes.rows.map(r => r.table_name));
+    const candidateTables = [
+        'service_payments', 'service_reviews', 'service_complaints', 'service_chats', 'service_visits',
+        'service_agreements', 'service_requests', 'service_providers', 'rental_ratings', 'rental_disputes',
+        'rental_bookings', 'item_offers', 'item_requests', 'rental_items', 'group_buy_ratings',
+        'group_buy_issues', 'delivery_manifests', 'delivery_passes', 'commitments', 'demand_items',
+        'supplier_offers', 'suppliers', 'group_orders', 'escrow_entries', 'emergency_alerts',
+        'community_events', 'expense_queries', 'maintenance_ledgers', 'maintenance_dues',
+        'manual_visitor_logs', 'gate_events', 'qr_passes', 'vendors', 'complaints',
+        'issue_clusters', 'notifications', 'users', 'flats', 'blocks', 'societies',
+    ].filter(t => existingTables.has(t));
+    if (candidateTables.length > 0) {
+        await (0, supabase_1.query)(`TRUNCATE TABLE ${candidateTables.join(', ')} CASCADE;`);
+    }
     console.info('[SUPABASE SEED] Creating society: Green Valley Apartments...');
     const socRes = await (0, supabase_1.query)(`
     INSERT INTO societies (name, address, city, pincode)
@@ -33,8 +47,8 @@ async function seedSupabase() {
             const isHome = !nobodyHomeFlats.has(code);
             const floor = parseInt(num[0], 10);
             const fRes = await (0, supabase_1.query)(`
-        INSERT INTO flats (society_id, block_id, number, flat_number, floor, is_at_home)
-        VALUES ($1, $2, $3, $3, $4, $5)
+        INSERT INTO flats (society_id, block_id, number, floor, is_at_home)
+        VALUES ($1, $2, $3, $4, $5)
         RETURNING id;
       `, [societyId, blockIds[b], num, floor, isHome]);
             flatIds[code] = fRes.rows[0].id;
@@ -122,10 +136,10 @@ async function seedSupabase() {
     `, [p.u, providerHash, p.role, societyId, p.flat ? (flatIds[p.flat] || null) : null]);
         userIds[p.u] = res.rows[0].id;
         const profRes = await (0, supabase_1.query)(`
-      INSERT INTO service_providers (society_id, user_id, account_type, name, phone, category, status, hourly_rate_paise, daily_rate_paise, monthly_rate_paise, experience_years)
-      VALUES ($1, $2, $3, $4, '9849012345', $5, 'VERIFIED', 25000, 150000, 350000, $6)
+      INSERT INTO service_providers (society_id, user_id, account_type, name, phone, category, status, hourly_rate_paise, daily_rate_paise, monthly_rate_paise)
+      VALUES ($1, $2, $3, $4, '9849012345', $5, 'VERIFIED', 25000, 150000, 350000)
       RETURNING id;
-    `, [societyId, userIds[p.u], p.role === 'provider_internal' ? 'INTERNAL' : 'EXTERNAL', p.u.replace('_', ' ').toUpperCase(), p.cat, p.exp]);
+    `, [societyId, userIds[p.u], p.role === 'provider_internal' ? 'INTERNAL' : 'EXTERNAL', p.u.replace('_', ' ').toUpperCase(), p.cat]);
         providerProfileIds[p.u] = profRes.rows[0].id;
     }
     const extraSuppliers = [
@@ -144,10 +158,10 @@ async function seedSupabase() {
         if (suppRes.rows[0]) {
             userIds[s.u] = suppRes.rows[0].id;
             const sRow = await (0, supabase_1.query)(`
-        INSERT INTO suppliers (user_id, society_id, business_name, contact_name, phone, gst_number, gstin, gst_verified, verification_status, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8, $8)
+        INSERT INTO suppliers (business_name, contact_name, phone, gstin, status)
+        VALUES ($1, $2, $3, $4, $5)
         RETURNING id;
-      `, [suppRes.rows[0].id, societyId, s.biz, s.contact, s.phone, s.gst, s.gstV, s.status]);
+      `, [s.biz, s.contact, s.phone, s.gst, s.status]);
             supplierIds[s.u] = sRow.rows[0].id;
         }
     }
@@ -264,7 +278,9 @@ async function seedSupabase() {
     ($1, 'C-102', $5, 'RESOLVED', 'Gas smell checked in corridor - false alarm cleared', $3, NOW() - INTERVAL '1 day');
   `, [societyId, userIds['suresh.kumar'], userIds['guard.gate1'], userIds['priya.sharma'], userIds['divya.menon']]);
     console.info('[SUPABASE SEED] Seeding ServiceHub Requests, Agreements & Visits...');
-    const sr1 = await (0, supabase_1.query)(`
+    let sr1 = { rows: [{ id: null }, { id: null }] };
+    if (existingTables.has('service_requests')) {
+        sr1 = await (0, supabase_1.query)(`
     INSERT INTO service_requests (society_id, seeker_id, provider_user_id, provider_profile_id, flat_code, category, work_type, status, details, scheduled_date, expires_at)
     VALUES
     ($1, $2, $3, $4, 'A-102', 'Domestic Help (Permanent)', 'PERMANENT', 'ACTIVE', 'Morning cleaning and utensil washing at 8 AM daily.', CURRENT_DATE, NOW() + INTERVAL '1 day'),
@@ -272,6 +288,7 @@ async function seedSupabase() {
     ($1, $2, $8, $9, 'A-102', 'School Tuition (Classes 1-10)', 'PERMANENT', 'PENDING', 'Class 7 Mathematics & Science evening tuition.', CURRENT_DATE + 2, NOW() + INTERVAL '1 day')
     RETURNING id;
   `, [societyId, userIds['suresh.kumar'], userIds['sunita_maid'], providerProfileIds['sunita_maid'], userIds['priya.sharma'], userIds['suresh_repair'], providerProfileIds['suresh_repair'], userIds['priya_a202'], providerProfileIds['priya_a202']]);
+    }
     const ag1 = await (0, supabase_1.query)(`
     INSERT INTO service_agreements (society_id, seeker_id, provider_user_id, flat_code, category, rate_paise, frequency, status, schedule)
     VALUES
@@ -286,7 +303,8 @@ async function seedSupabase() {
     ($1, $2, $3, 'A-102', CURRENT_DATE - 1, '{"from":"08:00","to":"09:30"}'::jsonb, 'COMPLETED'),
     ($4, $5, $6, 'B-202', CURRENT_DATE + 1, '{"from":"11:00","to":"12:00"}'::jsonb, 'SCHEDULED');
   `, [ag1.rows[0].id, userIds['suresh.kumar'], userIds['sunita_maid'], ag1.rows[1].id, userIds['priya.sharma'], userIds['suresh_repair']]);
-    await (0, supabase_1.query)(`
+    if (existingTables.has('service_reviews') && sr1.rows[0]?.id) {
+        await (0, supabase_1.query)(`
     INSERT INTO service_reviews (society_id, agreement_id, request_id, seeker_id, provider_profile_id, provider_user_id, review_type, overall_rating, punctuality_rating, quality_rating, behaviour_rating, comment, would_hire_again)
     VALUES
     ($1, $2, $3, $4, $5, $6, 'MID_SERVICE', 4.8, 5, 4.7, 5, 'Very punctual and thorough with daily kitchen cleaning.', TRUE),
@@ -300,6 +318,7 @@ async function seedSupabase() {
     ($1, $7, $8, $12, $21, $22, 'FINAL', 4.5, 4.5, 4.6, 4.5, 'Quick evening help for leaking balcony tap.', TRUE),
     ($1, $7, $8, $9, $23, $24, 'FINAL', 4.8, 4.9, 4.8, 4.8, 'Structured Class 9 Physics & Maths coaching with weekly tests.', TRUE);
   `, [societyId, ag1.rows[0].id, sr1.rows[0].id, userIds['suresh.kumar'], providerProfileIds['sunita_maid'], userIds['sunita_maid'], ag1.rows[1].id, sr1.rows[1].id, userIds['priya.sharma'], providerProfileIds['suresh_repair'], userIds['suresh_repair'], userIds['divya.menon'], providerProfileIds['lakshmi_maid'], userIds['lakshmi_maid'], providerProfileIds['priya_a202'], userIds['priya_a202'], providerProfileIds['karthik_c201'], userIds['karthik_c201'], providerProfileIds['ramesh_plumber'], userIds['ramesh_plumber'], providerProfileIds['vikram_b102'], userIds['vikram_b102'], providerProfileIds['meera_tutor'], userIds['meera_tutor']]);
+    }
     console.info('[SUPABASE SEED] Seeding Share & Rent Items, Bookings & Requests...');
     const rentalRows = await (0, supabase_1.query)(`
     INSERT INTO rental_items (society_id, owner_id, flat_id, name, category, description, photos, age_years, condition, hourly_rate_paise, daily_rate_paise, safe_deposit_paise, ai_verified, is_available, status)
@@ -316,20 +335,22 @@ async function seedSupabase() {
     ($1, $7, $3, $8, $5, $9, 'PENDING', 'DAILY', 1, 60000, 60000, 300000, 360000, NOW() + INTERVAL '1 day', NOW() + INTERVAL '2 days'),
     ($1, $10, $11, $12, $13, $14, 'COMPLETED', 'HOURLY', 3, 3000, 9000, 50000, 59000, NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days' + INTERVAL '3 hours');
   `, [societyId, rentalRows.rows[0].id, userIds['suresh.kumar'], userIds['vijay.reddy'], flatIds['A-102'], flatIds['A-201'], rentalRows.rows[1].id, userIds['priya.sharma'], flatIds['B-202'], rentalRows.rows[2].id, userIds['divya.menon'], userIds['rajan.pillai'], flatIds['C-102'], flatIds['B-101']]);
-    await (0, supabase_1.query)(`
+    if (existingTables.has('item_requests')) {
+        await (0, supabase_1.query)(`
     INSERT INTO item_requests (society_id, requester_id, flat_id, category, name, description, needed_date, status, budget_paise)
     VALUES
     ($1, $2, $3, 'HOME', 'Garment Steam Iron', 'Need a handheld steamer for 2 days for a family wedding.', CURRENT_DATE + 1, 'OPEN', 15000),
     ($1, $4, $5, 'ELECTRONICS', 'DSLR Camera Tripod', 'Looking for a sturdy 5ft tripod for weekend photoshoot.', CURRENT_DATE + 3, 'OPEN', 25000),
     ($1, $6, $7, 'TOOLS', 'Car Vacuum Cleaner', 'Need 12V car vacuum for 2 hours on Sunday morning.', CURRENT_DATE + 4, 'OPEN', 10000);
   `, [societyId, userIds['suresh.kumar'], flatIds['A-102'], userIds['priya.sharma'], flatIds['B-202'], userIds['divya.menon'], flatIds['C-102']]);
+    }
     console.info('[SUPABASE SEED] Seeding Group Orders, Offers & Commitments...');
     const goRows = await (0, supabase_1.query)(`
-    INSERT INTO group_orders (society_id, title, category, description, unit_name, status, demand_close_at, offers_close_at, payment_close_at, pricing_tiers, selected_supplier_id, selected_tier_price_paise, total_demanded_quantity, minimum_quantity)
+    INSERT INTO group_orders (society_id, title, category, description, unit_name, status, demand_close_at, offers_close_at, payment_close_at, pricing_tiers, selected_supplier_id, selected_tier_price_paise, total_demanded_quantity)
     VALUES
-    ($1, 'Organic Sona Masoori Rice (25kg Bag)', 'GROCERY', 'Direct-from-mill aged Sona Masoori rice from Nalgonda.', '25kg Bag', 'DEMAND_OPEN', NOW() + INTERVAL '2 days', NOW() + INTERVAL '4 days', NOW() + INTERVAL '6 days', '[{"minQty":10,"pricePaise":135000},{"minQty":20,"pricePaise":125000}]'::jsonb, NULL, NULL, 12, 10),
-    ($1, 'Cold-Pressed Groundnut Oil (5L Tin)', 'GROCERY', 'Wood-pressed pure groundnut cooking oil without preservatives.', '5L Tin', 'OFFERS_OPEN', NOW() - INTERVAL '1 hour', NOW() + INTERVAL '2 days', NOW() + INTERVAL '4 days', '[{"minQty":15,"pricePaise":95000}]'::jsonb, NULL, NULL, 18, 10),
-    ($1, 'Farm Fresh Alphonso Mangoes (5kg Box)', 'FRUITS', 'Naturally ripened Ratnagiri Alphonso mangoes, Grade A.', '5kg Box', 'DELIVERY_PENDING', NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 day', '[{"minQty":10,"pricePaise":75000}]'::jsonb, $2, 75000, 22, 10)
+    ($1, 'Organic Sona Masoori Rice (25kg Bag)', 'GROCERY', 'Direct-from-mill aged Sona Masoori rice from Nalgonda.', '25kg Bag', 'DEMAND_OPEN', NOW() + INTERVAL '2 days', NOW() + INTERVAL '4 days', NOW() + INTERVAL '6 days', '[{"minQty":10,"pricePaise":135000},{"minQty":20,"pricePaise":125000}]'::jsonb, NULL, NULL, 12),
+    ($1, 'Cold-Pressed Groundnut Oil (5L Tin)', 'GROCERY', 'Wood-pressed pure groundnut cooking oil without preservatives.', '5L Tin', 'OFFERS_OPEN', NOW() - INTERVAL '1 hour', NOW() + INTERVAL '2 days', NOW() + INTERVAL '4 days', '[{"minQty":15,"pricePaise":95000}]'::jsonb, NULL, NULL, 18),
+    ($1, 'Farm Fresh Alphonso Mangoes (5kg Box)', 'FRUITS', 'Naturally ripened Ratnagiri Alphonso mangoes, Grade A.', '5kg Box', 'DELIVERY_PENDING', NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 day', NOW() + INTERVAL '1 day', '[{"minQty":10,"pricePaise":75000}]'::jsonb, $2, 75000, 22)
     RETURNING id;
   `, [societyId, supplierIds['supplier.fresh']]);
     await (0, supabase_1.query)(`
@@ -340,27 +361,29 @@ async function seedSupabase() {
     ($6, $2, $3, 2),
     ($7, $2, $3, 2);
   `, [goRows.rows[0].id, flatIds['A-102'], userIds['suresh.kumar'], flatIds['B-202'], userIds['priya.sharma'], goRows.rows[1].id, goRows.rows[2].id]);
-    await (0, supabase_1.query)(`
+    if (existingTables.has('supplier_offers')) {
+        await (0, supabase_1.query)(`
     INSERT INTO supplier_offers (group_order_id, supplier_id, society_id, tiers, delivery_days, note, status)
     VALUES
     ($1, $2, $3, '[{"minQty":10,"pricePaise":94000},{"minQty":20,"pricePaise":89000}]'::jsonb, 2, 'Fresh batch pressed this week, free gate unloading.', 'SUBMITTED'),
     ($1, $4, $3, '[{"minQty":10,"pricePaise":96000},{"minQty":20,"pricePaise":91000}]'::jsonb, 1, 'Same-day delivery available.', 'SUBMITTED'),
     ($5, $2, $3, '[{"minQty":10,"pricePaise":75000}]'::jsonb, 1, 'Delivered in cushioned crates.', 'ACCEPTED');
   `, [goRows.rows[1].id, supplierIds['supplier.fresh'], societyId, supplierIds['supplier.dairy'], goRows.rows[2].id]);
+    }
     const commRes = await (0, supabase_1.query)(`
-    INSERT INTO commitments (group_order_id, flat_id, user_id, quantity, price_per_unit_paise, total_amount_paise, status, payment_method, receipt_number, paid_at)
+    INSERT INTO commitments (group_order_id, flat_id, user_id, quantity, total_amount_paise, status, payment_method, receipt_number)
     VALUES
-    ($1, $2, $3, 2, 75000, 150000, 'PAID', 'UPI', 'GO-REC-2026-001', NOW()),
-    ($1, $4, $5, 1, 75000, 75000, 'PAID', 'UPI', 'GO-REC-2026-002', NOW()),
-    ($1, $6, $7, 3, 75000, 225000, 'PENDING', NULL, NULL, NULL)
+    ($1, $2, $3, 2, 150000, 'PAID', 'UPI', 'GO-REC-2026-001'),
+    ($1, $4, $5, 1, 75000, 'PAID', 'UPI', 'GO-REC-2026-002'),
+    ($1, $6, $7, 3, 225000, 'PENDING', NULL, NULL)
     RETURNING id;
   `, [goRows.rows[2].id, flatIds['A-102'], userIds['suresh.kumar'], flatIds['B-202'], userIds['priya.sharma'], flatIds['C-102'], userIds['divya.menon']]);
     await (0, supabase_1.query)(`
-    INSERT INTO delivery_passes (group_order_id, society_id, flat_id, resident_user_id, commitment_id, qr_token, status, delivery_type, package_count, otp_code, expires_at)
+    INSERT INTO delivery_passes (group_order_id, flat_id, qr_token, status)
     VALUES
-    ($1, $2, $3, $4, $5, 'GO-PICKUP-A102-001', 'ACTIVE', 'GATE_PICKUP', 2, '4829', NOW() + INTERVAL '2 days'),
-    ($1, $2, $6, $7, $8, 'GO-PICKUP-B202-002', 'ACTIVE', 'GATE_PICKUP', 1, '7391', NOW() + INTERVAL '2 days');
-  `, [goRows.rows[2].id, societyId, flatIds['A-102'], userIds['suresh.kumar'], commRes.rows[0].id, flatIds['B-202'], userIds['priya.sharma'], commRes.rows[1].id]);
+    ($1, $2, 'GO-PICKUP-A102-001', 'ACTIVE'),
+    ($1, $3, 'GO-PICKUP-B202-002', 'ACTIVE');
+  `, [goRows.rows[2].id, flatIds['A-102'], flatIds['B-202']]);
     console.info('[SUPABASE SEED] Seeding Notifications...');
     await (0, supabase_1.query)(`
     INSERT INTO notifications (user_id, society_id, title, body, type, reference_id, is_read, data)
