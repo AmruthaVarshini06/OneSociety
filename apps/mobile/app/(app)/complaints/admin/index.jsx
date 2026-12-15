@@ -3,7 +3,9 @@ import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from '
 import { Text, Card, Chip, Button, SegmentedButtons, ActivityIndicator, Divider, } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { getPresidentDashboard, getComplaintsFeed, getBatchingSuggestions, } from '../../../../src/services/complaints';
+import { useTranslation } from 'react-i18next';
 export default function PresidentComplaintsCenter() {
+    const { t } = useTranslation();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -58,11 +60,11 @@ export default function PresidentComplaintsCenter() {
         .filter(i => i.status === 'NEW' || i.status === 'REOPENED')
         .sort((a, b) => b.priorityScore - a.priorityScore);
     const kanbanColumns = [
-        { key: 'NEW', label: 'New Reports', color: '#6366F1' },
-        { key: 'CONTACTED', label: 'Contacted', color: '#0284C7' },
-        { key: 'IN_PROGRESS', label: 'In Progress', color: '#D97706' },
-        { key: 'SOLVED', label: 'Solved (Awaiting Cost)', color: '#16A34A' },
-        { key: 'REOPENED', label: 'Reopened', color: '#DC2626' },
+        { key: 'NEW', label: t('New Reports'), color: '#6366F1' },
+        { key: 'CONTACTED', label: t('Contacted'), color: '#0284C7' },
+        { key: 'IN_PROGRESS', label: t('In Progress'), color: '#D97706' },
+        { key: 'SOLVED', label: t('Solved (Awaiting Cost)'), color: '#16A34A' },
+        { key: 'REOPENED', label: t('Reopened'), color: '#DC2626' },
     ];
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
       
@@ -70,7 +72,7 @@ export default function PresidentComplaintsCenter() {
           <Card style={[styles.metricCard, { backgroundColor: '#EFF6FF' }]} mode="contained">
             <Card.Content>
               <Text style={styles.metricVal}>{metrics.totalIssuesCount || 0}</Text>
-              <Text style={styles.metricLabel}>Total Issues</Text>
+              <Text style={styles.metricLabel}>{t('Total Issues')}</Text>
             </Card.Content>
           </Card>
 
@@ -85,23 +87,23 @@ export default function PresidentComplaintsCenter() {
             ]}>
                 {metrics.pastTargetTimeCount || 0}
               </Text>
-              <Text style={styles.metricLabel}>SLA Breached</Text>
+              <Text style={styles.metricLabel}>{t('SLA Breached')}</Text>
             </Card.Content>
           </Card>
 
           <Card style={[styles.metricCard, { backgroundColor: '#F0FDF4' }]} mode="contained">
             <Card.Content>
               <Text style={styles.metricVal}>
-                Rs. {Math.round((metrics.totalSpentThisMonthPaise || 0) / 100).toLocaleString()}
+                {t('Rs.')} {Math.round((metrics.totalSpentThisMonthPaise || 0) / 100).toLocaleString()}
               </Text>
-              <Text style={styles.metricLabel}>Spent This Month</Text>
+              <Text style={styles.metricLabel}>{t('Spent This Month')}</Text>
             </Card.Content>
           </Card>
 
           <Card style={[styles.metricCard, { backgroundColor: '#FAF5FF' }]} mode="contained">
             <Card.Content>
               <Text style={styles.metricVal}>{metrics.avgSolvingTimeDays || 0}d</Text>
-              <Text style={styles.metricLabel}>Avg Resolve Time</Text>
+              <Text style={styles.metricLabel}>{t('Avg Resolve Time')}</Text>
             </Card.Content>
           </Card>
         </View>)}
@@ -109,26 +111,26 @@ export default function PresidentComplaintsCenter() {
       
       <View style={styles.navRow}>
         <Button mode="outlined" icon="account-hard-hat" style={styles.navBtn} onPress={() => router.push('/(app)/complaints/admin/vendors')}>
-          Local Vendors
+          {t('Local Vendors')}
         </Button>
         <Button mode="outlined" icon="chart-bar" style={styles.navBtn} onPress={() => router.push('/(app)/complaints/admin/reports')}>
-          Reports & Audits
+          {t('Reports & Audits')}
         </Button>
       </View>
 
       
       <SegmentedButtons value={viewTab} onValueChange={v => setViewTab(v)} buttons={[
-            { value: 'queue', label: `Priority Queue (${priorityQueueIssues.length})` },
-            { value: 'kanban', label: 'Kanban Board' },
-            { value: 'batching', label: `Batching (${batchingSuggestions.length})` },
+            { value: 'queue', label: t('Priority Queue ({{count}})', { count: priorityQueueIssues.length }) },
+            { value: 'kanban', label: t('Kanban Board') },
+            { value: 'batching', label: t('Batching ({{count}})', { count: batchingSuggestions.length }) },
         ]} style={styles.segButtons}/>
 
       
       {viewTab === 'queue' && (<View style={styles.tabContent}>
-          <Text style={styles.tabHeader}>🚨 Needs Action (Highest Score First)</Text>
+          <Text style={styles.tabHeader}>{t('🚨 Needs Action (Highest Score First)')}</Text>
           {priorityQueueIssues.length === 0 ? (<Card style={styles.emptyCard} mode="contained">
               <Card.Content style={styles.emptyContent}>
-                <Text style={styles.emptyText}>🎉 No pending issues need action!</Text>
+                <Text style={styles.emptyText}>{t('🎉 No pending issues need action!')}</Text>
               </Card.Content>
             </Card>) : (priorityQueueIssues.map(item => (<TouchableOpacity key={item._id} onPress={() => router.push(`/(app)/complaints/admin/action/${item._id}`)}>
                 <Card style={styles.queueCard} mode="elevated">
@@ -136,24 +138,24 @@ export default function PresidentComplaintsCenter() {
                     <View style={styles.queueHeader}>
                       <View style={styles.idGroup}>
                         <Text style={styles.queueId}>#{item.clusterNumber}</Text>
-                        <Chip style={styles.statusChip} compact>{item.status}</Chip>
+                        <Chip style={styles.statusChip} compact>{t(item.status)}</Chip>
                       </View>
                       <Chip style={[styles.priorityChip, { backgroundColor: getPriorityColor(item.priorityLevel) + '22' }]} textStyle={{ color: getPriorityColor(item.priorityLevel), fontWeight: '700' }} compact>
-                        {item.priorityLevel} ({item.priorityScore})
+                        {t(item.priorityLevel)} ({item.priorityScore})
                       </Chip>
                     </View>
 
                     <Text style={styles.queueTitle}>{item.title}</Text>
-                    <Text style={styles.queueLocation}>📍 {item.location?.specificArea} ({item.location?.block || 'Society'})</Text>
+                    <Text style={styles.queueLocation}>📍 {item.location?.specificArea} ({item.location?.block || t('Society')})</Text>
 
                     {item.priorityReason && (<Text style={styles.queueReason}>🤖 {item.priorityReason}</Text>)}
 
                     <Divider style={styles.queueDivider}/>
 
                     <View style={styles.queueFooter}>
-                      <Text style={styles.reportCountText}>👥 {item.reportCount} reports</Text>
+                      <Text style={styles.reportCountText}>👥 {t('{{count}} reports', { count: item.reportCount })}</Text>
                       <Button mode="contained" compact onPress={() => router.push(`/(app)/complaints/admin/action/${item._id}`)}>
-                        Take Action
+                        {t('Take Action')}
                       </Button>
                     </View>
                   </Card.Content>
@@ -177,12 +179,12 @@ export default function PresidentComplaintsCenter() {
                         <View style={styles.kanbanCardHeader}>
                           <Text style={styles.kanbanId}>#{c.clusterNumber}</Text>
                           <Text style={[styles.kanbanPrio, { color: getPriorityColor(c.priorityLevel) }]}>
-                            {c.priorityLevel}
+                            {t(c.priorityLevel)}
                           </Text>
                         </View>
                         <Text style={styles.kanbanTitle} numberOfLines={2}>{c.title}</Text>
                         <Text style={styles.kanbanLocation} numberOfLines={1}>📍 {c.location?.specificArea}</Text>
-                        <Text style={styles.kanbanReports}>👥 {c.reportCount} reports</Text>
+                        <Text style={styles.kanbanReports}>👥 {t('{{count}} reports', { count: c.reportCount })}</Text>
                       </Card.Content>
                     </Card>
                   </TouchableOpacity>))}
@@ -192,27 +194,27 @@ export default function PresidentComplaintsCenter() {
 
       
       {viewTab === 'batching' && (<View style={styles.tabContent}>
-          <Text style={styles.tabHeader}>💡 Work Order Batching Suggestions</Text>
+          <Text style={styles.tabHeader}>{t('💡 Work Order Batching Suggestions')}</Text>
           <Text style={styles.tabSubHeader}>
-            Multiple open issues require the same trade. Contact one vendor for all to save costs and visits.
+            {t('Multiple open issues require the same trade. Contact one vendor for all to save costs and visits.')}
           </Text>
 
           {batchingSuggestions.length === 0 ? (<Card style={styles.emptyCard} mode="contained">
               <Card.Content style={styles.emptyContent}>
-                <Text style={styles.emptyText}>No matching multi-issue trades right now.</Text>
+                <Text style={styles.emptyText}>{t('No matching multi-issue trades right now.')}</Text>
               </Card.Content>
             </Card>) : (batchingSuggestions.map((b, idx) => (<Card key={idx} style={styles.batchCard} mode="elevated">
                 <Card.Content>
                   <View style={styles.batchHeader}>
-                    <Text style={styles.batchTrade}>🛠️ Trade: {b.trade}</Text>
-                    <Chip style={styles.batchChip} compact>{b.count} open issues</Chip>
+                    <Text style={styles.batchTrade}>{t('🛠️ Trade: {{trade}}', { trade: b.trade })}</Text>
+                    <Chip style={styles.batchChip} compact>{t('{{count}} open issues', { count: b.count })}</Chip>
                   </View>
 
-                  <Text style={styles.batchSub}>Open issues in this trade:</Text>
-                  {b.titles.map((t, i) => (<Text key={i} style={styles.batchItem}>• {t}</Text>))}
+                  <Text style={styles.batchSub}>{t('Open issues in this trade:')}</Text>
+                  {b.titles.map((titleItem, i) => (<Text key={i} style={styles.batchItem}>• {titleItem}</Text>))}
 
                   {b.suggestedVendorNames && b.suggestedVendorNames.length > 0 && (<Text style={styles.batchVendors}>
-                      Suggested vendors: {b.suggestedVendorNames.join(', ')}
+                      {t('Suggested vendors: {{vendors}}', { vendors: b.suggestedVendorNames.join(', ') })}
                     </Text>)}
                 </Card.Content>
               </Card>)))}

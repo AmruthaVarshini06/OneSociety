@@ -4,12 +4,14 @@ import { Text, Button, Card, Chip, ActivityIndicator, Divider, TextInput, Modal,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getCommitmentSummary, openOrder, openPaymentWindow, closePaymentWindow, } from '../../../src/services/commitments';
 function formatPaise(paise) {
     return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 }
 export default function GroupOrderCommitmentsScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -31,10 +33,10 @@ export default function GroupOrderCommitmentsScreen() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
             queryClient.invalidateQueries({ queryKey: ['commitments-summary', id] });
-            Alert.alert('Order Opened', `Created ${data.commitmentsCount} commitments from demand pooling.`);
+            Alert.alert(t('Order Opened'), t('Created {{count}} commitments from demand pooling.', { count: data.commitmentsCount }));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to open order');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to open order'));
         },
     });
     const openPaymentMutation = useMutation({
@@ -43,10 +45,10 @@ export default function GroupOrderCommitmentsScreen() {
             setHoursModalVisible(false);
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
             queryClient.invalidateQueries({ queryKey: ['commitments-summary', id] });
-            Alert.alert('Success', 'Payment window is now OPEN.');
+            Alert.alert(t('Success'), t('Payment window is now OPEN.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to open payment window');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to open payment window'));
         },
     });
     const closePaymentMutation = useMutation({
@@ -54,23 +56,23 @@ export default function GroupOrderCommitmentsScreen() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
             queryClient.invalidateQueries({ queryKey: ['commitments-summary', id] });
-            Alert.alert('Success', 'Payment window closed. Orders reconciled.');
+            Alert.alert(t('Success'), t('Payment window closed. Orders reconciled.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to close payment window');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to close payment window'));
         },
     });
     if (isOrderLoading || isSummaryLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading commitments...</Text>
+        <Text style={styles.subtext}>{t('Loading commitments...')}</Text>
       </SafeAreaView>);
     }
     if (isError || !order || !summary) {
         return (<SafeAreaView style={styles.center}>
-        <Text style={styles.errorText}>Failed to load commitments summary.</Text>
+        <Text style={styles.errorText}>{t('Failed to load commitments summary.')}</Text>
         <Button mode="outlined" onPress={() => refetch()} style={{ marginTop: 16 }}>
-          Retry
+          {t('Retry')}
         </Button>
       </SafeAreaView>);
     }
@@ -94,33 +96,33 @@ export default function GroupOrderCommitmentsScreen() {
             <View style={styles.statsGrid}>
               <View style={styles.statBox}>
                 <Text style={styles.statNumber}>{counts.paid}</Text>
-                <Text style={styles.statLabel}>Paid</Text>
+                <Text style={styles.statLabel}>{t('Paid')}</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={styles.statNumber}>{counts.pending}</Text>
-                <Text style={styles.statLabel}>Pending</Text>
+                <Text style={styles.statLabel}>{t('Pending')}</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={styles.statNumber}>{counts.cancelled}</Text>
-                <Text style={styles.statLabel}>Cancelled</Text>
+                <Text style={styles.statLabel}>{t('Cancelled')}</Text>
               </View>
               <View style={styles.statBox}>
                 <Text style={styles.statNumber}>{counts.refunded}</Text>
-                <Text style={styles.statLabel}>Refunded</Text>
+                <Text style={styles.statLabel}>{t('Refunded')}</Text>
               </View>
             </View>
 
             <Divider style={styles.divider}/>
 
             <View style={styles.row}>
-              <Text style={styles.label}>Paid Units Collected:</Text>
+              <Text style={styles.label}>{t('Paid Units Collected:')}</Text>
               <Text style={styles.value}>
-                {totalPaidUnits} / {order.minimumQuantity} min required
+                {t('{{paid}} / {{min}} min required', { paid: totalPaidUnits, min: order.minimumQuantity })}
               </Text>
             </View>
 
             <View style={styles.row}>
-              <Text style={styles.label}>Total Escrow Collected:</Text>
+              <Text style={styles.label}>{t('Total Escrow Collected:')}</Text>
               <Text style={[styles.value, { color: '#1B5E20' }]}>
                 {formatPaise(totalPaidPaise)}
               </Text>
@@ -132,14 +134,13 @@ export default function GroupOrderCommitmentsScreen() {
         {order.status === 'SUPPLIER_SELECTED' && (<Card style={[styles.card, { backgroundColor: '#E8F5E9' }]}>
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: 'bold', color: '#2E7D32' }}>
-                Ready to Open Order
+                {t('Ready to Open Order')}
               </Text>
               <Text style={[styles.subtext, { marginTop: 4, marginBottom: 12 }]}>
-                Supplier is selected. Opening order locks the bulk tier price for all residents
-                and prepares commitments.
+                {t('Supplier is selected. Opening order locks the bulk tier price for all residents and prepares commitments.')}
               </Text>
               <Button mode="contained" style={{ backgroundColor: '#2E7D32' }} loading={openOrderMutation.isPending} onPress={() => openOrderMutation.mutate()}>
-                Open Order for Commitments
+                {t('Open Order for Commitments')}
               </Button>
             </Card.Content>
           </Card>)}
@@ -147,13 +148,13 @@ export default function GroupOrderCommitmentsScreen() {
         {order.status === 'GROUP_ORDER_OPEN' && (<Card style={[styles.card, { backgroundColor: '#FFF9C4' }]}>
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: 'bold', color: '#F57F17' }}>
-                Ready for Payment
+                {t('Ready for Payment')}
               </Text>
               <Text style={[styles.subtext, { marginTop: 4, marginBottom: 12 }]}>
-                Order is open. Open payment window to notify residents to pay into escrow.
+                {t('Order is open. Open payment window to notify residents to pay into escrow.')}
               </Text>
               <Button mode="contained" style={{ backgroundColor: '#F57F17' }} onPress={() => setHoursModalVisible(true)}>
-                Open Payment Window
+                {t('Open Payment Window')}
               </Button>
             </Card.Content>
           </Card>)}
@@ -161,32 +162,31 @@ export default function GroupOrderCommitmentsScreen() {
         {order.status === 'PAYMENT_WINDOW' && (<Card style={[styles.card, { backgroundColor: '#E1F5FE' }]}>
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: 'bold', color: '#0277BD' }}>
-                Payment Window Active
+                {t('Payment Window Active')}
               </Text>
               <Text style={[styles.subtext, { marginTop: 4, marginBottom: 12 }]}>
-                Residents are completing payments. You can close the window early once paid
-                commitments meet requirements.
+                {t('Residents are completing payments. You can close the window early once paid commitments meet requirements.')}
               </Text>
               <Button mode="contained" style={{ backgroundColor: '#C62828' }} loading={closePaymentMutation.isPending} onPress={() => {
-                Alert.alert('Close Payment Window?', 'This will cancel all unpaid commitments and transition to delivery if minimum units are reached.', [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Close Now', onPress: () => closePaymentMutation.mutate() },
+                Alert.alert(t('Close Payment Window?'), t('This will cancel all unpaid commitments and transition to delivery if minimum units are reached.'), [
+                    { text: t('Cancel'), style: 'cancel' },
+                    { text: t('Close Now'), onPress: () => closePaymentMutation.mutate() },
                 ]);
             }}>
-                Close Payment Window Now
+                {t('Close Payment Window Now')}
               </Button>
             </Card.Content>
           </Card>)}
 
         
         <Text variant="titleMedium" style={styles.sectionHeader}>
-          Resident Commitments ({commitments.length})
+          {t('Resident Commitments ({{count}})', { count: commitments.length })}
         </Text>
 
         {commitments.length === 0 ? (<Card style={styles.card}>
             <Card.Content>
               <Text style={[styles.subtext, { textAlign: 'center' }]}>
-                No commitments generated yet.
+                {t('No commitments generated yet.')}
               </Text>
             </Card.Content>
           </Card>) : (commitments.map((c) => {
@@ -195,7 +195,7 @@ export default function GroupOrderCommitmentsScreen() {
                 <Card.Content>
                   <View style={styles.row}>
                     <Text variant="titleSmall" style={{ fontWeight: 'bold' }}>
-                      Flat {c.flatNumber}
+                      {t('Flat {{flatNumber}}', { flatNumber: c.flatNumber })}
                     </Text>
                     <Chip style={{
                     backgroundColor: isPaid ? '#E8F5E9' : '#FFF9C4',
@@ -208,7 +208,7 @@ export default function GroupOrderCommitmentsScreen() {
                       {c.status}
                     </Chip>
                   </View>
-                  <Text style={styles.subtext}>Resident: {c.residentName}</Text>
+                  <Text style={styles.subtext}>{t('Resident: {{name}}', { name: c.residentName })}</Text>
                   <View style={[styles.row, { marginTop: 6 }]}>
                     <Text style={styles.subtext}>
                       {c.quantityWanted} {order.unit}s @ {formatPaise(c.pricePerUnit)}
@@ -224,18 +224,18 @@ export default function GroupOrderCommitmentsScreen() {
       <Portal>
         <Modal visible={hoursModalVisible} onDismiss={() => setHoursModalVisible(false)} contentContainerStyle={styles.modalContent}>
           <Text variant="titleMedium" style={{ fontWeight: 'bold', marginBottom: 12 }}>
-            Open Payment Window
+            {t('Open Payment Window')}
           </Text>
           <Text style={[styles.subtext, { marginBottom: 16 }]}>
-            Specify how many hours residents have to complete payment into escrow:
+            {t('Specify how many hours residents have to complete payment into escrow:')}
           </Text>
-          <TextInput label="Duration in hours" value={paymentHours} onChangeText={setPaymentHours} keyboardType="number-pad" mode="outlined" style={{ marginBottom: 16 }}/>
+          <TextInput label={t('Duration in hours')} value={paymentHours} onChangeText={setPaymentHours} keyboardType="number-pad" mode="outlined" style={{ marginBottom: 16 }}/>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
             <Button mode="text" onPress={() => setHoursModalVisible(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button mode="contained" loading={openPaymentMutation.isPending} onPress={() => openPaymentMutation.mutate()}>
-              Confirm & Open
+              {t('Confirm & Open')}
             </Button>
           </View>
         </Modal>

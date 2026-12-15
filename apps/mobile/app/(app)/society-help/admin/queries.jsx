@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Activi
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getMaintenanceAccounts, getExpenseQueries, replyExpenseQuery, } from '../../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 export default function PresidentQueriesScreen() {
+    const { t } = useTranslation();
     const [entriesWithQueries, setEntriesWithQueries] = useState([]);
     const [loading, setLoading] = useState(true);
     const [replyTextMap, setReplyTextMap] = useState({});
@@ -40,27 +42,27 @@ export default function PresidentQueriesScreen() {
     const handleReply = async (queryId) => {
         const answer = replyTextMap[queryId]?.trim();
         if (!answer) {
-            Alert.alert('Required', 'Please type a reply message.');
+            Alert.alert(t('Required'), t('Please type a reply message.'));
             return;
         }
         try {
             setReplyingId(queryId);
             await replyExpenseQuery(queryId, answer);
-            Alert.alert('Reply Sent', 'Your reply is now published publicly on this expense.');
+            Alert.alert(t('Reply Sent'), t('Your reply is now published publicly on this expense.'));
             setReplyTextMap((prev) => ({ ...prev, [queryId]: '' }));
             loadData();
         }
         catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to send reply.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to send reply.'));
         }
         finally {
             setReplyingId(null);
         }
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Resident Expense Inquiries</Text>
+      <Text style={styles.title}>{t('Resident Expense Inquiries')}</Text>
       <Text style={styles.subtitle}>
-        Provide transparent official answers to resident questions regarding society expenditures.
+        {t('Provide transparent official answers to resident questions regarding society expenditures.')}
       </Text>
 
       {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 40 }}/>) : entriesWithQueries.length > 0 ? (entriesWithQueries.map(({ entry, queries }) => (<View key={entry._id} style={styles.entryCard}>
@@ -76,25 +78,25 @@ export default function PresidentQueriesScreen() {
             {queries.map((q) => {
                 const isReplying = replyingId === q._id;
                 return (<View key={q._id} style={styles.qBox}>
-                  <Text style={styles.qText}>❓ Question: {q.question}</Text>
+                  <Text style={styles.qText}>{t('❓ Question:')} {q.question}</Text>
                   <Text style={styles.qMeta}>
-                    Asked on {new Date(q.createdAt).toLocaleDateString()}
+                    {t('Asked on {{date}}', { date: new Date(q.createdAt).toLocaleDateString() })}
                   </Text>
 
                   {q.answer ? (<View style={styles.aBox}>
-                      <Text style={styles.aText}>🛡️ President Official Reply:</Text>
+                      <Text style={styles.aText}>{t('🛡️ President Official Reply:')}</Text>
                       <Text style={styles.aBody}>{q.answer}</Text>
                     </View>) : (<View style={styles.replyForm}>
-                      <TextInput style={styles.replyInput} placeholder="Type official reply to resident..." value={replyTextMap[q._id] || ''} onChangeText={(v) => setReplyTextMap((prev) => ({ ...prev, [q._id]: v }))} multiline/>
+                      <TextInput style={styles.replyInput} placeholder={t('Type official reply to resident...')} value={replyTextMap[q._id] || ''} onChangeText={(v) => setReplyTextMap((prev) => ({ ...prev, [q._id]: v }))} multiline/>
                       <TouchableOpacity style={styles.replyBtn} onPress={() => handleReply(q._id)} disabled={isReplying}>
-                        {isReplying ? (<ActivityIndicator color="#FFFFFF" size="small"/>) : (<Text style={styles.replyBtnText}>Publish Reply</Text>)}
+                        {isReplying ? (<ActivityIndicator color="#FFFFFF" size="small"/>) : (<Text style={styles.replyBtnText}>{t('Publish Reply')}</Text>)}
                       </TouchableOpacity>
                     </View>)}
                 </View>);
             })}
           </View>))) : (<View style={styles.emptyCard}>
           <MaterialCommunityIcons name="comment-check" size={48} color="#16A34A"/>
-          <Text style={styles.emptyText}>No pending resident questions!</Text>
+          <Text style={styles.emptyText}>{t('No pending resident questions!')}</Text>
         </View>)}
     </ScrollView>);
 }

@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS users (
     flat_id UUID REFERENCES flats(id) ON DELETE SET NULL,
     must_change_password BOOLEAN DEFAULT FALSE,
     preferred_language VARCHAR(10) DEFAULT 'en',
+    push_token TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );

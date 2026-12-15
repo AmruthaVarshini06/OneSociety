@@ -4,11 +4,13 @@ import { Text, Button, Card, Chip, ActivityIndicator, TextInput, Portal, Modal, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { listIssues, supplierRespondIssue } from '../../../src/services/disputes';
 function formatPaise(paise) {
     return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 }
 export default function SupplierIssuesScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const queryClient = useQueryClient();
     const [activeIssue, setActiveIssue] = useState(null);
@@ -29,36 +31,36 @@ export default function SupplierIssuesScreen() {
         onSuccess: () => {
             setModalVisible(false);
             queryClient.invalidateQueries({ queryKey: ['order-issues', id] });
-            Alert.alert('Response Submitted', 'Your response has been recorded.');
+            Alert.alert(t('Response Submitted'), t('Your response has been recorded.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to respond');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to respond'));
         },
     });
     if (isLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading issues...</Text>
+        <Text style={styles.subtext}>{t('Loading issues...')}</Text>
       </SafeAreaView>);
     }
     if (isError) {
         return (<SafeAreaView style={styles.center}>
-        <Text style={styles.errorText}>Failed to load disputes.</Text>
+        <Text style={styles.errorText}>{t('Failed to load disputes.')}</Text>
         <Button mode="outlined" onPress={() => refetch()} style={{ marginTop: 16 }}>
-          Retry
+          {t('Retry')}
         </Button>
       </SafeAreaView>);
     }
     return (<SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text variant="titleMedium" style={styles.headerTitle}>
-          Resident Delivery Issues ({issues.length})
+          {t('Resident Delivery Issues ({{count}})', { count: issues.length })}
         </Text>
 
         {issues.length === 0 ? (<Card style={styles.card}>
             <Card.Content>
               <Text style={[styles.subtext, { textAlign: 'center' }]}>
-                No issues reported by residents for this order.
+                {t('No issues reported by residents for this order.')}
               </Text>
             </Card.Content>
           </Card>) : (issues.map((iss) => {
@@ -67,7 +69,7 @@ export default function SupplierIssuesScreen() {
                 <Card.Content>
                   <View style={styles.row}>
                     <Text variant="titleSmall" style={{ fontWeight: 'bold' }}>
-                      Flat {iss.flatLabel} ({iss.residentName})
+                      {t('Flat {{flatLabel}} ({{residentName}})', { flatLabel: iss.flatLabel, residentName: iss.residentName })}
                     </Text>
                     <Chip style={{
                     backgroundColor: iss.status === 'RESOLVED_REFUND'
@@ -82,10 +84,10 @@ export default function SupplierIssuesScreen() {
                   </View>
 
                   <Text style={[styles.subtext, { marginTop: 4 }]}>
-                    Type: <Text style={{ fontWeight: 'bold' }}>{iss.issueType.replace('_', ' ')}</Text>
+                    {t('Type:')} <Text style={{ fontWeight: 'bold' }}>{iss.issueType.replace('_', ' ')}</Text>
                   </Text>
                   <Text style={styles.subtext}>
-                    Quantity: {iss.item.quantity} | Potential Refund: {formatPaise(iss.refundAmountPaise)}
+                    {t('Quantity: {{qty}} | Potential Refund: {{amount}}', { qty: iss.item.quantity, amount: formatPaise(iss.refundAmountPaise) })}
                   </Text>
                   <Text style={[styles.subtext, { marginTop: 4, fontStyle: 'italic' }]}>
                     "{iss.description}"
@@ -93,27 +95,27 @@ export default function SupplierIssuesScreen() {
 
                   {iss.supplierResponse && (<View style={styles.responseBox}>
                       <Text style={{ fontWeight: 'bold', fontSize: 12 }}>
-                        Your Response: {iss.supplierResponse.action}
+                        {t('Your Response: {{action}}', { action: iss.supplierResponse.action })}
                       </Text>
-                      {iss.supplierResponse.note && (<Text style={styles.subtext}>Note: {iss.supplierResponse.note}</Text>)}
+                      {iss.supplierResponse.note && (<Text style={styles.subtext}>{t('Note: {{note}}', { note: iss.supplierResponse.note })}</Text>)}
                     </View>)}
 
                   {isOpen && (<View style={styles.actionsRow}>
                       <Button mode="contained" style={styles.refundBtn} onPress={() => {
                         setActiveIssue(iss);
                         setResponseAction('REFUND');
-                        setResponseNote(`Refund approved for ${iss.item.quantity} item(s)`);
+                        setResponseNote(t('Refund approved for {{qty}} item(s)', { qty: iss.item.quantity }));
                         setModalVisible(true);
                     }}>
-                        Approve Refund
+                        {t('Approve Refund')}
                       </Button>
                       <Button mode="outlined" onPress={() => {
                         setActiveIssue(iss);
                         setResponseAction('REPLACEMENT');
-                        setResponseNote('Will provide replacement within 2 days');
+                        setResponseNote(t('Will provide replacement within 2 days'));
                         setModalVisible(true);
                     }}>
-                        Offer Replacement
+                        {t('Offer Replacement')}
                       </Button>
                     </View>)}
                 </Card.Content>
@@ -125,23 +127,23 @@ export default function SupplierIssuesScreen() {
       <Portal>
         <Modal visible={modalVisible} onDismiss={() => setModalVisible(false)} contentContainerStyle={styles.modalContent}>
           <Text variant="titleMedium" style={{ fontWeight: 'bold', marginBottom: 12 }}>
-            Respond to Issue: Flat {activeIssue?.flatLabel}
+            {t('Respond to Issue: Flat {{flatLabel}}', { flatLabel: activeIssue?.flatLabel })}
           </Text>
           <Text style={[styles.subtext, { marginBottom: 12 }]}>
-            Action:{' '}
+            {t('Action:')}{' '}
             <Text style={{ fontWeight: 'bold', color: responseAction === 'REFUND' ? '#2E7D32' : '#1565C0' }}>
               {responseAction}
             </Text>
             {responseAction === 'REFUND' &&
-            ` (${formatPaise(activeIssue?.refundAmountPaise ?? 0)} will be returned from escrow)`}
+            t(' ({{amount}} will be returned from escrow)', { amount: formatPaise(activeIssue?.refundAmountPaise ?? 0) })}
           </Text>
-          <TextInput label="Resolution Note / Message to Resident" value={responseNote} onChangeText={setResponseNote} mode="outlined" multiline numberOfLines={2} style={{ marginBottom: 16 }}/>
+          <TextInput label={t('Resolution Note / Message to Resident')} value={responseNote} onChangeText={setResponseNote} mode="outlined" multiline numberOfLines={2} style={{ marginBottom: 16 }}/>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
             <Button mode="text" onPress={() => setModalVisible(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button mode="contained" loading={respondMutation.isPending} onPress={() => respondMutation.mutate()}>
-              Confirm
+              {t('Confirm')}
             </Button>
           </View>
         </Modal>

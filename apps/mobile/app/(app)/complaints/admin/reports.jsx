@@ -2,7 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { Text, Card, Chip, ActivityIndicator, } from 'react-native-paper';
 import { getPresidentReports } from '../../../../src/services/complaints';
+import { useTranslation } from 'react-i18next';
 export default function ComplaintsReportsScreen() {
+    const { t } = useTranslation();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [reports, setReports] = useState(null);
@@ -37,14 +39,14 @@ export default function ComplaintsReportsScreen() {
         <Card style={[styles.kpiCard, { backgroundColor: '#EFF6FF' }]} mode="contained">
           <Card.Content>
             <Text style={styles.kpiVal}>{reports.reopenRatePercent}%</Text>
-            <Text style={styles.kpiLabel}>Reopen Rate</Text>
+            <Text style={styles.kpiLabel}>{t('Reopen Rate')}</Text>
           </Card.Content>
         </Card>
 
         <Card style={[styles.kpiCard, { backgroundColor: '#F0FDF4' }]} mode="contained">
           <Card.Content>
             <Text style={styles.kpiVal}>{reports.repeatProblemAreas?.length || 0}</Text>
-            <Text style={styles.kpiLabel}>Repeat Areas</Text>
+            <Text style={styles.kpiLabel}>{t('Repeat Areas')}</Text>
           </Card.Content>
         </Card>
       </View>
@@ -52,16 +54,16 @@ export default function ComplaintsReportsScreen() {
       
       <Card style={styles.sectionCard} mode="elevated">
         <Card.Content>
-          <Text style={styles.sectionTitle}>🔁 Repeat Problem Areas</Text>
-          <Text style={styles.sectionSub}>Areas with multiple reports needing structural fixes:</Text>
+          <Text style={styles.sectionTitle}>{t('🔁 Repeat Problem Areas')}</Text>
+          <Text style={styles.sectionSub}>{t('Areas with multiple reports needing structural fixes:')}</Text>
 
-          {reports.repeatProblemAreas?.length === 0 ? (<Text style={styles.emptyText}>No repeat hotspot areas detected.</Text>) : (reports.repeatProblemAreas?.map((item, idx) => (<View key={idx} style={styles.repeatItem}>
+          {reports.repeatProblemAreas?.length === 0 ? (<Text style={styles.emptyText}>{t('No repeat hotspot areas detected.')}</Text>) : (reports.repeatProblemAreas?.map((item, idx) => (<View key={idx} style={styles.repeatItem}>
                 <View style={styles.repeatLeft}>
                   <Text style={styles.repeatArea}>📍 {item.area}</Text>
-                  <Text style={styles.repeatCat}>Category: {item.category}</Text>
+                  <Text style={styles.repeatCat}>{t('Category: {{category}}', { category: t(item.category) })}</Text>
                 </View>
                 <Chip style={styles.repeatBadge} compact>
-                  {item.count} reports
+                  {t('{{count}} reports', { count: item.count })}
                 </Chip>
               </View>)))}
         </Card.Content>
@@ -70,10 +72,10 @@ export default function ComplaintsReportsScreen() {
       
       <Card style={styles.sectionCard} mode="elevated">
         <Card.Content>
-          <Text style={styles.sectionTitle}>💰 Repair Spending by Category</Text>
-          {Object.keys(reports.spendingByCategory || {}).length === 0 ? (<Text style={styles.emptyText}>No repair expenses recorded yet.</Text>) : (Object.entries(reports.spendingByCategory).map(([cat, paise], idx) => (<View key={idx} style={styles.spendRow}>
-                <Text style={styles.spendCat}>{cat}</Text>
-                <Text style={styles.spendVal}>Rs. {Math.round(paise / 100).toLocaleString()}</Text>
+          <Text style={styles.sectionTitle}>{t('💰 Repair Spending by Category')}</Text>
+          {Object.keys(reports.spendingByCategory || {}).length === 0 ? (<Text style={styles.emptyText}>{t('No repair expenses recorded yet.')}</Text>) : (Object.entries(reports.spendingByCategory).map(([cat, paise], idx) => (<View key={idx} style={styles.spendRow}>
+                <Text style={styles.spendCat}>{t(cat)}</Text>
+                <Text style={styles.spendVal}>{t('Rs.')} {Math.round(paise / 100).toLocaleString()}</Text>
               </View>)))}
         </Card.Content>
       </Card>
@@ -81,9 +83,9 @@ export default function ComplaintsReportsScreen() {
       
       <Card style={styles.sectionCard} mode="elevated">
         <Card.Content>
-          <Text style={styles.sectionTitle}>📊 Issues by Category</Text>
+          <Text style={styles.sectionTitle}>{t('📊 Issues by Category')}</Text>
           {Object.entries(reports.byCategory || {}).map(([cat, count], idx) => (<View key={idx} style={styles.statRow}>
-              <Text style={styles.statLabel}>{cat}</Text>
+              <Text style={styles.statLabel}>{t(cat)}</Text>
               <Chip style={styles.statChip} compact>{count}</Chip>
             </View>))}
         </Card.Content>
@@ -92,11 +94,11 @@ export default function ComplaintsReportsScreen() {
       
       <Card style={styles.sectionCard} mode="elevated">
         <Card.Content>
-          <Text style={styles.sectionTitle}>🏢 Issues by Block</Text>
+          <Text style={styles.sectionTitle}>{t('🏢 Issues by Block')}</Text>
           <View style={styles.blockGrid}>
             {Object.entries(reports.byBlock || {}).map(([block, count], idx) => (<View key={idx} style={styles.blockItem}>
-                <Text style={styles.blockName}>Block {block}</Text>
-                <Text style={styles.blockCount}>{count} issues</Text>
+                <Text style={styles.blockName}>{t('Block {{block}}', { block })}</Text>
+                <Text style={styles.blockCount}>{t('{{count}} issues', { count })}</Text>
               </View>))}
           </View>
         </Card.Content>
@@ -105,16 +107,16 @@ export default function ComplaintsReportsScreen() {
       
       <Card style={styles.sectionCard} mode="elevated">
         <Card.Content>
-          <Text style={styles.sectionTitle}>🛠️ Vendor Performance Audit</Text>
-          {reports.vendorPerformance?.length === 0 ? (<Text style={styles.emptyText}>No vendor jobs completed yet.</Text>) : (reports.vendorPerformance?.map((v, idx) => (<View key={idx} style={styles.vendorAuditRow}>
+          <Text style={styles.sectionTitle}>{t('🛠️ Vendor Performance Audit')}</Text>
+          {reports.vendorPerformance?.length === 0 ? (<Text style={styles.emptyText}>{t('No vendor jobs completed yet.')}</Text>) : (reports.vendorPerformance?.map((v, idx) => (<View key={idx} style={styles.vendorAuditRow}>
                 <View>
                   <Text style={styles.vendorAuditName}>{v.vendor}</Text>
                   <Text style={styles.vendorAuditStats}>
-                    Avg resolution: {v.avgDaysToSolve}d • Reopen rate: {v.reopenRate}%
+                    {t('Avg resolution: {{days}}d • Reopen rate: {{rate}}%', { days: v.avgDaysToSolve, rate: v.reopenRate })}
                   </Text>
                 </View>
                 <Chip style={styles.vendorJobsBadge} compact>
-                  {v.jobs} jobs
+                  {t('{{count}} jobs', { count: v.jobs })}
                 </Chip>
               </View>)))}
         </Card.Content>

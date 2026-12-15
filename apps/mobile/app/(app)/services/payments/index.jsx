@@ -3,7 +3,9 @@ import { StyleSheet, ScrollView, View, Alert, RefreshControl } from 'react-nativ
 import { Card, Text, Button, Chip, SegmentedButtons, Dialog, Portal, TextInput, ActivityIndicator } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSeekerPayments, recordPayment } from '../../../../src/services/service-hub-payments';
+import { useTranslation } from 'react-i18next';
 export default function SeekerPaymentsScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState('ALL');
     const [payDialogVisible, setPayDialogVisible] = useState(false);
@@ -28,12 +30,12 @@ export default function SeekerPaymentsScreen() {
             setOfflineRef('');
             setSelectedPayment(null);
             queryClient.invalidateQueries({ queryKey: ['seeker-payments'] });
-            Alert.alert('Payment Recorded', paymentMode === 'IN_APP'
-                ? 'Payment successful and confirmed in-app.'
-                : 'Payment recorded. The provider has been notified to confirm receipt.');
+            Alert.alert(t('Payment Recorded'), paymentMode === 'IN_APP'
+                ? t('Payment successful and confirmed in-app.')
+                : t('Payment recorded. The provider has been notified to confirm receipt.'));
         },
         onError: (err) => {
-            Alert.alert('Payment Error', err.response?.data?.message || err.message);
+            Alert.alert(t('Payment Error'), err.response?.data?.message || err.message);
         },
     });
     const filtered = payments.filter((p) => {
@@ -45,24 +47,24 @@ export default function SeekerPaymentsScreen() {
     });
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>Service Payments</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('Service Payments')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Pay providers strictly within their specified expected payment window
+          {t('Pay providers strictly within their specified expected payment window')}
         </Text>
       </View>
 
       <SegmentedButtons value={filter} onValueChange={(v) => setFilter(v)} buttons={[
-            { value: 'ALL', label: 'All' },
-            { value: 'PENDING', label: 'Due / Pending' },
-            { value: 'CONFIRMED', label: 'Paid' },
-            { value: 'OVERDUE', label: 'Overdue' },
+            { value: 'ALL', label: t('All') },
+            { value: 'PENDING', label: t('Due / Pending') },
+            { value: 'CONFIRMED', label: t('Paid') },
+            { value: 'OVERDUE', label: t('Overdue') },
         ]} style={styles.seg}/>
 
       {isLoading && <ActivityIndicator animating={true} style={{ marginTop: 20 }}/>}
 
       {!isLoading && filtered.length === 0 && (<Card style={styles.emptyCard} mode="outlined">
           <Card.Content style={{ alignItems: 'center', paddingVertical: 24 }}>
-            <Text variant="bodyMedium" style={{ color: '#757575' }}>No payments found in this category.</Text>
+            <Text variant="bodyMedium" style={{ color: '#757575' }}>{t('No payments found in this category.')}</Text>
           </Card.Content>
         </Card>)}
 
@@ -83,16 +85,16 @@ export default function SeekerPaymentsScreen() {
                     isPending && { backgroundColor: '#FFF9C4' },
                     isWaitingConfirm && { backgroundColor: '#E1F5FE' },
                 ]}>
-                  {p.status.replace(/_/g, ' ')}
+                  {t(p.status.replace(/_/g, ' '))}
                 </Chip>
               </View>
 
               {p.cycleMonth && (<Text variant="labelSmall" style={{ color: '#616161' }}>
-                  Billing Cycle: {p.cycleMonth}
+                  {t('Billing Cycle: {{month}}', { month: p.cycleMonth })}
                 </Text>)}
 
               <View style={styles.windowBox}>
-                <Text variant="labelSmall" style={styles.windowLabel}>Expected Payment Window:</Text>
+                <Text variant="labelSmall" style={styles.windowLabel}>{t('Expected Payment Window:')}</Text>
                 <Text variant="bodySmall" style={styles.windowValue}>
                   {new Date(p.windowStart).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
                   {'  →  '}
@@ -101,22 +103,22 @@ export default function SeekerPaymentsScreen() {
               </View>
 
               {isOverdue && (<Text variant="labelSmall" style={styles.overdueAlert}>
-                  ⚠️ Payment window has expired. Society President is notified for persistent overdue payments.
+                  {t('⚠️ Payment window has expired. Society President is notified for persistent overdue payments.')}
                 </Text>)}
 
               {isWaitingConfirm && (<Text variant="labelSmall" style={{ color: '#0277BD' }}>
-                  ⏳ Paid via {p.mode}. Waiting for provider to confirm receipt on their device.
+                  {t('⏳ Paid via {{mode}}. Waiting for provider to confirm receipt on their device.', { mode: p.mode })}
                 </Text>)}
 
               {isConfirmed && p.paidAt && (<Text variant="labelSmall" style={{ color: '#2E7D32' }}>
-                  ✓ Paid & confirmed on {new Date(p.paidAt).toLocaleDateString()}
+                  {t('✓ Paid & confirmed on {{date}}', { date: new Date(p.paidAt).toLocaleDateString() })}
                 </Text>)}
 
               {(isPending || isOverdue) && (<Button mode="contained" buttonColor={isOverdue ? '#D32F2F' : '#1565C0'} style={{ marginTop: 6 }} onPress={() => {
                         setSelectedPayment(p);
                         setPayDialogVisible(true);
                     }}>
-                  Pay Now (₹{amountRs})
+                  {t('Pay Now (₹{{amount}})', { amount: amountRs })}
                 </Button>)}
             </Card.Content>
           </Card>);
@@ -125,31 +127,31 @@ export default function SeekerPaymentsScreen() {
       
       <Portal>
         <Dialog visible={payDialogVisible} onDismiss={() => setPayDialogVisible(false)}>
-          <Dialog.Title>Make Service Payment</Dialog.Title>
+          <Dialog.Title>{t('Make Service Payment')}</Dialog.Title>
           <Dialog.Content style={{ gap: 12 }}>
             <Text variant="titleMedium" style={{ fontWeight: '700', color: '#1B5E20' }}>
-              Amount: ₹{selectedPayment ? (selectedPayment.amountPaise / 100).toFixed(0) : '0'}
+              {t('Amount: ₹{{amount}}', { amount: selectedPayment ? (selectedPayment.amountPaise / 100).toFixed(0) : '0' })}
             </Text>
 
-            <Text variant="labelMedium">Select Payment Method</Text>
+            <Text variant="labelMedium">{t('Select Payment Method')}</Text>
             <SegmentedButtons value={paymentMode} onValueChange={(v) => setPaymentMode(v)} buttons={[
-            { value: 'IN_APP', label: 'In-App' },
-            { value: 'UPI_OFFLINE', label: 'UPI' },
-            { value: 'CASH', label: 'Cash' },
+            { value: 'IN_APP', label: t('In-App') },
+            { value: 'UPI_OFFLINE', label: t('UPI') },
+            { value: 'CASH', label: t('Cash') },
         ]}/>
 
-            {paymentMode !== 'IN_APP' && (<TextInput label="UPI Ref / Transaction Note (Optional)" value={offlineRef} onChangeText={setOfflineRef} mode="outlined" placeholder="e.g. UPI Ref 12345678"/>)}
+            {paymentMode !== 'IN_APP' && (<TextInput label={t('UPI Ref / Transaction Note (Optional)')} value={offlineRef} onChangeText={setOfflineRef} mode="outlined" placeholder={t('e.g. UPI Ref 12345678')}/>)}
 
             <Text variant="labelSmall" style={{ color: '#78909C' }}>
               {paymentMode === 'IN_APP'
-            ? 'Instant confirmation in society records.'
-            : 'Offline payments require the provider to tap Confirm Receipt.'}
+            ? t('Instant confirmation in society records.')
+            : t('Offline payments require the provider to tap Confirm Receipt.')}
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setPayDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setPayDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" loading={payMutation.isPending} onPress={() => payMutation.mutate()}>
-              Confirm Payment
+              {t('Confirm Payment')}
             </Button>
           </Dialog.Actions>
         </Dialog>

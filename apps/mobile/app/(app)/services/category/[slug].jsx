@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, RefreshControl } from 'react-native';
-import { Card, Text, Button, Chip, Avatar, SegmentedButtons, ActivityIndicator, Divider } from 'react-native-paper';
+import { StyleSheet, ScrollView, View, RefreshControl, TouchableOpacity } from 'react-native';
+import { Card, Text, Button, Chip, Avatar, ActivityIndicator } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { listProviders } from '../../../../src/services/service-hub-providers';
+import { useTranslation } from 'react-i18next';
 export default function CategoryProvidersScreen() {
+    const { t } = useTranslation();
     const { slug } = useLocalSearchParams();
     const router = useRouter();
     const [providerTypeFilter, setProviderTypeFilter] = useState('ALL');
@@ -24,145 +27,176 @@ export default function CategoryProvidersScreen() {
             return res.data ?? [];
         },
     });
-    const formatRate = (rate) => {
-        if (!rate)
-            return 'Negotiable';
-        const rs = (rate.amountPaise / 100).toFixed(0);
-        return `₹${rs} / ${rate.unit.toLowerCase()}`;
+    const formatProviderRate = (p) => {
+        if (p.indicativeRate?.amountPaise) {
+            const rs = Math.round(p.indicativeRate.amountPaise / 100).toLocaleString('en-IN');
+            return `₹${rs} / ${(p.indicativeRate.unit || 'mo').toLowerCase()}`;
+        }
+        if (p.monthly_rate_paise) {
+            return `₹${Math.round(Number(p.monthly_rate_paise) / 100).toLocaleString('en-IN')} / mo`;
+        }
+        if (p.daily_rate_paise) {
+            return `₹${Math.round(Number(p.daily_rate_paise) / 100).toLocaleString('en-IN')} / day`;
+        }
+        if (p.hourly_rate_paise) {
+            return `₹${Math.round(Number(p.hourly_rate_paise) / 100).toLocaleString('en-IN')} / hr`;
+        }
+        return t('Negotiable');
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
-      <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>
-          {slug ? slug.replace('-', ' ').toUpperCase() : 'PROVIDERS'}
-        </Text>
-        <Text variant="bodySmall" style={styles.subtitle}>
-          Verified providers with background & reference verification
-        </Text>
-      </View>
+      <View style={styles.innerWrap}>
+        <View style={styles.heroCard}>
+          <Text variant="headlineSmall" style={styles.title}>
+            {slug ? String(slug).replace(/-/g, ' ').toUpperCase() : t('PROVIDERS')}
+          </Text>
+          <Text variant="bodySmall" style={styles.subtitle}>
+            {t('Verified providers with background & reference verification')}
+          </Text>
+        </View>
 
-      
-      <Text variant="labelMedium" style={styles.filterTitle}>Provider Source</Text>
-      <SegmentedButtons value={providerTypeFilter} onValueChange={(v) => setProviderTypeFilter(v)} buttons={[
-            { value: 'ALL', label: 'All' },
-            { value: 'INTERNAL', label: 'Neighbours Only' },
-            { value: 'EXTERNAL', label: 'External Only' },
-        ]} style={styles.segButtons}/>
+        <View style={styles.filterPanel}>
+          <Text variant="labelMedium" style={styles.filterTitle}>{t('Provider Source')}</Text>
+          <View style={styles.pillRow}>
+            {[
+            { value: 'ALL', label: t('All') },
+            { value: 'INTERNAL', label: t('Neighbours Only') },
+            { value: 'EXTERNAL', label: t('External Only') },
+        ].map((item) => (<TouchableOpacity key={item.value} style={[styles.sourcePill, providerTypeFilter === item.value && styles.sourcePillActive]} onPress={() => setProviderTypeFilter(item.value)}>
+                <Text style={[styles.sourcePillText, providerTypeFilter === item.value && styles.sourcePillTextActive]}>
+                  {item.label}
+                </Text>
+              </TouchableOpacity>))}
+          </View>
 
-      
-      <View style={styles.chipRow}>
-        <Chip selected={workTypeFilter === 'ALL'} onPress={() => setWorkTypeFilter('ALL')} style={styles.filterChip}>
-          All Durations
-        </Chip>
-        <Chip selected={workTypeFilter === 'TEMPORARY'} onPress={() => setWorkTypeFilter(workTypeFilter === 'TEMPORARY' ? 'ALL' : 'TEMPORARY')} style={styles.filterChip}>
-          Temporary (Days)
-        </Chip>
-        <Chip selected={workTypeFilter === 'PERMANENT'} onPress={() => setWorkTypeFilter(workTypeFilter === 'PERMANENT' ? 'ALL' : 'PERMANENT')} style={styles.filterChip}>
-          Permanent (Months)
-        </Chip>
-        <Chip selected={minRating === 4} onPress={() => setMinRating(minRating === 4 ? undefined : 4)} icon="star" style={styles.filterChip}>
-          4.0+ Stars
-        </Chip>
-      </View>
+          <View style={styles.chipRow}>
+            <Chip selected={workTypeFilter === 'ALL'} onPress={() => setWorkTypeFilter('ALL')} style={[styles.filterChip, workTypeFilter === 'ALL' && styles.filterChipActive]}>
+              {t('All Durations')}
+            </Chip>
+            <Chip selected={workTypeFilter === 'TEMPORARY'} onPress={() => setWorkTypeFilter(workTypeFilter === 'TEMPORARY' ? 'ALL' : 'TEMPORARY')} style={[styles.filterChip, workTypeFilter === 'TEMPORARY' && styles.filterChipActive]}>
+              {t('Temporary (Days)')}
+            </Chip>
+            <Chip selected={workTypeFilter === 'PERMANENT'} onPress={() => setWorkTypeFilter(workTypeFilter === 'PERMANENT' ? 'ALL' : 'PERMANENT')} style={[styles.filterChip, workTypeFilter === 'PERMANENT' && styles.filterChipActive]}>
+              {t('Permanent (Months)')}
+            </Chip>
+            <Chip selected={minRating === 4} onPress={() => setMinRating(minRating === 4 ? undefined : 4)} icon="star" style={[styles.filterChip, minRating === 4 && styles.filterChipActive]}>
+              {t('4.0+ Stars')}
+            </Chip>
+          </View>
+        </View>
 
-      <Divider style={{ marginVertical: 8 }}/>
+        {isLoading && <ActivityIndicator animating={true} style={{ marginTop: 24 }}/>}
 
-      {isLoading && <ActivityIndicator animating={true} style={{ marginTop: 24 }}/>}
-
-      {!isLoading && providers.length === 0 && (<Card style={styles.emptyCard} mode="outlined">
-          <Card.Content style={{ alignItems: 'center', paddingVertical: 32 }}>
-            <Text variant="titleMedium" style={{ fontWeight: '600', color: '#757575' }}>
-              No verified providers match filters
-            </Text>
-            <Text variant="bodySmall" style={{ color: '#9E9E9E', textAlign: 'center', marginTop: 4 }}>
-              Try loosening your filters or check back later as new providers get verified by the society president.
-            </Text>
-          </Card.Content>
-        </Card>)}
-
-      {providers.map((p) => {
-            const isNeighbour = p.providerType === 'INTERNAL';
-            return (<Card key={p._id} style={styles.card} mode="elevated" onPress={() => router.push(`/(app)/services/provider/${p._id}`)}>
-            <Card.Content>
-              <View style={styles.providerRow}>
-                <Avatar.Text size={54} label={p.name ? p.name.substring(0, 2).toUpperCase() : 'SP'} style={{ backgroundColor: isNeighbour ? '#2E7D32' : '#1565C0' }}/>
-                <View style={styles.providerInfo}>
-                  <View style={styles.nameRow}>
-                    <Text variant="titleMedium" style={styles.providerName}>{p.name}</Text>
-                    <Chip compact icon="check-decagram" style={styles.verifiedChip}>
-                      Verified
-                    </Chip>
-                  </View>
-
-                  {isNeighbour ? (<Text variant="labelSmall" style={styles.neighbourTag}>
-                      🏡 Your neighbour, Flat {p.flatCode || 'Resident'}
-                    </Text>) : (<Text variant="labelSmall" style={styles.externalTag}>
-                      👤 External Professional ({p.accountType})
-                    </Text>)}
-
-                  <View style={styles.ratingRow}>
-                    <Text variant="labelMedium" style={styles.starText}>
-                      ★ {p.averageRating ? p.averageRating.toFixed(1) : '5.0'}
-                    </Text>
-                    <Text variant="bodySmall" style={styles.reviewCount}>
-                      ({p.ratingCount ?? 0} reviews)
-                    </Text>
-                    <Text variant="bodySmall" style={styles.dot}>•</Text>
-                    <Text variant="labelSmall" style={styles.expText}>
-                      {p.experienceYears ? `${p.experienceYears} yrs exp` : 'Experienced'}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.rateRow}>
-                <Text variant="bodySmall" style={styles.indicativeLabel}>Indicative Rate:</Text>
-                <Text variant="titleSmall" style={styles.rateValue}>{formatRate(p.indicativeRate)}</Text>
-              </View>
-
-              {p.optionsOffered && p.optionsOffered.length > 0 && (<View style={styles.optionsWrap}>
-                  {p.optionsOffered.slice(0, 3).map((opt, i) => (<Chip key={i} compact style={styles.optionChip}>{opt}</Chip>))}
-                  {p.optionsOffered.length > 3 && (<Text variant="labelSmall" style={styles.moreOpts}>
-                      +{p.optionsOffered.length - 3} more
-                    </Text>)}
-                </View>)}
+        {!isLoading && providers.length === 0 && (<Card style={styles.emptyCard} mode="outlined">
+            <Card.Content style={{ alignItems: 'center', paddingVertical: 36 }}>
+              <MaterialCommunityIcons name="account-search-outline" size={48} color="#94A3B8"/>
+              <Text variant="titleMedium" style={{ fontWeight: '700', color: '#475569', marginTop: 10 }}>
+                {t('No verified providers match filters')}
+              </Text>
+              <Text variant="bodySmall" style={{ color: '#64748B', textAlign: 'center', marginTop: 4 }}>
+                {t('Try loosening your filters or check back later as new providers get verified by the society president.')}
+              </Text>
             </Card.Content>
-            <Card.Actions>
-              <Button mode="contained" onPress={() => router.push(`/(app)/services/provider/${p._id}`)}>
-                View Profile & Book
-              </Button>
-            </Card.Actions>
-          </Card>);
+          </Card>)}
+
+        <View style={styles.gridWrap}>
+          {providers.map((p, idx) => {
+            const pId = p.id || p._id;
+            const isNeighbour = (p.providerType || p.account_type) === 'INTERNAL';
+            const typeLabel = p.accountType || p.account_type || 'Verified';
+            const initials = String(p.name || 'SP').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+            return (<Card key={pId || idx} style={styles.card} mode="elevated" onPress={() => router.push(`/(app)/services/provider/${pId}`)}>
+                <Card.Content style={{ flex: 1, justifyContent: 'space-between', gap: 12 }}>
+                  <View>
+                    <View style={styles.providerRow}>
+                      <Avatar.Text size={50} label={initials} style={{ backgroundColor: isNeighbour ? '#15803D' : '#1E3A8A' }} color="#FFFFFF"/>
+                      <View style={styles.providerInfo}>
+                        <View style={styles.nameRow}>
+                          <Text variant="titleMedium" style={styles.providerName}>{p.name}</Text>
+                          <Chip compact icon="check-decagram" textStyle={{ fontSize: 10, fontWeight: '800', color: '#15803D' }} style={styles.verifiedChip}>
+                            {t('Verified')}
+                          </Chip>
+                        </View>
+
+                        {isNeighbour ? (<Text variant="labelSmall" style={styles.neighbourTag}>
+                            {t('🏡 Your neighbour, Flat {{flat}}', { flat: p.flatCode || t('Resident') })}
+                          </Text>) : (<Text variant="labelSmall" style={styles.externalTag}>
+                            {t('👤 External Professional ({{type}})', { type: typeLabel })}
+                          </Text>)}
+
+                        <View style={styles.ratingRow}>
+                          <Text style={styles.starText}>
+                            {p.averageRating ? `★ ${Number(p.averageRating).toFixed(1)}` : t('New')}
+                          </Text>
+                          <Text variant="bodySmall" style={styles.reviewCount}>
+                            ({t('{{count}} reviews', { count: p.ratingCount ?? 0 })})
+                          </Text>
+                          <Text variant="bodySmall" style={styles.dot}>•</Text>
+                          <Text variant="labelSmall" style={styles.expText}>
+                            {p.experienceYears ? t('{{years}} yrs exp', { years: p.experienceYears }) : t('Experienced')}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    <View style={styles.rateRow}>
+                      <Text variant="bodySmall" style={styles.indicativeLabel}>{t('Indicative Rate:')}</Text>
+                      <Text variant="titleSmall" style={styles.rateValue}>{formatProviderRate(p)}</Text>
+                    </View>
+
+                    {p.optionsOffered && p.optionsOffered.length > 0 && (<View style={styles.optionsWrap}>
+                        {p.optionsOffered.slice(0, 3).map((opt, i) => (<Chip key={i} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optionChip}>{opt}</Chip>))}
+                        {p.optionsOffered.length > 3 && (<Text variant="labelSmall" style={styles.moreOpts}>
+                            {t('+{{count}} more', { count: p.optionsOffered.length - 3 })}
+                          </Text>)}
+                      </View>)}
+                  </View>
+
+                  <Button mode="contained" buttonColor="#1E3A8A" icon="arrow-right" contentStyle={{ flexDirection: 'row-reverse' }} onPress={() => router.push(`/(app)/services/provider/${pId}`)}>
+                    {t('View Profile & Book')}
+                  </Button>
+                </Card.Content>
+              </Card>);
         })}
+        </View>
+      </View>
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
-    content: { padding: 16, gap: 10 },
-    header: { marginBottom: 4 },
-    title: { fontWeight: '700', color: '#1A237E' },
-    subtitle: { color: '#546E7A', marginTop: 2 },
-    filterTitle: { fontWeight: '600', color: '#37474F' },
-    segButtons: { backgroundColor: '#ffffff' },
-    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-    filterChip: { backgroundColor: '#ECEFF1' },
-    emptyCard: { borderRadius: 12, backgroundColor: '#ffffff' },
-    card: { borderRadius: 12, backgroundColor: '#ffffff', elevation: 2 },
-    providerRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    content: { padding: 16, paddingBottom: 36 },
+    innerWrap: { width: '100%', maxWidth: 920, alignSelf: 'center', gap: 14 },
+    heroCard: { backgroundColor: '#1E3A8A', borderRadius: 20, padding: 20 },
+    title: { fontWeight: '900', color: '#FFFFFF' },
+    subtitle: { color: '#BFDBFE', marginTop: 4 },
+    filterPanel: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', gap: 10 },
+    filterTitle: { fontWeight: '700', color: '#334155' },
+    pillRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    sourcePill: { flex: 1, minWidth: 110, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center' },
+    sourcePillActive: { backgroundColor: '#1E3A8A', borderColor: '#1E3A8A' },
+    sourcePillText: { fontSize: 13, fontWeight: '700', color: '#334155' },
+    sourcePillTextActive: { color: '#FFFFFF' },
+    chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    filterChip: { backgroundColor: '#F1F5F9' },
+    filterChipActive: { backgroundColor: '#DBEAFE' },
+    emptyCard: { borderRadius: 16, backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' },
+    gridWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    card: { flexGrow: 1, flexBasis: '48%', minWidth: 300, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
+    providerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     providerInfo: { flex: 1 },
-    nameRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    providerName: { fontWeight: '700', color: '#212121' },
-    verifiedChip: { backgroundColor: '#E8F5E9' },
-    neighbourTag: { color: '#2E7D32', fontWeight: '600', marginTop: 2 },
-    externalTag: { color: '#1565C0', fontWeight: '500', marginTop: 2 },
-    ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-    starText: { color: '#F57F17', fontWeight: '700' },
-    reviewCount: { color: '#757575' },
-    dot: { color: '#BDBDBD' },
-    expText: { color: '#455A64' },
-    rateRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, backgroundColor: '#F5F5F5', padding: 8, borderRadius: 6 },
-    indicativeLabel: { color: '#616161' },
-    rateValue: { fontWeight: '700', color: '#1B5E20' },
+    nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    providerName: { fontWeight: '800', color: '#0F172A', flex: 1 },
+    verifiedChip: { backgroundColor: '#DCFCE7' },
+    neighbourTag: { color: '#15803D', fontWeight: '700', marginTop: 2 },
+    externalTag: { color: '#1D4ED8', fontWeight: '700', marginTop: 2 },
+    ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, flexWrap: 'wrap' },
+    starText: { color: '#D97706', fontWeight: '800' },
+    reviewCount: { color: '#64748B', fontSize: 12 },
+    dot: { color: '#94A3B8' },
+    expText: { color: '#475569' },
+    rateRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F8FAFC', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, marginTop: 12, borderWidth: 1, borderColor: '#E2E8F0' },
+    indicativeLabel: { color: '#64748B', fontWeight: '600' },
+    rateValue: { color: '#15803D', fontWeight: '800' },
     optionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, alignItems: 'center' },
-    optionChip: { backgroundColor: '#E0F2F1' },
-    moreOpts: { color: '#00796B', fontWeight: '500' },
+    optionChip: { backgroundColor: '#F1F5F9' },
+    moreOpts: { color: '#64748B' },
 });

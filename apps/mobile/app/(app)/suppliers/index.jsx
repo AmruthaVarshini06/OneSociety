@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { listSuppliers } from '../../../src/services/suppliers';
+import { useTranslation } from 'react-i18next';
 const STATUS_FILTERS = ['ALL', 'PENDING_REVIEW', 'GST_VERIFIED', 'APPROVED', 'REJECTED'];
 const STATUS_COLORS = {
     PENDING_REVIEW: '#FF9800',
@@ -19,6 +20,7 @@ const STATUS_LABELS = {
     REJECTED: 'Rejected',
 };
 function SupplierCard({ supplier }) {
+    const { t } = useTranslation();
     const color = STATUS_COLORS[supplier.verificationStatus] ?? '#9E9E9E';
     const label = STATUS_LABELS[supplier.verificationStatus] ?? supplier.verificationStatus;
     return (<Card style={styles.card} mode="elevated" onPress={() => router.push(`/(app)/suppliers/${supplier._id}`)}>
@@ -32,17 +34,18 @@ function SupplierCard({ supplier }) {
               {supplier.contactName} · {supplier.contactPhone}
             </Text>
             {supplier.gstNumber ? (<Text variant="bodySmall" style={styles.gstText}>
-                GST: {supplier.gstNumber}
+                {t('GST: {{gst}}', { gst: supplier.gstNumber })}
               </Text>) : null}
           </View>
           <Badge style={[styles.badge, { backgroundColor: color }]} size={24}>
-            {label}
+            {t(label)}
           </Badge>
         </View>
       </Card.Content>
     </Card>);
 }
 export default function SuppliersListScreen() {
+    const { t } = useTranslation();
     const [activeFilter, setActiveFilter] = useState('ALL');
     const { data, isLoading, isError, refetch, isFetching } = useQuery({
         queryKey: ['suppliers', activeFilter],
@@ -56,20 +59,20 @@ export default function SuppliersListScreen() {
             return null;
         return (<View style={styles.center}>
         <Text variant="bodyLarge" style={styles.emptyText}>
-          No suppliers found
+          {t('No suppliers found')}
         </Text>
       </View>);
     };
     const renderError = () => (<View style={styles.center}>
       <Text variant="bodyLarge" style={styles.errorText}>
-        Failed to load suppliers. Pull to retry.
+        {t('Failed to load suppliers. Pull to retry.')}
       </Text>
     </View>);
     return (<SafeAreaView style={styles.container} edges={['top']}>
       
       <View style={styles.filterRow}>
         <FlatList horizontal data={STATUS_FILTERS} keyExtractor={(item) => item} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterList} renderItem={({ item }) => (<Chip selected={activeFilter === item} onPress={() => onFilterPress(item)} style={styles.filterChip} compact>
-              {item === 'ALL' ? 'All' : (STATUS_LABELS[item] ?? item)}
+              {item === 'ALL' ? t('All') : t(STATUS_LABELS[item] ?? item)}
             </Chip>)}/>
       </View>
 
@@ -78,17 +81,17 @@ export default function SuppliersListScreen() {
       
       <View style={styles.headerRow}>
         <Text variant="titleSmall" style={styles.countText}>
-          {data?.total !== undefined ? `${data.total} supplier${data.total !== 1 ? 's' : ''}` : ''}
+          {data?.total !== undefined ? t('{{count}} suppliers', { count: data.total }) : ''}
         </Text>
         <Text variant="labelLarge" style={styles.addLink} onPress={() => router.push('/(app)/suppliers/create')}>
-          + Add Supplier
+          {t('+ Add Supplier')}
         </Text>
       </View>
 
       
       {isLoading && (<View style={styles.center}>
           <ActivityIndicator size="large"/>
-          <Text style={styles.loadingText}>Loading suppliers…</Text>
+          <Text style={styles.loadingText}>{t('Loading suppliers…')}</Text>
         </View>)}
 
       

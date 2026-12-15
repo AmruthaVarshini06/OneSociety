@@ -24,7 +24,7 @@ const presence_service_1 = require("../services/presence.service");
 async function getMyFamilyPassHandler(req, res) {
     try {
         const user = req.user;
-        const uRes = await (0, supabase_1.query)(`SELECT u.*, f.flat_number, b.name as block_name 
+        const uRes = await (0, supabase_1.query)(`SELECT u.*, COALESCE(f.flat_number, f.number) as flat_number, b.name as block_name 
        FROM users u
        LEFT JOIN flats f ON u.flat_id = f.id
        LEFT JOIN blocks b ON f.block_id = b.id
@@ -76,7 +76,7 @@ async function createVisitorPassHandler(req, res) {
             res.status(400).json({ error: 'Visitor name is required.' });
             return;
         }
-        const uRes = await (0, supabase_1.query)(`SELECT u.*, f.flat_number, b.name as block_name 
+        const uRes = await (0, supabase_1.query)(`SELECT u.*, COALESCE(f.flat_number, f.number) as flat_number, b.name as block_name 
        FROM users u
        LEFT JOIN flats f ON u.flat_id = f.id
        LEFT JOIN blocks b ON f.block_id = b.id
@@ -123,9 +123,13 @@ async function getVisitorPassByCodeHandler(req, res) {
             visitorName: r.visitor_name,
             visitorPhone: r.visitor_phone,
             purpose: r.purpose,
+            expectedPeople: r.expected_people ?? 1,
             validFrom: r.valid_from,
             validUntil: r.valid_until,
             status: r.status,
+            peopleCurrentlyInside: r.people_currently_inside ?? 0,
+            peopleEnteredTotal: r.people_entered_total ?? 0,
+            peopleExitedTotal: r.people_exited_total ?? 0,
         });
     }
     catch (err) {
@@ -135,7 +139,7 @@ async function getVisitorPassByCodeHandler(req, res) {
 async function listMyPassesHandler(req, res) {
     try {
         const user = req.user;
-        const uRes = await (0, supabase_1.query)(`SELECT u.*, f.flat_number, b.name as block_name 
+        const uRes = await (0, supabase_1.query)(`SELECT u.*, COALESCE(f.flat_number, f.number) as flat_number, b.name as block_name 
        FROM users u
        LEFT JOIN flats f ON u.flat_id = f.id
        LEFT JOIN blocks b ON f.block_id = b.id
@@ -159,10 +163,13 @@ async function listMyPassesHandler(req, res) {
             visitorName: r.visitor_name,
             visitorPhone: r.visitor_phone,
             purpose: r.purpose,
+            expectedPeople: r.expected_people ?? 1,
             validFrom: r.valid_from,
             validUntil: r.valid_until,
             status: r.status,
-            peopleCurrentlyInside: r.people_currently_inside,
+            peopleCurrentlyInside: r.people_currently_inside ?? 0,
+            peopleEnteredTotal: r.people_entered_total ?? 0,
+            peopleExitedTotal: r.people_exited_total ?? 0,
         })));
     }
     catch (err) {

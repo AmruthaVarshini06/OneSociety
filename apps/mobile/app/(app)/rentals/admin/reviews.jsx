@@ -3,8 +3,10 @@ import { View, FlatList, StyleSheet, Alert, RefreshControl, } from 'react-native
 import { Text, Card, Chip, Button, ActivityIndicator, TextInput, Dialog, Portal, Divider, } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { listPendingReviews, reviewRentalItem, } from '../../../../src/services/rentals';
 export default function PresidentRentalReviewsScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const [selectedItem, setSelectedItem] = useState(null);
     const [decision, setDecision] = useState(null);
@@ -21,25 +23,27 @@ export default function PresidentRentalReviewsScreen() {
             setReviewReason('');
             queryClient.invalidateQueries({ queryKey: ['pending-rental-reviews'] });
             queryClient.invalidateQueries({ queryKey: ['rentals-items'] });
-            Alert.alert(vars.decision === 'APPROVE' ? 'Item Approved' : 'Item Rejected', `Listing has been ${vars.decision === 'APPROVE' ? 'published' : 'rejected'}. Owner notified.`);
+            Alert.alert(vars.decision === 'APPROVE' ? t('Item Approved') : t('Item Rejected'), vars.decision === 'APPROVE'
+                ? t('Listing has been published. Owner notified.')
+                : t('Listing has been rejected. Owner notified.'));
         },
         onError: (err) => {
-            const msg = err instanceof Error ? err.message : 'Review action failed';
-            Alert.alert('Error', msg);
+            const msg = err instanceof Error ? err.message : t('Review action failed');
+            Alert.alert(t('Error'), msg);
         },
     });
     return (<SafeAreaView style={styles.container} edges={['bottom']}>
       <View style={styles.topBar}>
         <Text variant="titleMedium" style={styles.topTitle}>
-          Price Review Queue
+          {t('Price Review Queue')}
         </Text>
         <Text variant="bodySmall" style={styles.topSubtitle}>
-          Review listings where owners appealed AI pricing verdicts
+          {t('Review listings where owners appealed AI pricing verdicts')}
         </Text>
       </View>
 
       <FlatList data={items} keyExtractor={(item) => item._id} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch}/>} contentContainerStyle={styles.listContent} renderItem={({ item }) => {
-            const ownerName = typeof item.ownerId === 'object' && item.ownerId ? item.ownerId.username : 'Resident';
+            const ownerName = typeof item.ownerId === 'object' && item.ownerId ? item.ownerId.username : t('Resident');
             const flatNumber = typeof item.flatId === 'object' && item.flatId ? item.flatId.number : item.pickupLocation;
             return (<Card style={styles.card} mode="elevated">
               <Card.Content>
@@ -49,21 +53,21 @@ export default function PresidentRentalReviewsScreen() {
                       {item.name}
                     </Text>
                     <Text variant="bodySmall" style={styles.subText}>
-                      Owner: {ownerName} • Flat {flatNumber} • Category: {item.category}
+                      {t('Owner:')} {ownerName} • {t('Flat')} {flatNumber} • {t('Category:')} {item.category}
                     </Text>
                   </View>
                   <Chip compact style={{ backgroundColor: '#FFF3E0' }}>
-                    PENDING APPROVAL
+                    {t('PENDING APPROVAL')}
                   </Chip>
                 </View>
 
                 
                 <View style={styles.reasonBox}>
                   <Text variant="labelSmall" style={{ fontWeight: '700', color: '#E65100' }}>
-                    Owner Appeal Reason:
+                    {t('Owner Appeal Reason:')}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#BF360C', marginTop: 2 }}>
-                    {item.aiPriceVerification?.reason || 'No specific reason entered.'}
+                    {item.aiPriceVerification?.reason || t('No specific reason entered.')}
                   </Text>
                 </View>
 
@@ -73,35 +77,35 @@ export default function PresidentRentalReviewsScreen() {
                 <View style={styles.ratesComparison}>
                   <View style={styles.compBox}>
                     <Text variant="labelSmall" style={styles.compLabel}>
-                      Owner Requested
+                      {t('Owner Requested')}
                     </Text>
                     {item.chargeHourlyPaise ? (<Text variant="bodySmall">
-                        Hourly: ₹{(item.chargeHourlyPaise / 100).toFixed(0)}
+                        {t('Hourly:')} ₹{(item.chargeHourlyPaise / 100).toFixed(0)}
                       </Text>) : null}
                     {item.chargeDailyPaise ? (<Text variant="bodySmall">
-                        Daily: ₹{(item.chargeDailyPaise / 100).toFixed(0)}
+                        {t('Daily:')} ₹{(item.chargeDailyPaise / 100).toFixed(0)}
                       </Text>) : null}
                     <Text variant="bodySmall">
-                      Deposit: ₹{(item.safeDepositPaise / 100).toFixed(0)}
+                      {t('Deposit:')} ₹{(item.safeDepositPaise / 100).toFixed(0)}
                     </Text>
                   </View>
 
                   <View style={[styles.compBox, styles.aiBox]}>
                     <Text variant="labelSmall" style={styles.compLabel}>
-                      AI Suggested
+                      {t('AI Suggested')}
                     </Text>
                     {item.aiPriceVerification?.suggestedHourlyRangePaise && (<Text variant="bodySmall">
-                        Hourly: ₹
+                        {t('Hourly:')} ₹
                         {(item.aiPriceVerification.suggestedHourlyRangePaise.min / 100).toFixed(0)} - ₹
                         {(item.aiPriceVerification.suggestedHourlyRangePaise.max / 100).toFixed(0)}
                       </Text>)}
                     {item.aiPriceVerification?.suggestedDailyRangePaise && (<Text variant="bodySmall">
-                        Daily: ₹
+                        {t('Daily:')} ₹
                         {(item.aiPriceVerification.suggestedDailyRangePaise.min / 100).toFixed(0)} - ₹
                         {(item.aiPriceVerification.suggestedDailyRangePaise.max / 100).toFixed(0)}
                       </Text>)}
                     {item.aiPriceVerification?.suggestedDepositRangePaise && (<Text variant="bodySmall">
-                        Deposit: ₹
+                        {t('Deposit:')} ₹
                         {(item.aiPriceVerification.suggestedDepositRangePaise.min / 100).toFixed(0)} - ₹
                         {(item.aiPriceVerification.suggestedDepositRangePaise.max / 100).toFixed(0)}
                       </Text>)}
@@ -113,25 +117,25 @@ export default function PresidentRentalReviewsScreen() {
                 <Button mode="outlined" textColor="#D32F2F" onPress={() => {
                     setSelectedItem(item);
                     setDecision('REJECT');
-                    setReviewReason('Price significantly higher than fair market threshold.');
+                    setReviewReason(t('Price significantly higher than fair market threshold.'));
                 }}>
-                  Reject
+                  {t('Reject')}
                 </Button>
                 <Button mode="contained" buttonColor="#2E7D32" onPress={() => {
                     setSelectedItem(item);
                     setDecision('APPROVE');
-                    setReviewReason('Price verified and accepted for society sharing.');
+                    setReviewReason(t('Price verified and accepted for society sharing.'));
                 }}>
-                  Approve & Publish
+                  {t('Approve & Publish')}
                 </Button>
               </Card.Actions>
             </Card>);
         }} ListEmptyComponent={isLoading ? (<ActivityIndicator style={{ marginVertical: 32 }}/>) : (<View style={styles.empty}>
               <Text variant="titleMedium" style={{ color: '#757575' }}>
-                No pending price reviews
+                {t('No pending price reviews')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#BDBDBD', marginTop: 4 }}>
-                All item listings in your society are currently verified or settled.
+                {t('All item listings in your society are currently verified or settled.')}
               </Text>
             </View>)}/>
 
@@ -142,22 +146,22 @@ export default function PresidentRentalReviewsScreen() {
             setDecision(null);
         }}>
           <Dialog.Title>
-            {decision === 'APPROVE' ? 'Approve Item Listing' : 'Reject Item Listing'}
+            {decision === 'APPROVE' ? t('Approve Item Listing') : t('Reject Item Listing')}
           </Dialog.Title>
           <Dialog.Content>
             <Text variant="bodySmall" style={{ marginBottom: 8 }}>
               {decision === 'APPROVE'
-            ? `Publish "${selectedItem?.name}" to society catalog with approved pricing?`
-            : `Reject listing for "${selectedItem?.name}"?`}
+            ? t('Publish "{{name}}" to society catalog with approved pricing?', { name: selectedItem?.name })
+            : t('Reject listing for "{{name}}"?', { name: selectedItem?.name })}
             </Text>
-            <TextInput label="Review Note / Feedback" value={reviewReason} onChangeText={setReviewReason} multiline numberOfLines={2} mode="outlined"/>
+            <TextInput label={t('Review Note / Feedback')} value={reviewReason} onChangeText={setReviewReason} multiline numberOfLines={2} mode="outlined"/>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => {
             setSelectedItem(null);
             setDecision(null);
         }}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button mode="contained" buttonColor={decision === 'APPROVE' ? '#2E7D32' : '#D32F2F'} loading={reviewMutation.isPending} disabled={!reviewReason.trim() || reviewMutation.isPending} onPress={() => {
             if (selectedItem && decision) {
@@ -168,7 +172,7 @@ export default function PresidentRentalReviewsScreen() {
                 });
             }
         }}>
-              Confirm {decision === 'APPROVE' ? 'Approval' : 'Rejection'}
+              {decision === 'APPROVE' ? t('Confirm Approval') : t('Confirm Rejection')}
             </Button>
           </Dialog.Actions>
         </Dialog>

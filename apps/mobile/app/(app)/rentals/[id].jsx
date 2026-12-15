@@ -4,10 +4,12 @@ import { Text, Card, Chip, Button, ActivityIndicator, Divider, Switch, TextInput
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
 import { getRentalItem, toggleItemAvailability, deleteRentalItem, escalateRentalItem, } from '../../../src/services/rentals';
 import { getRatingsForItem } from '../../../src/services/rental-ratings';
 export default function RentalItemDetailScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const user = useAuthStore((s) => s.user);
     const queryClient = useQueryClient();
@@ -36,7 +38,7 @@ export default function RentalItemDetailScreen() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['rentals-items'] });
             queryClient.invalidateQueries({ queryKey: ['my-rentals'] });
-            Alert.alert('Deleted', 'Listing has been removed.');
+            Alert.alert(t('Deleted'), t('Listing has been removed.'));
             router.replace('/(app)/rentals');
         },
     });
@@ -46,7 +48,7 @@ export default function RentalItemDetailScreen() {
             setEscalateDialogVisible(false);
             setEscalateReason('');
             queryClient.invalidateQueries({ queryKey: ['rental-item', id] });
-            Alert.alert('Escalated', 'Your item has been submitted to the Society President for review.');
+            Alert.alert(t('Escalated'), t('Your item has been submitted to the Society President for review.'));
         },
     });
     if (isLoading || !item) {
@@ -62,7 +64,7 @@ export default function RentalItemDetailScreen() {
         
         {item.photos && item.photos.length > 0 ? (<Image source={{ uri: item.photos[0] }} style={styles.heroImage} resizeMode="cover"/>) : (<View style={[styles.heroImage, styles.placeholderImage]}>
             <Text variant="titleMedium" style={{ color: '#9E9E9E' }}>
-              No photo uploaded
+              {t('No photo uploaded')}
             </Text>
           </View>)}
 
@@ -76,7 +78,7 @@ export default function RentalItemDetailScreen() {
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
                   <Text variant="bodySmall" style={styles.categorySub}>
-                    {item.category.toUpperCase()} • Flat {flatNumber}
+                    {item.category.toUpperCase()} • {t('Flat')} {flatNumber}
                   </Text>
                   {item.ratingCount && item.ratingCount > 0 ? (<Chip compact icon="star" style={{ backgroundColor: '#FFF8E1' }}>
                       {item.averageRating} ({item.ratingCount})
@@ -88,14 +90,14 @@ export default function RentalItemDetailScreen() {
             styles.statusChip,
             item.isAvailable ? styles.availableChip : styles.unavailableChip,
         ]}>
-                {item.isAvailable ? 'Available' : 'Paused / Unavailable'}
+                {item.isAvailable ? t('Available') : t('Paused / Unavailable')}
               </Chip>
             </View>
 
             {item.aiPriceVerification && (<View style={styles.aiVerificationBox}>
                 <View style={styles.aiBadgeRow}>
                   <Chip icon="check-decagram" compact style={styles.aiBadge}>
-                    Price Verified by AI: {item.aiPriceVerification.verdict}
+                    {t('Price Verified by AI:')} {item.aiPriceVerification.verdict}
                   </Chip>
                 </View>
                 <Text variant="bodySmall" style={styles.aiReason}>
@@ -107,7 +109,7 @@ export default function RentalItemDetailScreen() {
 
             
             <Text variant="titleSmall" style={styles.sectionHeading}>
-              Rental Rates & Escrow Deposit
+              {t('Rental Rates & Escrow Deposit')}
             </Text>
             <View style={styles.ratesContainer}>
               {item.chargeHourlyPaise ? (<View style={styles.rateBox}>
@@ -115,7 +117,7 @@ export default function RentalItemDetailScreen() {
                     ₹{(item.chargeHourlyPaise / 100).toFixed(0)}
                   </Text>
                   <Text variant="bodySmall" style={styles.rateUnit}>
-                    per hour
+                    {t('per hour')}
                   </Text>
                 </View>) : null}
 
@@ -124,7 +126,7 @@ export default function RentalItemDetailScreen() {
                     ₹{(item.chargeDailyPaise / 100).toFixed(0)}
                   </Text>
                   <Text variant="bodySmall" style={styles.rateUnit}>
-                    per day
+                    {t('per day')}
                   </Text>
                 </View>) : null}
 
@@ -133,7 +135,7 @@ export default function RentalItemDetailScreen() {
                   ₹{(item.safeDepositPaise / 100).toFixed(0)}
                 </Text>
                 <Text variant="bodySmall" style={styles.rateUnit}>
-                  refundable deposit
+                  {t('refundable deposit')}
                 </Text>
               </View>
             </View>
@@ -144,25 +146,25 @@ export default function RentalItemDetailScreen() {
         <Card style={styles.card} mode="outlined">
           <Card.Content style={{ gap: 8 }}>
             <Text variant="titleSmall" style={styles.sectionHeading}>
-              Item Condition & Specs
+              {t('Item Condition & Specs')}
             </Text>
             <View style={styles.metaRow}>
               <Text variant="bodyMedium" style={styles.metaLabel}>
-                Condition:
+                {t('Condition:')}
               </Text>
               <Chip compact>{item.condition.replace('_', ' ')}</Chip>
             </View>
 
             <View style={styles.metaRow}>
               <Text variant="bodyMedium" style={styles.metaLabel}>
-                Approx Age:
+                {t('Approx Age:')}
               </Text>
-              <Text variant="bodyMedium">{item.ageYears} year(s)</Text>
+              <Text variant="bodyMedium">{t('{{years}} year(s)', { years: item.ageYears })}</Text>
             </View>
 
             <View style={styles.metaRow}>
               <Text variant="bodyMedium" style={styles.metaLabel}>
-                Pickup At:
+                {t('Pickup At:')}
               </Text>
               <Text variant="bodyMedium">{item.pickupLocation}</Text>
             </View>
@@ -170,7 +172,7 @@ export default function RentalItemDetailScreen() {
             <Divider style={{ marginVertical: 6 }}/>
 
             <Text variant="titleSmall" style={styles.sectionHeading}>
-              Description
+              {t('Description')}
             </Text>
             <Text variant="bodyMedium" style={styles.descText}>
               {item.description}
@@ -179,7 +181,7 @@ export default function RentalItemDetailScreen() {
             {item.usageRules && item.usageRules.length > 0 && (<>
                 <Divider style={{ marginVertical: 6 }}/>
                 <Text variant="titleSmall" style={styles.sectionHeading}>
-                  Usage Rules
+                  {t('Usage Rules')}
                 </Text>
                 {item.usageRules.map((rule, idx) => (<Text key={idx} variant="bodySmall" style={styles.ruleItem}>
                     • {rule}
@@ -193,7 +195,7 @@ export default function RentalItemDetailScreen() {
             <Card.Content style={{ gap: 8 }}>
               <View style={styles.titleRow}>
                 <Text variant="titleSmall" style={styles.sectionHeading}>
-                  Neighbour Reviews ({reviews.length})
+                  {t('Neighbour Reviews ({{count}})', { count: reviews.length })}
                 </Text>
                 {item.averageRating ? (<Chip compact icon="star" style={{ backgroundColor: '#FFF8E1' }}>
                     {item.averageRating} / 5
@@ -202,7 +204,7 @@ export default function RentalItemDetailScreen() {
               {reviews.map((r, idx) => (<View key={idx} style={{ backgroundColor: '#F9F9F9', padding: 8, borderRadius: 6, marginVertical: 2 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <Text variant="bodySmall" style={{ fontWeight: '700' }}>
-                      {typeof r.raterId === 'object' ? r.raterId.username : 'Neighbour'}
+                      {typeof r.raterId === 'object' ? r.raterId.username : t('Neighbour')}
                     </Text>
                     <Text style={{ color: '#F57F17', fontWeight: '800' }}>
                       {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}
@@ -219,46 +221,46 @@ export default function RentalItemDetailScreen() {
         {isOwner ? (<Card style={[styles.card, styles.ownerCard]} mode="elevated">
             <Card.Content style={{ gap: 10 }}>
               <Text variant="titleMedium" style={styles.ownerTitle}>
-                Owner Settings
+                {t('Owner Settings')}
               </Text>
 
               <View style={styles.toggleRow}>
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyMedium" style={{ fontWeight: '600' }}>
-                    Available for Sharing
+                    {t('Available for Sharing')}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#757575' }}>
-                    Toggle off to pause bookings without deleting the listing.
+                    {t('Toggle off to pause bookings without deleting the listing.')}
                   </Text>
                 </View>
                 <Switch value={item.isAvailable} onValueChange={(val) => toggleMutation.mutate(val)}/>
               </View>
 
               {item.status === 'DRAFT' && (<Button mode="contained-tonal" icon="shield-alert" onPress={() => setEscalateDialogVisible(true)} style={{ marginTop: 4 }}>
-                  Disagree with AI? Escalate to President
+                  {t('Disagree with AI? Escalate to President')}
                 </Button>)}
 
               <Button mode="outlined" textColor="#D32F2F" icon="delete-outline" onPress={() => {
-                Alert.alert('Delete Item', 'Are you sure you want to remove this item listing?', [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Delete', style: 'destructive', onPress: () => deleteMutation.mutate() },
+                Alert.alert(t('Delete Item'), t('Are you sure you want to remove this item listing?'), [
+                    { text: t('Cancel'), style: 'cancel' },
+                    { text: t('Delete'), style: 'destructive', onPress: () => deleteMutation.mutate() },
                 ]);
             }}>
-                Delete Listing
+                {t('Delete Listing')}
               </Button>
             </Card.Content>
           </Card>) : (<Card style={styles.card} mode="outlined">
             <Card.Content>
               <Text variant="titleMedium" style={{ fontWeight: '600', marginBottom: 4 }}>
-                Ready to Borrow?
+                {t('Ready to Borrow?')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#757575', marginBottom: 12 }}>
-                Booking request, calendar slot selection, escrow safe deposit, and photo proof handover start here.
+                {t('Booking request, calendar slot selection, escrow safe deposit, and photo proof handover start here.')}
               </Text>
               <Button mode="contained" icon="calendar-clock" disabled={!item.isAvailable} onPress={() => {
                 router.push(`/(app)/rentals/book?id=${item._id}`);
             }}>
-                {item.isAvailable ? 'Request to Rent' : 'Item Currently Unavailable'}
+                {item.isAvailable ? t('Request to Rent') : t('Item Currently Unavailable')}
               </Button>
             </Card.Content>
           </Card>)}
@@ -267,17 +269,17 @@ export default function RentalItemDetailScreen() {
       
       <Portal>
         <Dialog visible={escalateDialogVisible} onDismiss={() => setEscalateDialogVisible(false)}>
-          <Dialog.Title>Escalate to President</Dialog.Title>
+          <Dialog.Title>{t('Escalate to President')}</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodySmall" style={{ marginBottom: 10 }}>
-              Explain why you believe your requested price or deposit is fair for this item.
+              {t('Explain why you believe your requested price or deposit is fair for this item.')}
             </Text>
-            <TextInput label="Reason for President Review" value={escalateReason} onChangeText={setEscalateReason} multiline numberOfLines={3} mode="outlined"/>
+            <TextInput label={t('Reason for President Review')} value={escalateReason} onChangeText={setEscalateReason} multiline numberOfLines={3} mode="outlined"/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setEscalateDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setEscalateDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" loading={escalateMutation.isPending} disabled={!escalateReason.trim() || escalateMutation.isPending} onPress={() => escalateMutation.mutate(escalateReason.trim())}>
-              Submit Review
+              {t('Submit Review')}
             </Button>
           </Dialog.Actions>
         </Dialog>

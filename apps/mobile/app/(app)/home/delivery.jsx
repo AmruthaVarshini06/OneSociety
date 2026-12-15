@@ -15,11 +15,11 @@ export default function DeliveryHomeScreen() {
         <Surface style={styles.headerSurface} elevation={2}>
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.badgeText}>DELIVERY PARTNER CONSOLE</Text>
+              <Text style={styles.badgeText}>{t('delivery.badge', 'DELIVERY PARTNER CONSOLE')}</Text>
               <Text variant="headlineSmall" style={styles.nameText}>
                 Ramana Delivery
               </Text>
-              <Text style={styles.subText}>Green Valley Apartments • Verified Courier</Text>
+              <Text style={styles.subText}>{t('delivery.subtext', 'Green Valley Apartments • Verified Courier')}</Text>
             </View>
             <Avatar.Icon size={52} icon="truck-delivery" style={styles.avatar} color="#FFFFFF"/>
           </View>
@@ -33,8 +33,8 @@ export default function DeliveryHomeScreen() {
                 <MaterialCommunityIcons name="shield-check" size={24} color="#2563EB"/>
               </View>
               <View style={{ flex: 1 }}>
-                <Text variant="titleMedium" style={styles.cardTitle}>Society Gate Entry Protocol</Text>
-                <Text variant="bodySmall" style={styles.cardSub}>Security Desk Guidelines</Text>
+                <Text variant="titleMedium" style={styles.cardTitle}>{t('delivery.protocol_title', 'Society Gate Entry Protocol')}</Text>
+                <Text variant="bodySmall" style={styles.cardSub}>{t('delivery.protocol_sub', 'Security Desk Guidelines')}</Text>
               </View>
             </View>
 
@@ -42,19 +42,19 @@ export default function DeliveryHomeScreen() {
               <View style={styles.protocolItem}>
                 <MaterialCommunityIcons name="numeric-1-circle" size={18} color="#2563EB"/>
                 <Text style={styles.protocolText}>
-                  State your destination flat and delivery service (Amazon, Flipkart, Swiggy, Zomato, etc.) to the security guard.
+                  {t('delivery.protocol_1', 'State your destination flat and delivery service (Amazon, Flipkart, Swiggy, Zomato, etc.) to the security guard.')}
                 </Text>
               </View>
               <View style={styles.protocolItem}>
                 <MaterialCommunityIcons name="numeric-2-circle" size={18} color="#2563EB"/>
                 <Text style={styles.protocolText}>
-                  If the resident is away ("Nobody at home"), leave the parcel securely at the security guard's desk.
+                  {t('delivery.protocol_2', 'If the resident is away ("Nobody at home"), leave the parcel securely at the security guard\'s desk.')}
                 </Text>
               </View>
               <View style={styles.protocolItem}>
                 <MaterialCommunityIcons name="numeric-3-circle" size={18} color="#2563EB"/>
                 <Text style={styles.protocolText}>
-                  Remember to notify the guard when exiting so the society headcount counter remains accurate.
+                  {t('delivery.protocol_3', 'Remember to notify the guard when exiting so the society headcount counter remains accurate.')}
                 </Text>
               </View>
             </View>
@@ -69,17 +69,17 @@ export default function DeliveryHomeScreen() {
                 <MaterialCommunityIcons name="package-variant-closed" size={24} color="#16A34A"/>
               </View>
               <View style={{ flex: 1 }}>
-                <Text variant="titleMedium" style={styles.cardTitle}>Society Bulk Deliveries</Text>
-                <Text variant="bodySmall" style={styles.cardSub}>Group Buying Consignment Drop</Text>
+                <Text variant="titleMedium" style={styles.cardTitle}>{t('delivery.bulk_title', 'Society Bulk Deliveries')}</Text>
+                <Text variant="bodySmall" style={styles.cardSub}>{t('delivery.bulk_sub', 'Group Buying Consignment Drop')}</Text>
               </View>
             </View>
             <Text style={styles.cardDesc}>
-              Delivering an official OneSociety group buy consignment? Check in with the gate guard to sign the delivery manifest and hand over bulk packages.
+              {t('delivery.bulk_desc', 'Delivering an official OneSociety group buy consignment? Check in with the gate guard to sign the delivery manifest and hand over bulk packages.')}
             </Text>
           </Card.Content>
           <Card.Actions style={styles.cardActions}>
             <Button mode="contained" buttonColor="#16A34A" icon="clipboard-list-outline" onPress={() => router.push('/(app)/group-orders')}>
-              Browse Active Orders
+              {t('delivery.browse_orders', 'Browse Active Orders')}
             </Button>
           </Card.Actions>
         </Card>

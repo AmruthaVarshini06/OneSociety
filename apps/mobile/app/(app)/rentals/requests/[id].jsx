@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Alert, Modal, } from 'react-native';
-import { Text, Card, Chip, Button, ActivityIndicator, Divider, TextInput, HelperText, IconButton, } from 'react-native-paper';
+import { View, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity } from 'react-native';
+import { Text, Card, Button, ActivityIndicator, TextInput, HelperText, Switch } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
-import { getItemRequestById, acceptItemOffer, withdrawItemOffer, makeItemOffer, cancelItemRequest, } from '../../../../src/services/rental-requests';
+import { getItemRequestById, acceptItemOffer, withdrawItemOffer, makeItemOffer, cancelItemRequest } from '../../../../src/services/rental-requests';
 import { getMyRentalItems } from '../../../../src/services/rentals';
+
 function formatDate(d) {
     return new Date(d).toLocaleDateString('en-IN', {
         day: 'numeric',
@@ -16,67 +19,118 @@ function formatDate(d) {
         minute: '2-digit',
     });
 }
-function OfferCard({ offer, isRequester, onAccept, onWithdraw, }) {
-    const lenderName = typeof offer.offeredById === 'object' && offer.offeredById
-        ? offer.offeredById.username
-        : 'Neighbour';
-    const flatNum = typeof offer.flatId === 'object' && offer.flatId ? offer.flatId.number : '—';
-    const statusColors = {
-        PENDING: '#FFF8E1',
-        ACCEPTED: '#E8F5E9',
-        DECLINED: '#FFEBEE',
-        WITHDRAWN: '#F5F5F5',
-    };
-    return (<Card style={styles.offerCard} mode="outlined">
-      <Card.Content>
-        <View style={styles.offerHeader}>
-          <View style={{ flex: 1 }}>
-            <Text variant="titleSmall" style={{ fontWeight: '700' }}>
-              {lenderName} · Flat {flatNum}
-            </Text>
-            <Text variant="bodySmall" style={{ color: '#757575' }}>
-              {offer.itemName} · {offer.condition.replace('_', ' ')}
-            </Text>
-          </View>
-          <Chip compact style={{ backgroundColor: statusColors[offer.status] ?? '#F5F5F5' }} textStyle={{ fontSize: 10, fontWeight: '700' }}>
-            {offer.status}
-          </Chip>
-        </View>
 
-        {offer.message ? (<Text variant="bodySmall" style={styles.offerMessage}>
-            "{offer.message}"
-          </Text>) : null}
-
-        <View style={styles.offerRates}>
-          {offer.chargeHourlyPaise ? (<Chip compact icon="clock" style={{ backgroundColor: '#E3F2FD' }}>
-              ₹{(offer.chargeHourlyPaise / 100).toFixed(0)}/hr
-            </Chip>) : null}
-          {offer.chargeDailyPaise ? (<Chip compact icon="calendar" style={{ backgroundColor: '#E3F2FD' }}>
-              ₹{(offer.chargeDailyPaise / 100).toFixed(0)}/day
-            </Chip>) : null}
-          <Chip compact icon="shield-check" style={{ backgroundColor: '#E8F5E9' }}>
-            Deposit ₹{(offer.safeDepositPaise / 100).toFixed(0)}
-          </Chip>
-        </View>
-
-        {offer.aiPriceVerification && (<View style={styles.aiNote}>
-            <Text variant="bodySmall" style={{ color: '#424242' }}>
-              <Text style={{ fontWeight: '700' }}>AI: </Text>
-              {offer.aiPriceVerification.verdict} — {offer.aiPriceVerification.reason}
-            </Text>
-          </View>)}
-      </Card.Content>
-
-      {offer.status === 'PENDING' && (<Card.Actions style={{ justifyContent: 'flex-end', paddingBottom: 10 }}>
-          {isRequester ? (<Button mode="contained" icon="check" buttonColor="#2E7D32" onPress={() => onAccept?.(offer._id)}>
-              Accept This Offer
-            </Button>) : (<Button mode="text" textColor="#D32F2F" onPress={() => onWithdraw?.(offer._id)}>
-              Withdraw Offer
-            </Button>)}
-        </Card.Actions>)}
-    </Card>);
+function formatDuration(val, type, t) {
+    const n = Number(val) || 1;
+    const raw = String(type || 'days').toLowerCase();
+    const base = raw.endsWith('s') ? raw.slice(0, -1) : raw;
+    return `${n} ${t(n === 1 ? base : `${base}s`)}`;
 }
+
+function OfferCard({ offer, isRequester, onAccept, onWithdraw }) {
+    const { t } = useTranslation();
+    const lenderName = typeof offer.offeredById === 'object' && offer.offeredById
+        ? (offer.offeredById.fullName || offer.offeredById.username)
+        : t('Neighbour');
+    const flatNum = typeof offer.flatId === 'object' && offer.flatId ? offer.flatId.number : '—';
+    const statusMap = {
+        PENDING: { bg: '#FEF3C7', text: '#B45309', label: 'Pending' },
+        ACCEPTED: { bg: '#DCFCE7', text: '#15803D', label: 'Accepted' },
+        DECLINED: { bg: '#FEE2E2', text: '#B91C1C', label: 'Declined' },
+        WITHDRAWN: { bg: '#F1F5F9', text: '#475569', label: 'Withdrawn' },
+    };
+    const st = statusMap[offer.status] || statusMap.WITHDRAWN;
+
+    return (
+      <Card style={styles.offerCard} mode="elevated">
+        <Card.Content style={{ gap: 10 }}>
+          <View style={styles.offerHeader}>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleSmall" style={styles.offerLender}>
+                {lenderName} • {t('Flat')} {flatNum}
+              </Text>
+              <Text variant="bodySmall" style={styles.offerItemMeta}>
+                {offer.itemName} • {(offer.condition || 'GOOD').replace('_', ' ')}
+              </Text>
+            </View>
+            <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
+              <Text style={[styles.statusBadgeText, { color: st.text }]}>{t(st.label)}</Text>
+            </View>
+          </View>
+
+          {offer.message ? (
+            <View style={styles.quoteBox}>
+              <Text style={styles.offerMessage}>"{offer.message}"</Text>
+            </View>
+          ) : null}
+
+          <View style={styles.offerRates}>
+            {!offer.chargeHourlyPaise && !offer.chargeDailyPaise ? (
+              <View style={[styles.ratePill, { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }]}>
+                <MaterialCommunityIcons name="heart-outline" size={14} color="#15803D"/>
+                <Text style={[styles.ratePillText, { color: '#15803D' }]}>{t('Free / Goodwill Lend')}</Text>
+              </View>
+            ) : null}
+            {offer.chargeHourlyPaise ? (
+              <View style={styles.ratePill}>
+                <MaterialCommunityIcons name="clock-outline" size={14} color="#0369A1"/>
+                <Text style={styles.ratePillText}>₹{(offer.chargeHourlyPaise / 100).toFixed(0)}{t('/hr')}</Text>
+              </View>
+            ) : null}
+            {offer.chargeDailyPaise ? (
+              <View style={styles.ratePill}>
+                <MaterialCommunityIcons name="calendar-outline" size={14} color="#0369A1"/>
+                <Text style={styles.ratePillText}>₹{(offer.chargeDailyPaise / 100).toFixed(0)}{t('/day')}</Text>
+              </View>
+            ) : null}
+            <View style={[styles.ratePill, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
+              <MaterialCommunityIcons name="shield-check-outline" size={14} color="#15803D"/>
+              <Text style={[styles.ratePillText, { color: '#15803D' }]}>
+                {t('Deposit')} ₹{(Number(offer.safeDepositPaise || 0) / 100).toFixed(0)}
+              </Text>
+            </View>
+          </View>
+
+          {offer.aiPriceVerification ? (
+            <View style={styles.aiNote}>
+              <MaterialCommunityIcons name="robot-outline" size={15} color="#4F46E5"/>
+              <Text style={styles.aiNoteText}>
+                <Text style={{ fontWeight: '700' }}>{t('AI Price Check:')} </Text>
+                {offer.aiPriceVerification.verdict} — {offer.aiPriceVerification.reason}
+              </Text>
+            </View>
+          ) : null}
+
+          {offer.status === 'PENDING' && (
+            <View style={styles.offerActions}>
+              {isRequester ? (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.acceptBtn}
+                  onPress={() => onAccept?.(offer._id)}
+                >
+                  <MaterialCommunityIcons name="check-circle-outline" size={16} color="#FFFFFF"/>
+                  <Text style={styles.acceptBtnText}>{t('Accept This Offer')}</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  style={styles.withdrawBtn}
+                  onPress={() => onWithdraw?.(offer._id)}
+                >
+                  <MaterialCommunityIcons name="close-circle-outline" size={16} color="#DC2626"/>
+                  <Text style={styles.withdrawBtnText}>{t('Withdraw Offer')}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </Card.Content>
+      </Card>
+    );
+}
+
 export default function RequestDetailScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const user = useAuthStore((s) => s.user);
     const queryClient = useQueryClient();
@@ -85,40 +139,46 @@ export default function RequestDetailScreen() {
     const [offerCondition, setOfferCondition] = useState('GOOD');
     const [offerHourly, setOfferHourly] = useState('');
     const [offerDaily, setOfferDaily] = useState('');
+    const [offerFree, setOfferFree] = useState(false);
     const [offerDeposit, setOfferDeposit] = useState('');
     const [offerMessage, setOfferMessage] = useState('');
     const [isOfferSubmitting, setIsOfferSubmitting] = useState(false);
-    const { data, isLoading, refetch } = useQuery({
+
+    const { data, isLoading } = useQuery({
         queryKey: ['request-detail', id],
         queryFn: () => getItemRequestById(id),
         enabled: !!id,
     });
+
     const { data: myItems = [] } = useQuery({
         queryKey: ['my-rentals'],
         queryFn: getMyRentalItems,
     });
+
     const acceptMutation = useMutation({
         mutationFn: (offerId) => acceptItemOffer(id, offerId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['request-detail', id] });
             queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
             queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
-            Alert.alert('Offer Accepted!', "Great! The lender has been notified. They'll contact you to arrange the handover.");
+            Alert.alert(t('Offer Accepted!'), t("Great! The lender has been notified. They'll contact you to arrange the handover."));
         },
         onError: (err) => {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to accept offer');
+            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to accept offer'));
         },
     });
+
     const withdrawMutation = useMutation({
         mutationFn: (offerId) => withdrawItemOffer(id, offerId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['request-detail', id] });
-            Alert.alert('Withdrawn', 'Your offer has been withdrawn.');
+            Alert.alert(t('Withdrawn'), t('Your offer has been withdrawn.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to withdraw offer');
+            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to withdraw offer'));
         },
     });
+
     const cancelMutation = useMutation({
         mutationFn: () => cancelItemRequest(id),
         onSuccess: () => {
@@ -126,16 +186,17 @@ export default function RequestDetailScreen() {
             router.replace('/(app)/rentals/requests');
         },
     });
+
     const handleMakeOffer = async () => {
         if (!offerItemName.trim()) {
-            Alert.alert('Required', 'Please enter the item name.');
+            Alert.alert(t('Required'), t('Please enter the item name.'));
             return;
         }
-        const hourly = offerHourly ? Math.round(parseFloat(offerHourly) * 100) : undefined;
-        const daily = offerDaily ? Math.round(parseFloat(offerDaily) * 100) : undefined;
+        const hourly = offerFree ? 0 : (offerHourly ? Math.round(parseFloat(offerHourly) * 100) : undefined);
+        const daily = offerFree ? 0 : (offerDaily ? Math.round(parseFloat(offerDaily) * 100) : undefined);
         const deposit = offerDeposit ? Math.round(parseFloat(offerDeposit) * 100) : 0;
-        if (!hourly && !daily) {
-            Alert.alert('Required', 'Please enter at least an hourly or daily rate.');
+        if (!offerFree && !hourly && !daily) {
+            Alert.alert(t('Required'), t('Please enter at least an hourly or daily rate, or toggle Lend for Free.'));
             return;
         }
         const payload = {
@@ -152,21 +213,32 @@ export default function RequestDetailScreen() {
             await makeItemOffer(id, payload);
             setOfferModalVisible(false);
             queryClient.invalidateQueries({ queryKey: ['request-detail', id] });
-            Alert.alert('Offer Sent!', 'Your offer has been submitted. The requester will be notified and can accept your offer.');
+            Alert.alert(t('Offer Sent!'), t('Your offer has been submitted. The requester will be notified and can accept your offer.'));
         }
         catch (err) {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to submit offer');
+            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to submit offer'));
         }
         finally {
             setIsOfferSubmitting(false);
         }
     };
+
     if (isLoading || !data) {
-        return (<View style={styles.center}>
-        <ActivityIndicator size="large"/>
-      </View>);
+        return (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color="#16A34A"/>
+          </View>
+        );
     }
-    const { request, offers, isRequester } = data;
+
+    const request = data.request || data;
+    const offers = Array.isArray(data.offers) ? data.offers : [];
+    const requesterId = typeof request.requesterId === 'object' && request.requesterId
+        ? (request.requesterId._id || request.requesterId.id)
+        : (request.requesterId || request.requester_id);
+    const isRequester = typeof data.isRequester === 'boolean'
+        ? data.isRequester
+        : String(requesterId || '') === String(user?.userId || '');
     const flatNumber = typeof request.flatId === 'object' && request.flatId ? request.flatId.number : '—';
     const myExistingOffer = !isRequester
         ? offers.find((o) => {
@@ -176,233 +248,545 @@ export default function RequestDetailScreen() {
             return String(oid) === user?.userId && o.status === 'PENDING';
         })
         : null;
+
     const CONDITIONS = [
-        { value: 'LIKE_NEW', label: 'Like New' },
-        { value: 'GOOD', label: 'Good' },
-        { value: 'FAIR', label: 'Fair' },
-        { value: 'HEAVILY_USED', label: 'Used' },
+        { value: 'LIKE_NEW', label: t('Like New') },
+        { value: 'GOOD', label: t('Good') },
+        { value: 'FAIR', label: t('Fair') },
+        { value: 'HEAVILY_USED', label: t('Used') },
     ];
-    return (<SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        
-        <Card style={styles.card} mode="elevated">
-          <Card.Content>
-            <View style={styles.reqHeader}>
-              <View style={{ flex: 1 }}>
-                <Text variant="headlineSmall" style={styles.reqTitle}>
-                  {request.itemName}
-                </Text>
-                <Text variant="bodySmall" style={{ color: '#757575', marginTop: 2 }}>
-                  Flat {flatNumber} · {request.category.toUpperCase()}
-                </Text>
-              </View>
-              <Chip compact style={{
-            backgroundColor: request.status === 'OPEN' ? '#E3F2FD' : '#F5F5F5',
-        }}>
-                {request.status}
-              </Chip>
-            </View>
 
-            {request.purpose ? (<Text variant="bodyMedium" style={styles.purposeBox}>
-                <Text style={{ fontWeight: '600' }}>Purpose: </Text>
-                {request.purpose}
-              </Text>) : null}
+    const statusBadge = request.status === 'OPEN'
+        ? { bg: '#DCFCE7', text: '#15803D', label: 'Open' }
+        : request.status === 'FULFILLED'
+            ? { bg: '#DBEAFE', text: '#1D4ED8', label: 'Fulfilled' }
+            : { bg: '#F1F5F9', text: '#475569', label: request.status || 'Closed' };
 
-            <Divider style={{ marginVertical: 10 }}/>
+    return (
+      <SafeAreaView style={styles.container} edges={['bottom']}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.innerWrap}>
+            <Card style={styles.card} mode="elevated">
+              <Card.Content style={{ gap: 14 }}>
+                <View style={styles.reqHeader}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text variant="headlineSmall" style={styles.reqTitle}>
+                      {request.itemName}
+                    </Text>
+                    <View style={styles.metaRow}>
+                      <MaterialCommunityIcons name="home-outline" size={15} color="#64748B"/>
+                      <Text style={styles.metaText}>{t('Flat')} {flatNumber}</Text>
+                      <View style={styles.catBadge}>
+                        <Text style={styles.catBadgeText}>{(request.category || 'GENERAL').toUpperCase()}</Text>
+                      </View>
+                    </View>
+                  </View>
+                  <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg }]}>
+                    <Text style={[styles.statusBadgeText, { color: statusBadge.text }]}>{t(statusBadge.label)}</Text>
+                  </View>
+                </View>
 
-            <View style={styles.detailGrid}>
-              <View style={styles.detailItem}>
-                <Text variant="labelSmall" style={styles.detailLabel}>
-                  Duration
-                </Text>
-                <Text variant="bodyMedium" style={styles.detailValue}>
-                  {request.durationValue} {request.durationType.toLowerCase()}
-                </Text>
-              </View>
-              <View style={styles.detailItem}>
-                <Text variant="labelSmall" style={styles.detailLabel}>
-                  Needed From
-                </Text>
-                <Text variant="bodyMedium" style={styles.detailValue}>
-                  {formatDate(request.neededFrom)}
-                </Text>
-              </View>
-              {request.budgetPaise ? (<View style={styles.detailItem}>
-                  <Text variant="labelSmall" style={styles.detailLabel}>
-                    Budget
-                  </Text>
-                  <Text variant="bodyMedium" style={styles.detailValue}>
-                    ₹{(request.budgetPaise / 100).toFixed(0)}
-                  </Text>
-                </View>) : null}
-              <View style={styles.detailItem}>
-                <Text variant="labelSmall" style={styles.detailLabel}>
-                  Offers Received
-                </Text>
-                <Text variant="bodyMedium" style={styles.detailValue}>
-                  {request.offersCount}
-                </Text>
-              </View>
-            </View>
-          </Card.Content>
+                {request.purpose ? (
+                  <View style={styles.purposeBox}>
+                    <Text style={styles.purposeLabel}>{t('Purpose')}</Text>
+                    <Text style={styles.purposeText}>{request.purpose}</Text>
+                  </View>
+                ) : null}
 
-          {isRequester && request.status === 'OPEN' && (<Card.Actions>
-              <Button textColor="#D32F2F" onPress={() => Alert.alert('Cancel Request', 'Are you sure you want to cancel this request?', [
-                { text: 'No', style: 'cancel' },
-                { text: 'Yes, Cancel', style: 'destructive', onPress: () => cancelMutation.mutate() },
-            ])}>
-                Cancel Request
-              </Button>
-            </Card.Actions>)}
-        </Card>
+                <View style={styles.statsGrid}>
+                  <View style={styles.statTile}>
+                    <MaterialCommunityIcons name="clock-outline" size={18} color="#475569"/>
+                    <Text style={styles.statLabel}>{t('Duration')}</Text>
+                    <Text style={styles.statValue}>{formatDuration(request.durationValue, request.durationType, t)}</Text>
+                  </View>
+                  <View style={styles.statTile}>
+                    <MaterialCommunityIcons name="calendar-outline" size={18} color="#475569"/>
+                    <Text style={styles.statLabel}>{t('Needed From')}</Text>
+                    <Text style={styles.statValue}>{formatDate(request.neededFrom)}</Text>
+                  </View>
+                  {request.budgetPaise ? (
+                    <View style={[styles.statTile, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
+                      <MaterialCommunityIcons name="cash" size={18} color="#15803D"/>
+                      <Text style={styles.statLabel}>{t('Budget')}</Text>
+                      <Text style={[styles.statValue, { color: '#15803D' }]}>
+                        ₹{(request.budgetPaise / 100).toFixed(0)}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.statTile}>
+                    <MaterialCommunityIcons name="tag-multiple-outline" size={18} color="#475569"/>
+                    <Text style={styles.statLabel}>{t('Offers Received')}</Text>
+                    <Text style={styles.statValue}>{request.offersCount ?? offers.length}</Text>
+                  </View>
+                </View>
 
-        
-        <View style={styles.offersSection}>
-          <Text variant="titleMedium" style={styles.offersTitle}>
-            {isRequester
-            ? `Offers Received (${offers.length})`
-            : myExistingOffer
-                ? 'Your Offer'
-                : request.status === 'OPEN'
-                    ? 'Make an Offer'
-                    : 'Request Closed'}
-          </Text>
-
-          
-          {!isRequester && !myExistingOffer && request.status === 'OPEN' && (<Card style={[styles.card, { backgroundColor: '#E3F2FD' }]} mode="outlined">
-              <Card.Content>
-                <Text variant="bodyMedium" style={{ color: '#1565C0', fontWeight: '600' }}>
-                  Do you have a "{request.itemName}" to lend?
-                </Text>
-                <Text variant="bodySmall" style={{ color: '#1976D2', marginTop: 4 }}>
-                  Set your price, deposit, and a quick note — the requester will review all offers.
-                </Text>
+                {isRequester && request.status === 'OPEN' && (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={styles.cancelReqBtn}
+                    onPress={() => Alert.alert(t('Cancel Request'), t('Are you sure you want to cancel this request?'), [
+                        { text: t('No'), style: 'cancel' },
+                        { text: t('Yes, Cancel'), style: 'destructive', onPress: () => cancelMutation.mutate() },
+                    ])}
+                  >
+                    <MaterialCommunityIcons name="close-circle-outline" size={16} color="#DC2626"/>
+                    <Text style={styles.cancelReqText}>{t('Cancel Request')}</Text>
+                  </TouchableOpacity>
+                )}
               </Card.Content>
-              <Card.Actions>
-                <Button mode="contained" icon="handshake" onPress={() => setOfferModalVisible(true)}>
-                  I Have It – Make Offer
-                </Button>
-              </Card.Actions>
-            </Card>)}
+            </Card>
 
-          
-          {offers.map((offer) => (<OfferCard key={offer._id} offer={offer} isRequester={isRequester} onAccept={(offerId) => Alert.alert('Accept Offer', 'Accept this offer? The request will close.', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Accept', onPress: () => acceptMutation.mutate(offerId) },
-            ])} onWithdraw={(offerId) => Alert.alert('Withdraw Offer', 'Withdraw your offer for this request?', [
-                { text: 'No', style: 'cancel' },
-                { text: 'Withdraw', style: 'destructive', onPress: () => withdrawMutation.mutate(offerId) },
-            ])}/>))}
+            <View style={styles.offersSection}>
+              <Text style={styles.sectionHeader}>
+                {isRequester
+                  ? t('Offers Received ({{count}})', { count: offers.length })
+                  : myExistingOffer
+                      ? t('Your Offer')
+                      : request.status === 'OPEN'
+                          ? t('Make an Offer')
+                          : t('Request Closed')}
+              </Text>
 
-          {isRequester && offers.length === 0 && (<Card style={styles.card} mode="outlined">
-              <Card.Content style={{ alignItems: 'center', paddingVertical: 24 }}>
-                <IconButton icon="timer-sand" size={40} iconColor="#BDBDBD"/>
-                <Text variant="bodyMedium" style={{ color: '#9E9E9E', textAlign: 'center' }}>
-                  No offers yet. Neighbours have been notified and may respond soon.
-                </Text>
-              </Card.Content>
-            </Card>)}
-        </View>
-      </ScrollView>
+              {!isRequester && !myExistingOffer && request.status === 'OPEN' && (
+                <Card style={styles.ctaCard} mode="elevated">
+                  <Card.Content style={styles.ctaContent}>
+                    <View style={styles.ctaIconBox}>
+                      <MaterialCommunityIcons name="handshake-outline" size={26} color="#15803D"/>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 200 }}>
+                      <Text style={styles.ctaTitle}>
+                        {t('Do you have a "{{name}}" to lend?', { name: request.itemName })}
+                      </Text>
+                      <Text style={styles.ctaSub}>
+                        {t('Set your hourly or daily rate, refundable deposit, and a quick note.')}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      style={styles.ctaBtn}
+                      onPress={() => setOfferModalVisible(true)}
+                    >
+                      <MaterialCommunityIcons name="handshake-outline" size={18} color="#FFFFFF"/>
+                      <Text style={styles.ctaBtnText}>{t('I Have It – Make Offer')}</Text>
+                    </TouchableOpacity>
+                  </Card.Content>
+                </Card>
+              )}
 
-      
-      <Modal visible={offerModalVisible} animationType="slide" onRequestClose={() => setOfferModalVisible(false)}>
-        <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
-          <View style={styles.modalHeader}>
-            <Text variant="titleLarge" style={{ fontWeight: '700' }}>
-              Your Offer
-            </Text>
-            <IconButton icon="close" onPress={() => setOfferModalVisible(false)}/>
+              {offers.map((offer) => (
+                <OfferCard
+                  key={offer._id}
+                  offer={offer}
+                  isRequester={isRequester}
+                  onAccept={(offerId) => Alert.alert(t('Accept Offer'), t('Accept this offer? The request will close.'), [
+                      { text: t('Cancel'), style: 'cancel' },
+                      { text: t('Accept'), onPress: () => acceptMutation.mutate(offerId) },
+                  ])}
+                  onWithdraw={(offerId) => Alert.alert(t('Withdraw Offer'), t('Withdraw your offer for this request?'), [
+                      { text: t('No'), style: 'cancel' },
+                      { text: t('Withdraw'), style: 'destructive', onPress: () => withdrawMutation.mutate(offerId) },
+                  ])}
+                />
+              ))}
+
+              {isRequester && offers.length === 0 && (
+                <Card style={styles.emptyCard} mode="elevated">
+                  <Card.Content style={styles.emptyContent}>
+                    <View style={styles.emptyIconBox}>
+                      <MaterialCommunityIcons name="timer-sand" size={28} color="#16A34A"/>
+                    </View>
+                    <Text style={styles.emptyText}>
+                      {t('No offers yet. Neighbours have been notified and may respond soon.')}
+                    </Text>
+                  </Card.Content>
+                </Card>
+              )}
+            </View>
           </View>
+        </ScrollView>
 
-          <ScrollView contentContainerStyle={styles.modalContent}>
-            <Text variant="bodyMedium" style={styles.modalSub}>
-              Offering to lend for "{request.itemName}" request · {request.durationValue} {request.durationType.toLowerCase()}
-            </Text>
-
-            
-            {myItems.length > 0 && (<View style={{ marginBottom: 12 }}>
-                <Text variant="bodySmall" style={styles.fieldLabel}>
-                  Pick from your listed items (or fill manually below):
-                </Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                  {myItems
-                .filter((i) => i.status === 'PUBLISHED' && i.isAvailable)
-                .map((item) => (<Chip key={item._id} onPress={() => {
-                    setOfferItemName(item.name);
-                    setOfferCondition(item.condition);
-                    if (item.chargeHourlyPaise)
-                        setOfferHourly(String(item.chargeHourlyPaise / 100));
-                    if (item.chargeDailyPaise)
-                        setOfferDaily(String(item.chargeDailyPaise / 100));
-                    setOfferDeposit(String(item.safeDepositPaise / 100));
-                }} style={{ backgroundColor: '#E8F5E9' }}>
-                        {item.name}
-                      </Chip>))}
-                </ScrollView>
-              </View>)}
-
-            <TextInput label="Item Name *" value={offerItemName} onChangeText={setOfferItemName} mode="outlined" style={styles.modalInput}/>
-
-            <Text variant="bodySmall" style={styles.fieldLabel}>Condition:</Text>
-            <View style={styles.conditionRow}>
-              {CONDITIONS.map((c) => (<Chip key={c.value} selected={offerCondition === c.value} onPress={() => setOfferCondition(c.value)} compact style={{ backgroundColor: offerCondition === c.value ? '#E3F2FD' : '#F5F5F5' }}>
-                  {c.label}
-                </Chip>))}
+        <Modal visible={offerModalVisible} animationType="slide" onRequestClose={() => setOfferModalVisible(false)}>
+          <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
+            <View style={styles.modalHeader}>
+              <Text variant="titleLarge" style={{ fontWeight: '800', color: '#0F172A' }}>
+                {t('Your Offer')}
+              </Text>
+              <TouchableOpacity style={styles.closeBtn} onPress={() => setOfferModalVisible(false)}>
+                <MaterialCommunityIcons name="close" size={22} color="#475569"/>
+              </TouchableOpacity>
             </View>
 
-            <View style={styles.row}>
-              <TextInput label="Charge / Hour (₹)" value={offerHourly} onChangeText={setOfferHourly} keyboardType="numeric" mode="outlined" style={[styles.modalInput, styles.half]}/>
-              <TextInput label="Charge / Day (₹)" value={offerDaily} onChangeText={setOfferDaily} keyboardType="numeric" mode="outlined" style={[styles.modalInput, styles.half]}/>
-            </View>
-            <HelperText type="info">At least one rate required.</HelperText>
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              <View style={styles.modalWrap}>
+                <View style={styles.modalBanner}>
+                  <MaterialCommunityIcons name="handshake-outline" size={20} color="#15803D"/>
+                  <Text style={styles.modalSub}>
+                    {t('Offering to lend for "{{name}}" · {{duration}}', {
+                        name: request.itemName,
+                        duration: formatDuration(request.durationValue, request.durationType, t),
+                    })}
+                  </Text>
+                </View>
 
-            <TextInput label="Refundable Safe Deposit (₹) *" value={offerDeposit} onChangeText={setOfferDeposit} keyboardType="numeric" mode="outlined" style={styles.modalInput}/>
+                {myItems.length > 0 && (
+                  <View style={{ gap: 6 }}>
+                    <Text style={styles.fieldLabel}>
+                      {t('Pick from your listed items (or fill manually below):')}
+                    </Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                      {myItems
+                        .filter((i) => i.status === 'PUBLISHED' && i.isAvailable)
+                        .map((item) => (
+                          <TouchableOpacity
+                            key={item._id}
+                            style={styles.quickItemChip}
+                            onPress={() => {
+                                setOfferItemName(item.name);
+                                setOfferCondition(item.condition);
+                                if (item.chargeHourlyPaise)
+                                    setOfferHourly(String(item.chargeHourlyPaise / 100));
+                                if (item.chargeDailyPaise)
+                                    setOfferDaily(String(item.chargeDailyPaise / 100));
+                                setOfferDeposit(String(item.safeDepositPaise / 100));
+                            }}
+                          >
+                            <Text style={styles.quickItemText}>{item.name}</Text>
+                          </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                  </View>
+                )}
 
-            <TextInput label="Note to requester (optional)" value={offerMessage} onChangeText={setOfferMessage} placeholder="e.g. Available from 10am, good working condition, indoor use only" multiline numberOfLines={2} mode="outlined" style={styles.modalInput}/>
+                <TextInput
+                  label={t('Item Name *')}
+                  value={offerItemName}
+                  onChangeText={setOfferItemName}
+                  mode="outlined"
+                  outlineColor="#CBD5E1"
+                  activeOutlineColor="#16A34A"
+                  style={styles.modalInput}
+                />
 
-            <Button mode="contained" icon="send" loading={isOfferSubmitting} disabled={isOfferSubmitting} onPress={handleMakeOffer} style={{ marginTop: 12, borderRadius: 8 }} contentStyle={{ height: 48 }}>
-              Submit Offer
-            </Button>
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-    </SafeAreaView>);
+                <Text style={styles.fieldLabel}>{t('Condition')}</Text>
+                <View style={styles.conditionRow}>
+                  {CONDITIONS.map((c) => {
+                      const active = offerCondition === c.value;
+                      return (
+                        <TouchableOpacity
+                          key={c.value}
+                          style={[styles.condPill, active && styles.condPillActive]}
+                          onPress={() => setOfferCondition(c.value)}
+                        >
+                          <Text style={[styles.condPillText, active && styles.condPillTextActive]}>
+                            {c.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                  })}
+                </View>
+
+                <View style={styles.freeToggleRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.freeToggleTitle}>{t('Lend for Free (Goodwill)')}</Text>
+                    <Text style={styles.freeToggleSub}>{t('Offer at ₹0 rental charge; optional deposit still applies')}</Text>
+                  </View>
+                  <Switch value={offerFree} color="#16A34A" onValueChange={setOfferFree}/>
+                </View>
+
+                {!offerFree && (
+                  <>
+                    <View style={styles.row}>
+                      <TextInput
+                        label={t('Charge / Hour (₹)')}
+                        value={offerHourly}
+                        onChangeText={setOfferHourly}
+                        keyboardType="numeric"
+                        mode="outlined"
+                        outlineColor="#CBD5E1"
+                        activeOutlineColor="#16A34A"
+                        style={[styles.modalInput, styles.half]}
+                      />
+                      <TextInput
+                        label={t('Charge / Day (₹)')}
+                        value={offerDaily}
+                        onChangeText={setOfferDaily}
+                        keyboardType="numeric"
+                        mode="outlined"
+                        outlineColor="#CBD5E1"
+                        activeOutlineColor="#16A34A"
+                        style={[styles.modalInput, styles.half]}
+                      />
+                    </View>
+                    <HelperText type="info" style={{ marginTop: -6 }}>{t('At least one rate required.')}</HelperText>
+                  </>
+                )}
+
+                <TextInput
+                  label={t('Refundable Safe Deposit (₹) *')}
+                  value={offerDeposit}
+                  onChangeText={setOfferDeposit}
+                  keyboardType="numeric"
+                  mode="outlined"
+                  outlineColor="#CBD5E1"
+                  activeOutlineColor="#16A34A"
+                  style={styles.modalInput}
+                />
+
+                <TextInput
+                  label={t('Note to requester (optional)')}
+                  value={offerMessage}
+                  onChangeText={setOfferMessage}
+                  placeholder={t('e.g. Available from 10am, good working condition, indoor use only')}
+                  multiline
+                  numberOfLines={2}
+                  mode="outlined"
+                  outlineColor="#CBD5E1"
+                  activeOutlineColor="#16A34A"
+                  style={styles.modalInput}
+                />
+
+                <Button
+                  mode="contained"
+                  buttonColor="#16A34A"
+                  icon="send"
+                  loading={isOfferSubmitting}
+                  disabled={isOfferSubmitting}
+                  onPress={handleMakeOffer}
+                  style={{ marginTop: 8, borderRadius: 12 }}
+                  contentStyle={{ height: 48 }}
+                >
+                  {t('Submit Offer')}
+                </Button>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+      </SafeAreaView>
+    );
 }
+
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8F9FA' },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    scroll: { padding: 16, gap: 14, paddingBottom: 32 },
-    card: { borderRadius: 12, backgroundColor: '#FFFFFF' },
-    reqHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-    reqTitle: { fontWeight: '700', color: '#212121' },
-    purposeBox: { backgroundColor: '#FFF8E1', padding: 10, borderRadius: 8, marginTop: 8, color: '#424242' },
-    detailGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    detailItem: { width: '45%' },
-    detailLabel: { color: '#9E9E9E', fontWeight: '700', marginBottom: 2 },
-    detailValue: { fontWeight: '600', color: '#212121' },
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' },
+    scroll: { padding: 16, paddingBottom: 36 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 16 },
+    card: {
+        borderRadius: 16,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderLeftWidth: 4,
+        borderLeftColor: '#16A34A',
+    },
+    reqHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
+    reqTitle: { fontWeight: '900', color: '#0F172A' },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+    metaText: { fontSize: 13, color: '#64748B', fontWeight: '600' },
+    catBadge: { backgroundColor: '#F1F5F9', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+    catBadgeText: { fontSize: 10, fontWeight: '800', color: '#475569' },
+    statusBadge: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 },
+    statusBadgeText: { fontSize: 11, fontWeight: '800' },
+    purposeBox: {
+        backgroundColor: '#FFFBEB',
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        borderRadius: 10,
+        padding: 12,
+        gap: 2,
+    },
+    purposeLabel: { fontSize: 11, fontWeight: '800', color: '#92400E', textTransform: 'uppercase' },
+    purposeText: { fontSize: 13, color: '#78350F', lineHeight: 19 },
+    statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    statTile: {
+        flex: 1,
+        minWidth: 150,
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 12,
+        gap: 4,
+    },
+    statLabel: { fontSize: 11, fontWeight: '700', color: '#64748B' },
+    statValue: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
+    cancelReqBtn: {
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    cancelReqText: { fontSize: 13, fontWeight: '700', color: '#DC2626' },
     offersSection: { gap: 10 },
-    offersTitle: { fontWeight: '700', color: '#1565C0' },
-    offerCard: { borderRadius: 10, backgroundColor: '#FFFFFF', marginBottom: 2 },
-    offerHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-    offerMessage: { color: '#616161', fontStyle: 'italic', marginTop: 6 },
-    offerRates: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 },
-    aiNote: { backgroundColor: '#F9FBE7', padding: 8, borderRadius: 6, marginTop: 8 },
-    modalContainer: { flex: 1, backgroundColor: '#FFFFFF' },
+    sectionHeader: { fontSize: 13, fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6 },
+    ctaCard: {
+        borderRadius: 16,
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+    },
+    ctaContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        flexWrap: 'wrap',
+    },
+    ctaIconBox: {
+        width: 48,
+        height: 48,
+        borderRadius: 14,
+        backgroundColor: '#DCFCE7',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    ctaTitle: { fontSize: 15, fontWeight: '800', color: '#14532D' },
+    ctaSub: { fontSize: 12, color: '#15803D', marginTop: 2 },
+    ctaBtn: {
+        height: 42,
+        paddingHorizontal: 18,
+        borderRadius: 10,
+        backgroundColor: '#16A34A',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    ctaBtnText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
+    offerCard: {
+        borderRadius: 14,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    offerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+    offerLender: { fontWeight: '800', color: '#0F172A' },
+    offerItemMeta: { color: '#64748B', marginTop: 2 },
+    quoteBox: {
+        backgroundColor: '#F8FAFC',
+        borderLeftWidth: 3,
+        borderLeftColor: '#CBD5E1',
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+        borderRadius: 6,
+    },
+    offerMessage: { fontSize: 13, color: '#334155', fontStyle: 'italic' },
+    offerRates: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    ratePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: '#F0F9FF',
+        borderWidth: 1,
+        borderColor: '#BAE6FD',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
+    },
+    ratePillText: { fontSize: 12, fontWeight: '700', color: '#0369A1' },
+    aiNote: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#EEF2FF',
+        padding: 10,
+        borderRadius: 8,
+    },
+    aiNoteText: { fontSize: 12, color: '#312E81', flex: 1 },
+    offerActions: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 4 },
+    acceptBtn: {
+        height: 38,
+        paddingHorizontal: 16,
+        borderRadius: 10,
+        backgroundColor: '#16A34A',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    acceptBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+    withdrawBtn: {
+        height: 36,
+        paddingHorizontal: 14,
+        borderRadius: 10,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    withdrawBtnText: { fontSize: 12, fontWeight: '700', color: '#DC2626' },
+    emptyCard: { borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
+    emptyContent: { alignItems: 'center', padding: 28, gap: 10 },
+    emptyIconBox: {
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: '#DCFCE7',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    emptyText: { fontSize: 13, color: '#64748B', textAlign: 'center' },
+    modalContainer: { flex: 1, backgroundColor: '#F1F5F9' },
     modalHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: 16,
-        paddingVertical: 8,
+        paddingVertical: 12,
+        backgroundColor: '#FFFFFF',
         borderBottomWidth: 1,
-        borderBottomColor: '#EEEEEE',
+        borderBottomColor: '#E2E8F0',
     },
-    modalSub: { color: '#757575', marginBottom: 12 },
-    modalContent: { padding: 16, gap: 8, paddingBottom: 40 },
+    closeBtn: { padding: 4 },
+    modalContent: { padding: 16, paddingBottom: 40 },
+    modalWrap: { width: '100%', maxWidth: 680, alignSelf: 'center', gap: 12 },
+    modalBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        padding: 12,
+        borderRadius: 12,
+    },
+    modalSub: { flex: 1, fontSize: 13, fontWeight: '600', color: '#14532D' },
     modalInput: { backgroundColor: '#FFFFFF' },
-    fieldLabel: { color: '#616161', fontWeight: '600', marginBottom: 4 },
-    conditionRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 8 },
+    fieldLabel: { fontSize: 12, color: '#475569', fontWeight: '700' },
+    quickItemChip: {
+        backgroundColor: '#DCFCE7',
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 20,
+    },
+    quickItemText: { fontSize: 12, fontWeight: '700', color: '#15803D' },
+    conditionRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    condPill: {
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 10,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+    },
+    condPillActive: { backgroundColor: '#16A34A', borderColor: '#16A34A' },
+    condPillText: { fontSize: 12, fontWeight: '700', color: '#334155' },
+    condPillTextActive: { color: '#FFFFFF' },
     row: { flexDirection: 'row', gap: 10 },
     half: { flex: 1 },
+    freeToggleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        borderRadius: 12,
+        padding: 12,
+    },
+    freeToggleTitle: { fontSize: 13, fontWeight: '800', color: '#14532D' },
+    freeToggleSub: { fontSize: 11, color: '#15803D', marginTop: 1 },
 });

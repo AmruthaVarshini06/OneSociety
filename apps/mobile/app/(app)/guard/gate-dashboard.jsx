@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, A
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getLiveGateDashboard, } from '../../../src/services/society-help';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 export default function GateDashboardScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -31,63 +33,63 @@ export default function GateDashboardScreen() {
       <View style={styles.actionGrid}>
         <TouchableOpacity style={[styles.actionCard, { backgroundColor: '#1E3A8A' }]} onPress={() => router.push('/(app)/guard/scan')}>
           <MaterialCommunityIcons name="qrcode-scan" size={28} color="#FFFFFF"/>
-          <Text style={styles.actionCardTitle}>Scan Pass</Text>
-          <Text style={styles.actionCardSubtitle}>Verify QR / Code</Text>
+          <Text style={styles.actionCardTitle}>{t('Scan Pass')}</Text>
+          <Text style={styles.actionCardSubtitle}>{t('Verify QR / Code')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={[styles.actionCard, { backgroundColor: '#0284C7' }]} onPress={() => router.push('/(app)/guard/manual-log')}>
           <MaterialCommunityIcons name="notebook-edit" size={28} color="#FFFFFF"/>
-          <Text style={styles.actionCardTitle}>Visitor Notepad</Text>
-          <Text style={styles.actionCardSubtitle}>Manual & Delivery</Text>
+          <Text style={styles.actionCardTitle}>{t('Visitor Notepad')}</Text>
+          <Text style={styles.actionCardSubtitle}>{t('Manual & Delivery')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={[styles.actionCard, { backgroundColor: '#0D9488' }]} onPress={() => router.push('/(app)/guard/currently-inside')}>
           <MaterialCommunityIcons name="account-group" size={28} color="#FFFFFF"/>
-          <Text style={styles.actionCardTitle}>Currently Inside</Text>
-          <Text style={styles.actionCardSubtitle}>1-Tap Mark Exit</Text>
+          <Text style={styles.actionCardTitle}>{t('Currently Inside')}</Text>
+          <Text style={styles.actionCardSubtitle}>{t('1-Tap Mark Exit')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={[styles.actionCard, { backgroundColor: '#475569' }]} onPress={() => router.push('/(app)/guard/flat-search')}>
           <MaterialCommunityIcons name="home-search" size={28} color="#FFFFFF"/>
-          <Text style={styles.actionCardTitle}>Check Presence</Text>
-          <Text style={styles.actionCardSubtitle}>Search Flat Status</Text>
+          <Text style={styles.actionCardTitle}>{t('Check Presence')}</Text>
+          <Text style={styles.actionCardSubtitle}>{t('Search Flat Status')}</Text>
         </TouchableOpacity>
       </View>
 
       
       <View style={styles.headcountCard}>
         <View style={styles.headcountHeader}>
-          <Text style={styles.headcountTitle}>Live Society Head-Count</Text>
+          <Text style={styles.headcountTitle}>{t('Live Society Head-Count')}</Text>
           <View style={styles.liveBadge}>
             <View style={styles.greenDot}/>
-            <Text style={styles.liveBadgeText}>LIVE</Text>
+            <Text style={styles.liveBadgeText}>{t('LIVE')}</Text>
           </View>
         </View>
 
         <Text style={styles.headcountNumber}>{data?.totalInside ?? 0}</Text>
-        <Text style={styles.headcountSub}>Total Valid Persons Currently Inside</Text>
+        <Text style={styles.headcountSub}>{t('Total Valid Persons Currently Inside')}</Text>
 
         
         <View style={styles.pillsRow}>
           <View style={styles.pillBox}>
             <MaterialCommunityIcons name="home-account" size={18} color="#1E3A8A"/>
             <Text style={styles.pillNum}>{data?.breakdown?.residents ?? 0}</Text>
-            <Text style={styles.pillLabel}>Residents</Text>
+            <Text style={styles.pillLabel}>{t('Residents')}</Text>
           </View>
           <View style={styles.pillBox}>
             <MaterialCommunityIcons name="account-multiple" size={18} color="#D97706"/>
             <Text style={styles.pillNum}>{data?.breakdown?.visitors ?? 0}</Text>
-            <Text style={styles.pillLabel}>Visitors</Text>
+            <Text style={styles.pillLabel}>{t('Visitors')}</Text>
           </View>
           <View style={styles.pillBox}>
             <MaterialCommunityIcons name="hammer-wrench" size={18} color="#059669"/>
             <Text style={styles.pillNum}>{data?.breakdown?.providers ?? 0}</Text>
-            <Text style={styles.pillLabel}>Providers</Text>
+            <Text style={styles.pillLabel}>{t('Providers')}</Text>
           </View>
           <View style={styles.pillBox}>
             <MaterialCommunityIcons name="moped" size={18} color="#7C3AED"/>
             <Text style={styles.pillNum}>{data?.breakdown?.delivery ?? 0}</Text>
-            <Text style={styles.pillLabel}>Delivery</Text>
+            <Text style={styles.pillLabel}>{t('Delivery')}</Text>
           </View>
         </View>
       </View>
@@ -96,7 +98,7 @@ export default function GateDashboardScreen() {
       {data?.alerts && data.alerts.length > 0 ? (<View style={styles.alertCard}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
             <MaterialCommunityIcons name="alert" size={20} color="#DC2626"/>
-            <Text style={styles.alertHeader}>Active Gate Alerts ({data.alerts.length})</Text>
+            <Text style={styles.alertHeader}>{t('Active Gate Alerts ({{count}})', { count: data.alerts.length })}</Text>
           </View>
           {data.alerts.map((al, idx) => (<Text key={idx} style={styles.alertItem}>
               • {al}
@@ -106,7 +108,7 @@ export default function GateDashboardScreen() {
       
       <View style={styles.streamSection}>
         <View style={styles.streamHeader}>
-          <Text style={styles.streamTitle}>Recent Gate Entries & Exits</Text>
+          <Text style={styles.streamTitle}>{t('Recent Gate Entries & Exits')}</Text>
           <TouchableOpacity onPress={() => loadData()}>
             <MaterialCommunityIcons name="refresh" size={20} color="#1E3A8A"/>
           </TouchableOpacity>
@@ -146,7 +148,7 @@ export default function GateDashboardScreen() {
             })}
                 </Text>
               </View>
-            </View>))) : (<Text style={styles.emptyText}>No gate events recorded yet today</Text>)}
+            </View>))) : (<Text style={styles.emptyText}>{t('No gate events recorded yet today')}</Text>)}
       </View>
     </ScrollView>);
 }

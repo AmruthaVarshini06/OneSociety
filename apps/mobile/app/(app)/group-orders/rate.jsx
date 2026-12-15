@@ -4,9 +4,11 @@ import { Text, Button, Card, TextInput, ActivityIndicator, Divider, } from 'reac
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { submitRating, getMyRating } from '../../../src/services/disputes';
 export default function RateOrderScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -43,21 +45,21 @@ export default function RateOrderScreen() {
         }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['my-rating', id] });
-            Alert.alert('Thank You!', 'Your rating and feedback have been recorded.');
+            Alert.alert(t('Thank You!'), t('Your rating and feedback have been recorded.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message ?? err.message ?? 'Failed to submit rating');
+            Alert.alert(t('Error'), err.response?.data?.message ?? err.message ?? t('Failed to submit rating'));
         },
     });
     if (isOrderLoading || isRatingLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading rating form...</Text>
+        <Text style={styles.subtext}>{t('Loading rating form...')}</Text>
       </SafeAreaView>);
     }
     if (!order) {
         return (<SafeAreaView style={styles.center}>
-        <Text style={styles.errorText}>Order not found.</Text>
+        <Text style={styles.errorText}>{t('Order not found.')}</Text>
       </SafeAreaView>);
     }
     const renderStars = (current, setRating) => {
@@ -75,34 +77,34 @@ export default function RateOrderScreen() {
         <Card style={styles.card}>
           <Card.Content>
             <Text variant="titleMedium" style={styles.title}>
-              Rate & Review: {order.productName}
+              {t('Rate & Review: {{productName}}', { productName: order.productName })}
             </Text>
             <Text style={styles.subtext}>
-              Help your society neighbors by rating the product quality and supplier reliability.
+              {t('Help your society neighbors by rating the product quality and supplier reliability.')}
             </Text>
 
             <Divider style={styles.divider}/>
 
             
             <Text variant="labelLarge" style={styles.label}>
-              1. Product Quality Rating
+              {t('1. Product Quality Rating')}
             </Text>
             {renderStars(productRating, setProductRating)}
 
-            <TextInput label="Product Feedback (Optional)" value={productComment} onChangeText={setProductComment} mode="outlined" multiline numberOfLines={2} style={styles.input} placeholder="e.g. Fresh, well-packaged, good grain size..."/>
+            <TextInput label={t('Product Feedback (Optional)')} value={productComment} onChangeText={setProductComment} mode="outlined" multiline numberOfLines={2} style={styles.input} placeholder={t('e.g. Fresh, well-packaged, good grain size...')}/>
 
             <Divider style={styles.divider}/>
 
             
             <Text variant="labelLarge" style={styles.label}>
-              2. Supplier Delivery & Service Rating
+              {t('2. Supplier Delivery & Service Rating')}
             </Text>
             {renderStars(supplierRating, setSupplierRating)}
 
-            <TextInput label="Supplier Feedback (Optional)" value={supplierComment} onChangeText={setSupplierComment} mode="outlined" multiline numberOfLines={2} style={styles.input} placeholder="e.g. Punctual delivery, polite driver, intact cartons..."/>
+            <TextInput label={t('Supplier Feedback (Optional)')} value={supplierComment} onChangeText={setSupplierComment} mode="outlined" multiline numberOfLines={2} style={styles.input} placeholder={t('e.g. Punctual delivery, polite driver, intact cartons...')}/>
 
             <Button mode="contained" style={styles.submitBtn} loading={ratingMutation.isPending} disabled={ratingMutation.isPending} onPress={() => ratingMutation.mutate()}>
-              {existingRating ? 'Update Review' : 'Submit Review'}
+              {existingRating ? t('Update Review') : t('Submit Review')}
             </Button>
           </Card.Content>
         </Card>

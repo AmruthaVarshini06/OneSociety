@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Im
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getGuardSalaryRecords } from '../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 export default function GuardSalaryScreen() {
+    const { t } = useTranslation();
     const [records, setRecords] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -24,9 +26,9 @@ export default function GuardSalaryScreen() {
     }, []));
     return (<View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>My Salary Disbursements</Text>
+        <Text style={styles.title}>{t('My Salary Disbursements')}</Text>
         <Text style={styles.subtitle}>
-          Paid directly from Society Maintenance Funds by the Society President.
+          {t('Paid directly from Society Maintenance Funds by the Society President.')}
         </Text>
       </View>
 
@@ -37,11 +39,11 @@ export default function GuardSalaryScreen() {
                     loadData();
                 }}/>} ListEmptyComponent={<View style={styles.emptyBox}>
               <MaterialCommunityIcons name="cash-remove" size={48} color="#94A3B8"/>
-              <Text style={styles.emptyText}>No salary disbursements found yet</Text>
+              <Text style={styles.emptyText}>{t('No salary disbursements found yet')}</Text>
             </View>} renderItem={({ item }) => (<View style={styles.card}>
               <View style={styles.cardTop}>
                 <View style={styles.monthBadge}>
-                  <Text style={styles.monthText}>{item.payrollMonth || 'Monthly Salary'}</Text>
+                  <Text style={styles.monthText}>{item.payrollMonth || t('Monthly Salary')}</Text>
                 </View>
                 <Text style={styles.amountText}>
                   ₹{(item.amountPaise / 100).toLocaleString('en-IN')}
@@ -51,14 +53,14 @@ export default function GuardSalaryScreen() {
               <Text style={styles.descText}>{item.description}</Text>
 
               <View style={styles.metaRow}>
-                <Text style={styles.metaLabel}>Payment Mode: {item.paymentMode}</Text>
+                <Text style={styles.metaLabel}>{t('Payment Mode: {{mode}}', { mode: item.paymentMode })}</Text>
                 <Text style={styles.metaLabel}>
-                  Date: {new Date(item.date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                  {t('Date: {{date}}', { date: new Date(item.date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) })}
                 </Text>
               </View>
 
               {item.proofPhotos && item.proofPhotos.length > 0 ? (<View style={styles.proofBox}>
-                  <Text style={styles.proofTitle}>Transfer Receipt / Proof:</Text>
+                  <Text style={styles.proofTitle}>{t('Transfer Receipt / Proof:')}</Text>
                   <Image source={{ uri: item.proofPhotos[0] }} style={styles.proofImg} resizeMode="cover"/>
                 </View>) : null}
             </View>)}/>)}

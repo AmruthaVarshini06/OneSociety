@@ -7,6 +7,8 @@ exports.markNotificationRead = markNotificationRead;
 exports.markAllNotificationsRead = markAllNotificationsRead;
 const supabase_1 = require("../../config/supabase");
 const whatsapp_mock_1 = require("./adapters/whatsapp.mock");
+const expo_push_1 = require("./adapters/expo.push");
+const auth_service_1 = require("../auth/auth.service");
 const socket_1 = require("../../config/socket");
 function mapRow(row) {
     return {
@@ -26,7 +28,7 @@ async function sendNotification(userId, title, body, type, referenceId, data) {
     try {
         const uid = userId ? userId.toString() : '';
         const refId = referenceId ? referenceId.toString() : null;
-        const userRes = await (0, supabase_1.query)('SELECT id, society_id, username FROM users WHERE id = $1', [uid]);
+        const userRes = await (0, supabase_1.query)('SELECT id, society_id, username, phone FROM users WHERE id = $1', [uid]);
         if (userRes.rows.length === 0) {
             console.warn(`[NOTIFICATION] User not found: ${uid}`);
             return null;
@@ -39,7 +41,14 @@ async function sendNotification(userId, title, body, type, referenceId, data) {
         if (socket_1.io) {
             socket_1.io.to(`user:${uid}`).emit('notification:new', notif);
         }
-        (0, whatsapp_mock_1.sendWhatsApp)(user.username, `[OneSociety] ${title}: ${body}`);
+        (0, whatsapp_mock_1.sendWhatsApp)(user.phone || user.username, `[OneSociety] ${title}: ${body}`);
+        if (user.phone) {
+            (0, whatsapp_mock_1.sendSms)(user.phone, `[OneSociety] ${title}: ${body}`);
+        }
+        const pushToken = await (0, auth_service_1.getUserPushToken)(uid);
+        if (pushToken) {
+            await (0, expo_push_1.sendExpoPush)(pushToken, title, body, { type, referenceId: refId, ...(data || {}) });
+        }
         return notif;
     }
     catch (err) {
@@ -66,6 +75,15 @@ async function sendSocietyNotification(societyId, title, body, type, referenceId
             });
         }
         (0, whatsapp_mock_1.sendWhatsApp)(`Society Group (${socId})`, `[OneSociety Broadcast] ${title}: ${body}`);
+        const tokens = [];
+        for (const u of usersRes.rows) {
+            const t = await (0, auth_service_1.getUserPushToken)(u.id);
+            if (t)
+                tokens.push(t);
+        }
+        if (tokens.length > 0) {
+            await (0, expo_push_1.sendExpoPush)(tokens, title, body, { type, referenceId: refId, ...(data || {}) });
+        }
     }
     catch (err) {
         console.error('[NOTIFICATION] Failed to broadcast society notification:', err);

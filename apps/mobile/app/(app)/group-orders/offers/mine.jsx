@@ -4,6 +4,7 @@ import { Text, Button, Card, Chip, Divider, ActivityIndicator, } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { getMyOffer } from '../../../../src/services/offers';
 import { getGroupOrder } from '../../../../src/services/group-orders';
 const STATUS_COLORS = {
@@ -20,6 +21,7 @@ function formatPaise(p) {
     return `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 }
 export default function MyOfferScreen() {
+    const { t } = useTranslation();
     const { orderId } = useLocalSearchParams();
     const { data: orderData } = useQuery({
         queryKey: ['group-order', orderId],
@@ -36,24 +38,24 @@ export default function MyOfferScreen() {
     }
     if (isError) {
         return (<View style={styles.center}>
-        <Text style={styles.errorText}>Failed to load offer.</Text>
-        <Button onPress={() => refetch()} style={{ marginTop: 12 }}>Retry</Button>
+        <Text style={styles.errorText}>{t('Failed to load offer.')}</Text>
+        <Button onPress={() => refetch()} style={{ marginTop: 12 }}>{t('Retry')}</Button>
       </View>);
     }
     const unit = orderData?.order.unit ?? 'unit';
     if (!data?.offer) {
         return (<View style={styles.center}>
         <Text variant="bodyLarge" style={styles.emptyText}>
-          You haven't submitted an offer yet.
+          {t("You haven't submitted an offer yet.")}
         </Text>
         <Button mode="contained" onPress={() => router.push(`/(app)/group-orders/offers/submit?orderId=${orderId}`)} style={{ marginTop: 16 }}>
-          Submit Offer
+          {t('Submit Offer')}
         </Button>
       </View>);
     }
     const { offer } = data;
     const statusColor = STATUS_COLORS[offer.status] ?? '#9E9E9E';
-    const statusLabel = STATUS_LABELS[offer.status] ?? offer.status;
+    const statusLabel = STATUS_LABELS[offer.status] ? t(STATUS_LABELS[offer.status]) : offer.status;
     const canEdit = offer.status === 'PENDING' && orderData?.order.status === 'OFFERS_OPEN';
     return (<SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -63,14 +65,14 @@ export default function MyOfferScreen() {
             {statusLabel}
           </Chip>
           {canEdit && (<Button compact mode="outlined" onPress={() => router.push(`/(app)/group-orders/offers/submit?orderId=${orderId}`)}>
-              Edit Offer
+              {t('Edit Offer')}
             </Button>)}
         </View>
 
         
         <Card style={styles.card} mode="elevated">
           <Card.Content>
-            <Text variant="titleMedium" style={styles.sectionTitle}>Price Tiers</Text>
+            <Text variant="titleMedium" style={styles.sectionTitle}>{t('Price Tiers')}</Text>
             <Divider style={styles.divider}/>
             {offer.tiers.map((tier, i) => (<View key={i} style={styles.tierRow}>
                 <Text variant="bodyMedium" style={styles.tierQty}>
@@ -86,12 +88,12 @@ export default function MyOfferScreen() {
         
         <Card style={styles.card} mode="elevated">
           <Card.Content>
-            <Text variant="titleMedium" style={styles.sectionTitle}>Details</Text>
+            <Text variant="titleMedium" style={styles.sectionTitle}>{t('Details')}</Text>
             <Divider style={styles.divider}/>
-            <InfoRow label="Delivery estimate" value={`${offer.deliveryDays} day(s) after confirmation`}/>
-            {offer.note && <InfoRow label="Note" value={offer.note}/>}
-            <InfoRow label="Submitted" value={new Date(offer.createdAt).toLocaleString('en-IN')}/>
-            {offer.updatedAt !== offer.createdAt && (<InfoRow label="Last updated" value={new Date(offer.updatedAt).toLocaleString('en-IN')}/>)}
+            <InfoRow label={t('Delivery estimate')} value={t('{{days}} day(s) after confirmation', { days: offer.deliveryDays })}/>
+            {offer.note && <InfoRow label={t('Note')} value={offer.note}/>}
+            <InfoRow label={t('Submitted')} value={new Date(offer.createdAt).toLocaleString('en-IN')}/>
+            {offer.updatedAt !== offer.createdAt && (<InfoRow label={t('Last updated')} value={new Date(offer.updatedAt).toLocaleString('en-IN')}/>)}
           </Card.Content>
         </Card>
       </ScrollView>

@@ -3,7 +3,9 @@ import { StyleSheet, ScrollView, View, Alert, RefreshControl } from 'react-nativ
 import { Card, Text } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProviderEarnings, confirmReceipt } from '../../../../src/services/service-hub-payments';
+import { useTranslation } from 'react-i18next';
 export default function ProviderEarningsScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const { data: earnings, isLoading, refetch } = useQuery({
         queryKey: ['provider-earnings-detail'],
@@ -18,10 +20,10 @@ export default function ProviderEarningsScreen() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['provider-earnings-detail'] });
-            Alert.alert('Payment Confirmed', 'You confirmed receipt of the offline payment. Record is updated.');
+            Alert.alert(t('Payment Confirmed'), t('You confirmed receipt of the offline payment. Record is updated.'));
         },
         onError: (err) => {
-            Alert.alert('Error', err.response?.data?.message || err.message);
+            Alert.alert(t('Error'), err.response?.data?.message || err.message);
         },
     });
     const totalReceivedRs = earnings ? (earnings.totalReceived / 100).toFixed(0) : '0';
@@ -29,9 +31,9 @@ export default function ProviderEarningsScreen() {
     const overdueRs = earnings ? (earnings.overdue / 100).toFixed(0) : '0';
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>Earnings & Payments</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('Earnings & Payments')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Track received, pending, and overdue payments from society residents
+          {t('Track received, pending, and overdue payments from society residents')}
         </Text>
       </View>
 
@@ -42,7 +44,7 @@ export default function ProviderEarningsScreen() {
             <Text variant="headlineMedium" style={{ fontWeight: '700', color: '#2E7D32' }}>
               ₹{totalReceivedRs}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#2E7D32' }}>Received</Text>
+            <Text variant="labelSmall" style={{ color: '#2E7D32' }}>{t('Received')}</Text>
           </Card.Content>
         </Card>
 
@@ -51,7 +53,7 @@ export default function ProviderEarningsScreen() {
             <Text variant="headlineMedium" style={{ fontWeight: '700', color: '#F57F17' }}>
               ₹{pendingRs}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#F57F17' }}>Pending</Text>
+            <Text variant="labelSmall" style={{ color: '#F57F17' }}>{t('Pending')}</Text>
           </Card.Content>
         </Card>
 
@@ -60,22 +62,22 @@ export default function ProviderEarningsScreen() {
             <Text variant="headlineMedium" style={{ fontWeight: '700', color: '#C62828' }}>
               ₹{overdueRs}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#C62828' }}>Overdue</Text>
+            <Text variant="labelSmall" style={{ color: '#C62828' }}>{t('Overdue')}</Text>
           </Card.Content>
         </Card>
       </View>
 
       <Card style={styles.card} mode="elevated">
-        <Card.Title title="Payment Guidelines" subtitle="Payment windows are enforced by society rules"/>
+        <Card.Title title={t('Payment Guidelines')} subtitle={t('Payment windows are enforced by society rules')}/>
         <Card.Content style={{ gap: 8 }}>
           <Text variant="bodySmall" style={{ color: '#455A64' }}>
-            • In-app payments are recorded and settled automatically.
+            {t('• In-app payments are recorded and settled automatically.')}
           </Text>
           <Text variant="bodySmall" style={{ color: '#455A64' }}>
-            • When residents pay via Cash or UPI outside the app, you MUST tap "Confirm Receipt" below to update records.
+            {t('• When residents pay via Cash or UPI outside the app, you MUST tap "Confirm Receipt" below to update records.')}
           </Text>
           <Text variant="bodySmall" style={{ color: '#455A64' }}>
-            • Overdue payments are flagged after the agreed window ends, and escalated to the Society President if 7+ days past due.
+            {t('• Overdue payments are flagged after the agreed window ends, and escalated to the Society President if 7+ days past due.')}
           </Text>
         </Card.Content>
       </Card>

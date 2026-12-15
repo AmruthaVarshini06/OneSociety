@@ -1,9 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
-import { Text, Card, Chip, Searchbar, Button, FAB, Banner, ActivityIndicator, Divider, } from 'react-native-paper';
+import { Text, Card, Searchbar, ActivityIndicator } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { getComplaintsFeed } from '../../../src/services/complaints';
 import { useAuthStore } from '../../../src/store/auth';
+import TranslatedText from '../../../src/components/TranslatedText';
+import { useTranslation } from 'react-i18next';
+
 const CATEGORIES = [
     'ALL',
     'Lift',
@@ -19,8 +23,35 @@ const CATEGORIES = [
     'Clubhouse, gym, pool, and play area',
     'Other',
 ];
-const STATUSES = ['ALL', 'NEW', 'CONTACTED', 'IN_PROGRESS', 'SOLVED', 'REOPENED', 'CLOSED'];
+
+const STATUS_OPTIONS = [
+    { key: 'ALL', label: 'All Statuses' },
+    { key: 'NEW', label: 'New' },
+    { key: 'CONTACTED', label: 'Contacted' },
+    { key: 'IN_PROGRESS', label: 'In Progress' },
+    { key: 'SOLVED', label: 'Solved' },
+    { key: 'REOPENED', label: 'Reopened' },
+    { key: 'CLOSED', label: 'Closed' },
+];
+
+const STATUS_LABELS = {
+    NEW: 'New',
+    CONTACTED: 'Contacted',
+    IN_PROGRESS: 'In Progress',
+    SOLVED: 'Solved',
+    REOPENED: 'Reopened',
+    CLOSED: 'Closed',
+};
+
+const PRIORITY_LABELS = {
+    CRITICAL: 'Critical',
+    HIGH: 'High Priority',
+    MEDIUM: 'Medium Priority',
+    LOW: 'Low Priority',
+};
+
 export default function ComplaintsFeedScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const { user } = useAuthStore();
     const isPresident = user?.role === 'president';
@@ -32,7 +63,7 @@ export default function ComplaintsFeedScreen() {
     const [selectedStatus, setSelectedStatus] = useState('ALL');
     const [selectedBlock, setSelectedBlock] = useState('ALL');
     const [myComplaintsOnly, setMyComplaintsOnly] = useState(false);
-    const [emergencyVisible, setEmergencyVisible] = useState(true);
+
     const fetchIssues = useCallback(async () => {
         try {
             const res = await getComplaintsFeed({
@@ -52,195 +83,457 @@ export default function ComplaintsFeedScreen() {
             setRefreshing(false);
         }
     }, [selectedCategory, selectedStatus, selectedBlock, myComplaintsOnly, search]);
+
     useEffect(() => {
         fetchIssues();
     }, [fetchIssues]);
+
     const onRefresh = () => {
         setRefreshing(true);
         fetchIssues();
     };
-    const getPriorityColor = (level) => {
+
+    const getPriorityStyle = (level) => {
         switch (level) {
             case 'CRITICAL':
-                return '#B00020';
+                return { color: '#B91C1C', bg: '#FEE2E2' };
             case 'HIGH':
-                return '#D97706';
+                return { color: '#B45309', bg: '#FEF3C7' };
             case 'MEDIUM':
-                return '#2563EB';
+                return { color: '#1D4ED8', bg: '#DBEAFE' };
             default:
-                return '#64748B';
+                return { color: '#475569', bg: '#F1F5F9' };
         }
     };
-    const getStatusColor = (status) => {
+
+    const getStatusStyle = (status) => {
         switch (status) {
             case 'NEW':
-                return '#6366F1';
+                return { color: '#4338CA', bg: '#EEF2FF', border: '#6366F1' };
             case 'CONTACTED':
-                return '#0284C7';
+                return { color: '#0369A1', bg: '#E0F2FE', border: '#0284C7' };
             case 'IN_PROGRESS':
-                return '#D97706';
+                return { color: '#B45309', bg: '#FEF3C7', border: '#D97706' };
             case 'SOLVED':
-                return '#16A34A';
+                return { color: '#15803D', bg: '#DCFCE7', border: '#16A34A' };
             case 'CLOSED':
-                return '#475569';
+                return { color: '#334155', bg: '#F1F5F9', border: '#64748B' };
             case 'REOPENED':
-                return '#DC2626';
+                return { color: '#B91C1C', bg: '#FEE2E2', border: '#DC2626' };
             default:
-                return '#6B7280';
+                return { color: '#475569', bg: '#F1F5F9', border: '#94A3B8' };
         }
     };
-    return (<View style={styles.container}>
-      
-      {emergencyVisible && (<Banner visible={emergencyVisible} actions={[
-                {
-                    label: 'Dismiss',
-                    onPress: () => setEmergencyVisible(false),
-                },
-            ]} icon="alert-octagon" style={styles.emergencyBanner}>
-          <Text style={styles.emergencyText}>
-            🚨 EMERGENCY: For fires, gas leaks, or people trapped in lifts, immediately call emergency security or use Emergency Gate Alert!
-          </Text>
-        </Banner>)}
 
-      
-      {isPresident && (<Card style={styles.presidentCard} mode="contained" onPress={() => router.push('/(app)/complaints/admin')}>
-          <Card.Content style={styles.presidentContent}>
-            <View>
-              <Text style={styles.presidentTitle}>👑 President Control Center</Text>
-              <Text style={styles.presidentSubtitle}>Manage priority queue, vendors & reports</Text>
+    const openCount = issues.filter((i) => !['SOLVED', 'CLOSED'].includes(i.status)).length;
+    const solvedCount = issues.filter((i) => ['SOLVED', 'CLOSED'].includes(i.status)).length;
+
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}
+      >
+        <View style={styles.innerWrap}>
+          <View style={styles.heroCard}>
+            <View style={styles.heroTopRow}>
+              <View style={{ flex: 1 }}>
+                <Text variant="headlineSmall" style={styles.heroTitle}>{t('Complaints Feed')}</Text>
+                <Text style={styles.heroSub}>
+                  {t('Track common-area issues, repair status, and community priorities')}
+                </Text>
+              </View>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.reportBtn}
+                onPress={() => router.push('/(app)/complaints/new')}
+              >
+                <MaterialCommunityIcons name="plus-circle-outline" size={18} color="#92400E"/>
+                <Text style={styles.reportBtnText}>{t('Report Issue')}</Text>
+              </TouchableOpacity>
             </View>
-            <Button mode="contained" compact onPress={() => router.push('/(app)/complaints/admin')}>
-              Open
-            </Button>
-          </Card.Content>
-        </Card>)}
 
-      
-      <View style={styles.filterSection}>
-        <Searchbar placeholder="Search issues, lifts, water..." value={search} onChangeText={setSearch} style={styles.searchbar}/>
+            <View style={styles.statsBar}>
+              <View style={styles.statPill}>
+                <Text style={styles.statPillText}>{issues.length} {t('Total')}</Text>
+              </View>
+              <View style={styles.statPill}>
+                <Text style={styles.statPillText}>{openCount} {t('Active')}</Text>
+              </View>
+              <View style={styles.statPill}>
+                <Text style={styles.statPillText}>{solvedCount} {t('Resolved')}</Text>
+              </View>
+            </View>
+          </View>
 
-        
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          <Chip selected={myComplaintsOnly} onPress={() => setMyComplaintsOnly(!myComplaintsOnly)} style={styles.filterChip} icon="account">
-            My Complaints
-          </Chip>
-          <Chip selected={selectedBlock === 'ALL'} onPress={() => setSelectedBlock('ALL')} style={styles.filterChip}>
-            All Blocks
-          </Chip>
-          {['A', 'B', 'C', 'D'].map(b => (<Chip key={b} selected={selectedBlock === b} onPress={() => setSelectedBlock(b)} style={styles.filterChip}>
-              Block {b}
-            </Chip>))}
-        </ScrollView>
+          {isPresident && (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.presidentCard}
+              onPress={() => router.push('/(app)/complaints/admin')}
+            >
+              <View style={styles.presidentIconBox}>
+                <MaterialCommunityIcons name="shield-crown-outline" size={22} color="#4338CA"/>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.presidentTitle}>{t('President Control Center')}</Text>
+                <Text style={styles.presidentSubtitle}>{t('Manage priority queue, vendors & reports')}</Text>
+              </View>
+              <View style={styles.presidentOpenBtn}>
+                <Text style={styles.presidentOpenText}>{t('Open')}</Text>
+                <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF"/>
+              </View>
+            </TouchableOpacity>
+          )}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {STATUSES.map(s => (<Chip key={s} selected={selectedStatus === s} onPress={() => setSelectedStatus(s)} style={styles.filterChip}>
-              {s}
-            </Chip>))}
-        </ScrollView>
+          <Card style={styles.filterCard} mode="elevated">
+            <Card.Content style={{ gap: 12 }}>
+              <Searchbar
+                placeholder={t('Search issues, lifts, water...')}
+                value={search}
+                onChangeText={setSearch}
+                style={styles.searchbar}
+                inputStyle={{ fontSize: 14 }}
+              />
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {CATEGORIES.map(c => (<Chip key={c} selected={selectedCategory === c} onPress={() => setSelectedCategory(c)} style={styles.filterChip}>
-              {c}
-            </Chip>))}
-        </ScrollView>
-      </View>
+              <View style={styles.filterGroup}>
+                <Text style={styles.filterLabel}>{t('Scope & Block')}</Text>
+                <View style={styles.pillWrap}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={[styles.pill, myComplaintsOnly && styles.pillNavyActive]}
+                    onPress={() => setMyComplaintsOnly(!myComplaintsOnly)}
+                  >
+                    <MaterialCommunityIcons name="account-outline" size={14} color={myComplaintsOnly ? '#FFFFFF' : '#334155'}/>
+                    <Text style={[styles.pillText, myComplaintsOnly && styles.pillTextActive]}>{t('My Complaints')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={[styles.pill, selectedBlock === 'ALL' && styles.pillNavyActive]}
+                    onPress={() => setSelectedBlock('ALL')}
+                  >
+                    <Text style={[styles.pillText, selectedBlock === 'ALL' && styles.pillTextActive]}>{t('All Blocks')}</Text>
+                  </TouchableOpacity>
+                  {['A', 'B', 'C', 'D'].map((b) => {
+                      const active = selectedBlock === b;
+                      return (
+                        <TouchableOpacity
+                          key={b}
+                          activeOpacity={0.8}
+                          style={[styles.pill, active && styles.pillNavyActive]}
+                          onPress={() => setSelectedBlock(b)}
+                        >
+                          <Text style={[styles.pillText, active && styles.pillTextActive]}>{t('Block {{b}}', { b })}</Text>
+                        </TouchableOpacity>
+                      );
+                  })}
+                </View>
+              </View>
 
-      
-      <ScrollView contentContainerStyle={styles.listContent} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
-        {loading ? (<ActivityIndicator style={styles.loader} size="large"/>) : issues.length === 0 ? (<Card style={styles.emptyCard} mode="contained">
-            <Card.Content style={styles.emptyContent}>
-              <Text style={styles.emptyIcon}>✨</Text>
-              <Text style={styles.emptyTitle}>No Complaints Found</Text>
-              <Text style={styles.emptySubtitle}>No open common area issues matching your filters.</Text>
+              <View style={styles.filterGroup}>
+                <Text style={styles.filterLabel}>{t('Status')}</Text>
+                <View style={styles.pillWrap}>
+                  {STATUS_OPTIONS.map((s) => {
+                      const active = selectedStatus === s.key;
+                      return (
+                        <TouchableOpacity
+                          key={s.key}
+                          activeOpacity={0.8}
+                          style={[styles.pill, active && styles.pillAmberActive]}
+                          onPress={() => setSelectedStatus(s.key)}
+                        >
+                          <Text style={[styles.pillText, active && styles.pillTextActive]}>{t(s.label)}</Text>
+                        </TouchableOpacity>
+                      );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.filterGroup}>
+                <Text style={styles.filterLabel}>{t('Category')}</Text>
+                <View style={styles.pillWrap}>
+                  {CATEGORIES.map((c) => {
+                      const active = selectedCategory === c;
+                      return (
+                        <TouchableOpacity
+                          key={c}
+                          activeOpacity={0.8}
+                          style={[styles.pill, active && styles.pillAmberActive]}
+                          onPress={() => setSelectedCategory(c)}
+                        >
+                          <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                            {c === 'ALL' ? t('All Categories') : t(c)}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                  })}
+                </View>
+              </View>
             </Card.Content>
-          </Card>) : (issues.map(item => (<TouchableOpacity key={item._id} activeOpacity={0.8} onPress={() => router.push(`/(app)/complaints/${item._id}`)}>
-              <Card style={styles.issueCard} mode="elevated">
-                <Card.Content>
-                  <View style={styles.cardHeader}>
-                    <View style={styles.clusterIdRow}>
-                      <Text style={styles.clusterNumber}>#{item.clusterNumber}</Text>
-                      <Chip style={[styles.statusChip, { backgroundColor: getStatusColor(item.status) + '18' }]} textStyle={{ color: getStatusColor(item.status), fontWeight: '700', fontSize: 11 }}>
-                        {item.status}
-                      </Chip>
-                    </View>
-                    <Chip style={[styles.priorityChip, { backgroundColor: getPriorityColor(item.priorityLevel) + '22' }]} textStyle={{ color: getPriorityColor(item.priorityLevel), fontWeight: '700', fontSize: 11 }}>
-                      {item.priorityLevel} ({item.priorityScore})
-                    </Chip>
-                  </View>
+          </Card>
 
-                  <Text style={styles.issueTitle}>{item.title}</Text>
+          {loading ? (
+            <ActivityIndicator style={styles.loader} size="large" color="#D97706"/>
+          ) : issues.length === 0 ? (
+            <Card style={styles.emptyCard} mode="elevated">
+              <Card.Content style={styles.emptyContent}>
+                <View style={styles.emptyIconBox}>
+                  <MaterialCommunityIcons name="check-circle-outline" size={34} color="#16A34A"/>
+                </View>
+                <Text style={styles.emptyTitle}>{t('No Complaints Found')}</Text>
+                <Text style={styles.emptySubtitle}>{t('No open common area issues matching your filters.')}</Text>
+              </Card.Content>
+            </Card>
+          ) : (
+            <View style={styles.issuesList}>
+              {issues.map((item) => {
+                  const st = getStatusStyle(item.status);
+                  const pr = getPriorityStyle(item.priorityLevel);
+                  const reportsCount = Number(item.reportCount) || 1;
+                  const residentsCount = Number(item.affectedResidentsCount) || 1;
+                  return (
+                    <TouchableOpacity
+                      key={item._id}
+                      activeOpacity={0.85}
+                      onPress={() => router.push(`/(app)/complaints/${item._id}`)}
+                    >
+                      <Card style={[styles.issueCard, { borderLeftColor: st.border }]} mode="elevated">
+                        <Card.Content style={{ gap: 8 }}>
+                          <View style={styles.cardHeader}>
+                            <View style={styles.badgeRow}>
+                              <View style={[styles.badge, { backgroundColor: st.bg }]}>
+                                <Text style={[styles.badgeText, { color: st.color }]}>
+                                  {t(STATUS_LABELS[item.status] || item.status)}
+                                </Text>
+                              </View>
+                              <Text style={styles.clusterNumber}>#{item.clusterNumber}</Text>
+                            </View>
+                            <View style={[styles.badge, { backgroundColor: pr.bg }]}>
+                              <Text style={[styles.badgeText, { color: pr.color }]}>
+                                {t(PRIORITY_LABELS[item.priorityLevel] || item.priorityLevel)}
+                              </Text>
+                            </View>
+                          </View>
 
-                  <Text style={styles.locationText}>
-                    📍 {item.location?.specificArea}
-                    {item.location?.block ? ` • Block ${item.location.block}` : ''}
-                    {item.location?.floor ? ` • Floor ${item.location.floor}` : ''}
-                  </Text>
+                          <TranslatedText style={styles.issueTitle}>{item.title}</TranslatedText>
 
-                  {item.priorityReason && (<Text style={styles.reasonText} numberOfLines={2}>
-                      🤖 AI Priority: {item.priorityReason}
-                    </Text>)}
+                          <View style={styles.locationRow}>
+                            <MaterialCommunityIcons name="map-marker-outline" size={16} color="#64748B"/>
+                            <Text style={styles.locationText}>
+                              {item.location?.specificArea || t('Common Area')}
+                              {item.location?.block ? ` • ${t('Block {{block}}', { block: item.location.block })}` : ''}
+                              {item.location?.floor ? ` • ${t('Floor {{floor}}', { floor: item.location.floor })}` : ''}
+                            </Text>
+                          </View>
 
-                  <Divider style={styles.divider}/>
+                          {item.priorityReason ? (
+                            <View style={styles.aiReasonBox}>
+                              <MaterialCommunityIcons name="robot-outline" size={14} color="#4F46E5"/>
+                              <Text style={styles.reasonText} numberOfLines={2}>
+                                {item.priorityReason}
+                              </Text>
+                            </View>
+                          ) : null}
 
-                  <View style={styles.cardFooter}>
-                    <View style={styles.statsRow}>
-                      <Text style={styles.statsBadge}>
-                        👥 {item.reportCount} report{item.reportCount > 1 ? 's' : ''} ({item.affectedResidentsCount} resident{item.affectedResidentsCount > 1 ? 's' : ''})
-                      </Text>
-                      <Text style={styles.statsBadge}>
-                        🕒 {item.daysOpen === 0 ? 'Today' : `${item.daysOpen}d ago`}
-                      </Text>
-                    </View>
+                          <View style={styles.cardFooter}>
+                            <View style={styles.statsRow}>
+                              <View style={styles.metaItem}>
+                                <MaterialCommunityIcons name="account-group-outline" size={15} color="#64748B"/>
+                                <Text style={styles.metaText}>
+                                  {reportsCount} {reportsCount === 1 ? t('report') : t('reports')} ({residentsCount} {residentsCount === 1 ? t('resident') : t('residents')})
+                                </Text>
+                              </View>
+                              <View style={styles.metaItem}>
+                                <MaterialCommunityIcons name="clock-outline" size={15} color="#64748B"/>
+                                <Text style={styles.metaText}>
+                                  {item.daysOpen === 0 ? t('Today') : t('{{days}}d ago', { days: item.daysOpen })}
+                                </Text>
+                              </View>
+                            </View>
 
-                    {item.assignedVendorName && (<Text style={styles.vendorText}>🔧 {item.assignedVendorName}</Text>)}
-
-                    {item.costsTotalPaise > 0 && (<Text style={styles.costText}>
-                        💰 Rs. {(item.costsTotalPaise / 100).toLocaleString()}{' '}
-                        {item.isPaid ? '• Paid' : '• Pending'}
-                      </Text>)}
-                  </View>
-                </Card.Content>
-              </Card>
-            </TouchableOpacity>)))}
+                            <View style={styles.footerRight}>
+                              {item.assignedVendorName ? (
+                                <View style={styles.metaItem}>
+                                  <MaterialCommunityIcons name="wrench-outline" size={14} color="#0284C7"/>
+                                  <Text style={styles.vendorText}>{item.assignedVendorName}</Text>
+                                </View>
+                              ) : null}
+                              {item.costsTotalPaise > 0 ? (
+                                <Text style={styles.costText}>
+                                  ₹{(item.costsTotalPaise / 100).toLocaleString('en-IN')} • {item.isPaid ? t('Paid') : t('Pending')}
+                                </Text>
+                              ) : null}
+                            </View>
+                          </View>
+                        </Card.Content>
+                      </Card>
+                    </TouchableOpacity>
+                  );
+              })}
+            </View>
+          )}
+        </View>
       </ScrollView>
-
-      
-      <FAB icon="plus" label="Report Issue" style={styles.fab} onPress={() => router.push('/(app)/complaints/new')}/>
-    </View>);
+    );
 }
+
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
-    emergencyBanner: { backgroundColor: '#FEE2E2', borderBottomWidth: 1, borderBottomColor: '#FCA5A5' },
-    emergencyText: { color: '#991B1B', fontWeight: '600', fontSize: 13 },
-    presidentCard: { margin: 12, marginBottom: 4, backgroundColor: '#EEF2FF', borderRadius: 12 },
-    presidentContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    presidentTitle: { fontSize: 15, fontWeight: '700', color: '#312E81' },
-    presidentSubtitle: { fontSize: 12, color: '#4338CA', marginTop: 2 },
-    filterSection: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
-    searchbar: { elevation: 0, backgroundColor: '#FFFFFF', borderRadius: 10, height: 44, marginBottom: 8 },
-    chipScroll: { marginBottom: 6 },
-    filterChip: { marginRight: 6, height: 32 },
-    listContent: { padding: 12, paddingBottom: 90 },
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    content: { padding: 16, paddingBottom: 36 },
+    innerWrap: { width: '100%', maxWidth: 960, alignSelf: 'center', gap: 14 },
+    heroCard: {
+        backgroundColor: '#B45309',
+        borderRadius: 18,
+        padding: 18,
+        gap: 12,
+    },
+    heroTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 12,
+    },
+    heroTitle: { fontWeight: '900', color: '#FFFFFF' },
+    heroSub: { fontSize: 13, color: '#FEF3C7', marginTop: 2 },
+    reportBtn: {
+        backgroundColor: '#FFFFFF',
+        paddingHorizontal: 14,
+        height: 40,
+        borderRadius: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    reportBtnText: { fontSize: 13, fontWeight: '800', color: '#92400E' },
+    statsBar: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    statPill: {
+        backgroundColor: 'rgba(255,255,255,0.18)',
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 20,
+    },
+    statPillText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+    presidentCard: {
+        backgroundColor: '#EEF2FF',
+        borderWidth: 1,
+        borderColor: '#C7D2FE',
+        borderRadius: 14,
+        padding: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    presidentIconBox: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#E0E7FF',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    presidentTitle: { fontSize: 14, fontWeight: '800', color: '#312E81' },
+    presidentSubtitle: { fontSize: 12, color: '#4338CA', marginTop: 1 },
+    presidentOpenBtn: {
+        backgroundColor: '#4F46E5',
+        paddingHorizontal: 12,
+        height: 34,
+        borderRadius: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+    },
+    presidentOpenText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+    filterCard: {
+        borderRadius: 16,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    searchbar: {
+        elevation: 0,
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        height: 44,
+    },
+    filterGroup: { gap: 6 },
+    filterLabel: { fontSize: 11, fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.6 },
+    pillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    pill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 8,
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+    },
+    pillNavyActive: { backgroundColor: '#1E3A8A', borderColor: '#1E3A8A' },
+    pillAmberActive: { backgroundColor: '#D97706', borderColor: '#D97706' },
+    pillText: { fontSize: 12, fontWeight: '700', color: '#334155' },
+    pillTextActive: { color: '#FFFFFF' },
     loader: { marginTop: 40 },
-    emptyCard: { marginTop: 40, backgroundColor: '#FFFFFF', borderRadius: 12 },
-    emptyContent: { alignItems: 'center', padding: 24 },
-    emptyIcon: { fontSize: 40, marginBottom: 12 },
-    emptyTitle: { fontSize: 16, fontWeight: '700', color: '#1E293B' },
-    emptySubtitle: { fontSize: 13, color: '#64748B', textAlign: 'center', marginTop: 4 },
-    issueCard: { marginBottom: 12, backgroundColor: '#FFFFFF', borderRadius: 12 },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-    clusterIdRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    clusterNumber: { fontSize: 13, fontWeight: '700', color: '#64748B' },
-    statusChip: { height: 26 },
-    priorityChip: { height: 26 },
-    issueTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginBottom: 4 },
-    locationText: { fontSize: 13, color: '#475569', marginBottom: 6 },
-    reasonText: { fontSize: 12, color: '#6366F1', fontStyle: 'italic', marginBottom: 8 },
-    divider: { marginVertical: 8 },
-    cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-    statsRow: { flexDirection: 'row', gap: 8 },
-    statsBadge: { fontSize: 12, color: '#64748B', fontWeight: '500' },
-    vendorText: { fontSize: 12, color: '#0284C7', fontWeight: '600' },
-    costText: { fontSize: 12, color: '#16A34A', fontWeight: '700' },
-    fab: { position: 'absolute', right: 16, bottom: 20, backgroundColor: '#2563EB' },
+    emptyCard: {
+        borderRadius: 16,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    emptyContent: { alignItems: 'center', padding: 32, gap: 8 },
+    emptyIconBox: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: '#DCFCE7',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    emptyTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+    emptySubtitle: { fontSize: 13, color: '#64748B', textAlign: 'center' },
+    issuesList: { gap: 12 },
+    issueCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderLeftWidth: 4,
+    },
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+    badgeText: { fontSize: 11, fontWeight: '800' },
+    clusterNumber: { fontSize: 12, fontWeight: '700', color: '#64748B' },
+    issueTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+    locationRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    locationText: { fontSize: 13, color: '#475569', flex: 1 },
+    aiReasonBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#EEF2FF',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 8,
+    },
+    reasonText: { fontSize: 12, color: '#4338CA', flex: 1 },
+    cardFooter: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 8,
+        paddingTop: 8,
+        borderTopWidth: 1,
+        borderTopColor: '#F1F5F9',
+    },
+    statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    metaText: { fontSize: 12, color: '#64748B', fontWeight: '600' },
+    footerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    vendorText: { fontSize: 12, color: '#0284C7', fontWeight: '700' },
+    costText: { fontSize: 12, color: '#16A34A', fontWeight: '800' },
 });

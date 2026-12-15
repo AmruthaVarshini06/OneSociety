@@ -13,6 +13,8 @@
     },
     "ios": { "supportsTablet": true },
     "android": {
+      "package": "com.onesociety.app",
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -20,7 +22,7 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/icon.png"
     },
     "platforms": ["ios", "android", "web"],
@@ -32,9 +34,6 @@
         { "icon": "./assets/notification-icon.png", "color": "#ffffff" }
       ]
     ],
-    "scheme": "onesociety",
-    "extra": {
-      "eas": { "projectId": "placeholder" }
-    }
+    "scheme": "onesociety"
   }
 }

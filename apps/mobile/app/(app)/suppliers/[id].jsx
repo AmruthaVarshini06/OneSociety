@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, router } from 'expo-router';
 import { getSupplier, verifySupplier } from '../../../src/services/suppliers';
+import { useTranslation } from 'react-i18next';
 const STATUS_COLORS = {
     PENDING_REVIEW: '#FF9800',
     GST_VERIFIED: '#2196F3',
@@ -18,6 +19,7 @@ const STATUS_LABELS = {
     REJECTED: 'Rejected',
 };
 export default function SupplierDetailScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const queryClient = useQueryClient();
     const [rejectModalVisible, setRejectModalVisible] = useState(false);
@@ -35,19 +37,19 @@ export default function SupplierDetailScreen() {
             queryClient.invalidateQueries({ queryKey: ['suppliers'] });
             setRejectModalVisible(false);
             setRejectNote('');
-            Alert.alert('Done', result.message, [{ text: 'OK', onPress: () => router.back() }]);
+            Alert.alert(t('Done'), result.message, [{ text: t('OK'), onPress: () => router.back() }]);
         },
         onError: (err) => {
             const msg = err?.response?.data?.message ??
-                'Action failed. Please try again.';
-            Alert.alert('Error', msg);
+                t('Action failed. Please try again.');
+            Alert.alert(t('Error'), msg);
         },
     });
     const handleApprove = () => {
-        Alert.alert('Approve Supplier', `Approve "${data?.supplier.businessName}"?`, [
-            { text: 'Cancel', style: 'cancel' },
+        Alert.alert(t('Approve Supplier'), t('Approve "{{name}}"?', { name: data?.supplier.businessName }), [
+            { text: t('Cancel'), style: 'cancel' },
             {
-                text: 'Approve',
+                text: t('Approve'),
                 style: 'default',
                 onPress: () => verifyMutation.mutate({ action: 'approve' }),
             },
@@ -55,7 +57,7 @@ export default function SupplierDetailScreen() {
     };
     const handleRejectSubmit = () => {
         if (!rejectNote.trim()) {
-            setNoteError('A rejection note is required');
+            setNoteError(t('A rejection note is required'));
             return;
         }
         setNoteError('');
@@ -64,14 +66,14 @@ export default function SupplierDetailScreen() {
     if (isLoading) {
         return (<View style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.loadingText}>Loading supplier…</Text>
+        <Text style={styles.loadingText}>{t('Loading supplier…')}</Text>
       </View>);
     }
     if (isError || !data) {
         return (<View style={styles.center}>
-        <Text style={styles.errorText}>Failed to load supplier.</Text>
+        <Text style={styles.errorText}>{t('Failed to load supplier.')}</Text>
         <Button onPress={() => refetch()} style={{ marginTop: 12 }}>
-          Retry
+          {t('Retry')}
         </Button>
       </View>);
     }
@@ -88,7 +90,7 @@ export default function SupplierDetailScreen() {
         
         <View style={styles.statusRow}>
           <Chip style={[styles.statusChip, { backgroundColor: statusColor }]} textStyle={styles.statusChipText}>
-            {statusLabel}
+            {t(statusLabel)}
           </Chip>
         </View>
 
@@ -96,15 +98,15 @@ export default function SupplierDetailScreen() {
         <Card style={styles.card} mode="elevated">
           <Card.Content>
             <Text variant="titleLarge" style={styles.sectionTitle}>
-              Business Details
+              {t('Business Details')}
             </Text>
             <Divider style={styles.divider}/>
-            <Row label="Business Name" value={supplier.businessName}/>
-            <Row label="Contact Person" value={supplier.contactName}/>
-            <Row label="Phone" value={supplier.contactPhone}/>
-            <Row label="GST Number" value={supplier.gstNumber
-            ? `${supplier.gstNumber} ${supplier.gstVerified ? '✓' : '(not verified)'}`
-            : 'Not provided'}/>
+            <Row label={t('Business Name')} value={supplier.businessName}/>
+            <Row label={t('Contact Person')} value={supplier.contactName}/>
+            <Row label={t('Phone')} value={supplier.contactPhone}/>
+            <Row label={t('GST Number')} value={supplier.gstNumber
+            ? `${supplier.gstNumber} ${supplier.gstVerified ? '✓' : t('(not verified)')}`
+            : t('Not provided')}/>
           </Card.Content>
         </Card>
 
@@ -112,15 +114,15 @@ export default function SupplierDetailScreen() {
         {supplier.idDocumentUrl && (<Card style={styles.card} mode="elevated">
             <Card.Content>
               <Text variant="titleMedium" style={styles.sectionTitle}>
-                ID Document
+                {t('ID Document')}
               </Text>
               <Divider style={styles.divider}/>
               <Text variant="bodySmall" style={styles.docNote}>
-                Document on file. Access is audit-logged.
+                {t('Document on file. Access is audit-logged.')}
               </Text>
               
-              <Button mode="outlined" style={{ marginTop: 8 }} onPress={() => Alert.alert('Document', 'Signed URL viewer — coming in P4 (Uploads).')}>
-                View Document
+              <Button mode="outlined" style={{ marginTop: 8 }} onPress={() => Alert.alert(t('Document'), t('Signed URL viewer — coming in P4 (Uploads).'))}>
+                {t('View Document')}
               </Button>
             </Card.Content>
           </Card>)}
@@ -129,7 +131,7 @@ export default function SupplierDetailScreen() {
         {supplier.verificationStatus === 'REJECTED' && supplier.verificationNote && (<Card style={[styles.card, styles.rejectedCard]} mode="elevated">
             <Card.Content>
               <Text variant="titleSmall" style={styles.rejectedTitle}>
-                Rejection Reason
+                {t('Rejection Reason')}
               </Text>
               <Text variant="bodyMedium" style={styles.rejectedNote}>
                 {supplier.verificationNote}
@@ -140,10 +142,10 @@ export default function SupplierDetailScreen() {
         
         <View style={styles.actions}>
           {canApprove && (<Button mode="contained" onPress={handleApprove} loading={verifyMutation.isPending} disabled={verifyMutation.isPending} style={[styles.actionBtn, { backgroundColor: '#4CAF50' }]}>
-              Approve
+              {t('Approve')}
             </Button>)}
           {canReject && (<Button mode="outlined" onPress={() => setRejectModalVisible(true)} disabled={verifyMutation.isPending} style={styles.actionBtn} textColor="#F44336">
-              Reject
+              {t('Reject')}
             </Button>)}
         </View>
       </ScrollView>
@@ -156,11 +158,11 @@ export default function SupplierDetailScreen() {
             setNoteError('');
         }} contentContainerStyle={styles.modal}>
           <Text variant="titleMedium" style={styles.modalTitle}>
-            Rejection Reason
+            {t('Rejection Reason')}
           </Text>
-          <TextInput label="Note (required)" value={rejectNote} onChangeText={(t) => {
-            setRejectNote(t);
-            if (t.trim())
+          <TextInput label={t('Note (required)')} value={rejectNote} onChangeText={(val) => {
+            setRejectNote(val);
+            if (val.trim())
                 setNoteError('');
         }} mode="outlined" multiline numberOfLines={3} error={!!noteError} style={styles.noteInput}/>
           {noteError ? (<Text style={styles.inputError}>{noteError}</Text>) : null}
@@ -170,10 +172,10 @@ export default function SupplierDetailScreen() {
             setRejectNote('');
             setNoteError('');
         }}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button mode="contained" onPress={handleRejectSubmit} loading={verifyMutation.isPending} disabled={verifyMutation.isPending} buttonColor="#F44336">
-              Reject
+              {t('Reject')}
             </Button>
           </View>
         </Modal>

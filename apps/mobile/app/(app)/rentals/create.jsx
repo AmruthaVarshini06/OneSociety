@@ -3,6 +3,7 @@ import { View, ScrollView, StyleSheet, Alert, } from 'react-native';
 import { Text, TextInput, Button, Card, HelperText, SegmentedButtons, Divider, Banner, Chip, } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { verifyPrice, createRentalItem, } from '../../../src/services/rentals';
 const CONDITIONS = [
     { value: 'LIKE_NEW', label: 'Like New' },
@@ -11,6 +12,7 @@ const CONDITIONS = [
     { value: 'HEAVILY_USED', label: 'Heavily Used' },
 ];
 export default function CreateRentalItemScreen() {
+    const { t } = useTranslation();
     const [name, setName] = useState('');
     const [category, setCategory] = useState('');
     const [description, setDescription] = useState('');
@@ -30,7 +32,7 @@ export default function CreateRentalItemScreen() {
     const handleVerify = async () => {
         setProhibitedError(null);
         if (!name.trim() || !category.trim()) {
-            Alert.alert('Required Fields', 'Please enter at least the item name and category.');
+            Alert.alert(t('Required Fields'), t('Please enter at least the item name and category.'));
             return;
         }
         const hourly = chargeHourly ? Math.round(parseFloat(chargeHourly) * 100) : undefined;
@@ -38,7 +40,7 @@ export default function CreateRentalItemScreen() {
         const deposit = safeDeposit ? Math.round(parseFloat(safeDeposit) * 100) : 0;
         const purchase = purchasePrice ? Math.round(parseFloat(purchasePrice) * 100) : undefined;
         if (!hourly && !daily) {
-            Alert.alert('Pricing Needed', 'Please provide at least an hourly rate or a daily rate.');
+            Alert.alert(t('Pricing Needed'), t('Please provide at least an hourly rate or a daily rate.'));
             return;
         }
         try {
@@ -56,12 +58,12 @@ export default function CreateRentalItemScreen() {
             setVerification(res);
         }
         catch (err) {
-            const msg = err instanceof Error ? err.message : 'Price verification failed';
+            const msg = err instanceof Error ? err.message : t('Price verification failed');
             if (msg.toLowerCase().includes('prohibited')) {
                 setProhibitedError(msg);
             }
             else {
-                Alert.alert('Verification Notice', msg);
+                Alert.alert(t('Verification Notice'), msg);
             }
         }
         finally {
@@ -70,7 +72,7 @@ export default function CreateRentalItemScreen() {
     };
     const handlePublish = async () => {
         if (!name.trim() || !category.trim() || !description.trim() || !pickupLocation.trim()) {
-            Alert.alert('Missing Details', 'Please fill in all mandatory fields.');
+            Alert.alert(t('Missing Details'), t('Please fill in all mandatory fields.'));
             return;
         }
         const hourly = chargeHourly ? Math.round(parseFloat(chargeHourly) * 100) : undefined;
@@ -78,7 +80,7 @@ export default function CreateRentalItemScreen() {
         const deposit = safeDeposit ? Math.round(parseFloat(safeDeposit) * 100) : 0;
         const purchase = purchasePrice ? Math.round(parseFloat(purchasePrice) * 100) : undefined;
         if (!hourly && !daily) {
-            Alert.alert('Pricing Needed', 'Please provide at least an hourly rate or a daily rate.');
+            Alert.alert(t('Pricing Needed'), t('Please provide at least an hourly rate or a daily rate.'));
             return;
         }
         const photos = photosText
@@ -86,7 +88,7 @@ export default function CreateRentalItemScreen() {
             .map((p) => p.trim())
             .filter(Boolean);
         if (photos.length === 0) {
-            Alert.alert('Baseline Photos', 'Please provide at least 1 photo URL showing the item condition.');
+            Alert.alert(t('Baseline Photos'), t('Please provide at least 1 photo URL showing the item condition.'));
             return;
         }
         const rules = usageRules
@@ -110,15 +112,15 @@ export default function CreateRentalItemScreen() {
                 usageRules: rules,
             });
             if (created.status === 'PUBLISHED') {
-                Alert.alert('Listing Published!', 'Your item has been price-verified by AI and is now live for society neighbours to rent.', [{ text: 'View Item', onPress: () => router.replace(`/(app)/rentals/${created._id}`) }]);
+                Alert.alert(t('Listing Published!'), t('Your item has been price-verified by AI and is now live for society neighbours to rent.'), [{ text: t('View Item'), onPress: () => router.replace(`/(app)/rentals/${created._id}`) }]);
             }
             else {
-                Alert.alert('Saved as Draft', `AI pricing check flagged this listing (${created.aiPriceVerification.verdict}). You can adjust the rates or submit it to the President for review from My Items.`, [{ text: 'Go to My Items', onPress: () => router.replace('/(app)/rentals/my-items') }]);
+                Alert.alert(t('Saved as Draft'), t('AI pricing check flagged this listing ({{verdict}}). You can adjust the rates or submit it to the President for review from My Items.', { verdict: created.aiPriceVerification.verdict }), [{ text: t('Go to My Items'), onPress: () => router.replace('/(app)/rentals/my-items') }]);
             }
         }
         catch (err) {
-            const msg = err instanceof Error ? err.message : 'Failed to publish listing';
-            Alert.alert('Error', msg);
+            const msg = err instanceof Error ? err.message : t('Failed to publish listing');
+            Alert.alert(t('Error'), msg);
         }
         finally {
             setIsSubmitting(false);
@@ -127,13 +129,13 @@ export default function CreateRentalItemScreen() {
     return (<SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text variant="headlineSmall" style={styles.heading}>
-          List an Item for Rent
+          {t('List an Item for Rent')}
         </Text>
         <Text variant="bodySmall" style={styles.subheading}>
-          Lend tools, appliances or gear to neighbours with photo proof and deposit escrow.
+          {t('Lend tools, appliances or gear to neighbours with photo proof and deposit escrow.')}
         </Text>
 
-        {prohibitedError && (<Banner visible icon="alert-octagon" actions={[{ label: 'Understand', onPress: () => setProhibitedError(null) }]} style={styles.prohibitedBanner}>
+        {prohibitedError && (<Banner visible icon="alert-octagon" actions={[{ label: t('Understand'), onPress: () => setProhibitedError(null) }]} style={styles.prohibitedBanner}>
             {prohibitedError}
           </Banner>)}
 
@@ -141,21 +143,21 @@ export default function CreateRentalItemScreen() {
         <Card style={styles.card} mode="outlined">
           <Card.Content style={styles.cardContent}>
             <Text variant="titleMedium" style={styles.sectionHeader}>
-              1. Item Information
+              {t('1. Item Information')}
             </Text>
 
-            <TextInput label="Item Name *" value={name} onChangeText={setName} placeholder="e.g. Bosch Hammer Drill 650W" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Item Name *')} value={name} onChangeText={setName} placeholder={t('e.g. Bosch Hammer Drill 650W')} mode="outlined" style={styles.input}/>
 
-            <TextInput label="Category *" value={category} onChangeText={setCategory} placeholder="e.g. drill, ladder, suitcase, party vessels" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Category *')} value={category} onChangeText={setCategory} placeholder={t('e.g. drill, ladder, suitcase, party vessels')} mode="outlined" style={styles.input}/>
             <HelperText type="info">
-              Matches catalog or creates a custom society category.
+              {t('Matches catalog or creates a custom society category.')}
             </HelperText>
 
-            <TextInput label="Description *" value={description} onChangeText={setDescription} placeholder="Describe condition, specifications, and what comes with it..." multiline numberOfLines={3} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Description *')} value={description} onChangeText={setDescription} placeholder={t('Describe condition, specifications, and what comes with it...')} multiline numberOfLines={3} mode="outlined" style={styles.input}/>
 
-            <TextInput label="Baseline Condition Photo URLs (one per line) *" value={photosText} onChangeText={setPhotosText} multiline numberOfLines={2} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Baseline Condition Photo URLs (one per line) *')} value={photosText} onChangeText={setPhotosText} multiline numberOfLines={2} mode="outlined" style={styles.input}/>
             <HelperText type="info">
-              Serves as baseline condition photo for dispute protection.
+              {t('Serves as baseline condition photo for dispute protection.')}
             </HelperText>
           </Card.Content>
         </Card>
@@ -164,23 +166,23 @@ export default function CreateRentalItemScreen() {
         <Card style={styles.card} mode="outlined">
           <Card.Content style={styles.cardContent}>
             <Text variant="titleMedium" style={styles.sectionHeader}>
-              2. Condition & Pickup
+              {t('2. Condition & Pickup')}
             </Text>
 
             <Text variant="bodyMedium" style={{ marginBottom: 6 }}>
-              Item Condition:
+              {t('Item Condition:')}
             </Text>
-            <SegmentedButtons value={condition} onValueChange={(val) => setCondition(val)} buttons={CONDITIONS} style={{ marginBottom: 12 }}/>
+            <SegmentedButtons value={condition} onValueChange={(val) => setCondition(val)} buttons={CONDITIONS.map((c) => ({ ...c, label: t(c.label) }))} style={{ marginBottom: 12 }}/>
 
             <View style={styles.row}>
-              <TextInput label="Approx Age (Years)" value={ageYears} onChangeText={setAgeYears} keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
+              <TextInput label={t('Approx Age (Years)')} value={ageYears} onChangeText={setAgeYears} keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
 
-              <TextInput label="Approx Purchase Price (₹)" value={purchasePrice} onChangeText={setPurchasePrice} placeholder="e.g. 4000" keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
+              <TextInput label={t('Approx Purchase Price (₹)')} value={purchasePrice} onChangeText={setPurchasePrice} placeholder={t('e.g. 4000')} keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
             </View>
 
-            <TextInput label="Pickup Location (Flat / Tower) *" value={pickupLocation} onChangeText={setPickupLocation} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Pickup Location (Flat / Tower) *')} value={pickupLocation} onChangeText={setPickupLocation} mode="outlined" style={styles.input}/>
 
-            <TextInput label="Usage Rules (separate with semicolon ;)" value={usageRules} onChangeText={setUsageRules} placeholder="e.g. Return clean; Indoor use only; Do not force drill bits" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Usage Rules (separate with semicolon ;)')} value={usageRules} onChangeText={setUsageRules} placeholder={t('e.g. Return clean; Indoor use only; Do not force drill bits')} mode="outlined" style={styles.input}/>
           </Card.Content>
         </Card>
 
@@ -188,23 +190,23 @@ export default function CreateRentalItemScreen() {
         <Card style={styles.card} mode="outlined">
           <Card.Content style={styles.cardContent}>
             <Text variant="titleMedium" style={styles.sectionHeader}>
-              3. Rental Pricing & Deposit
+              {t('3. Rental Pricing & Deposit')}
             </Text>
 
             <View style={styles.row}>
-              <TextInput label="Charge / Hour (₹)" value={chargeHourly} onChangeText={setChargeHourly} placeholder="e.g. 40" keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
+              <TextInput label={t('Charge / Hour (₹)')} value={chargeHourly} onChangeText={setChargeHourly} placeholder={t('e.g. 40')} keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
 
-              <TextInput label="Charge / Day (₹)" value={chargeDaily} onChangeText={setChargeDaily} placeholder="e.g. 200" keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
+              <TextInput label={t('Charge / Day (₹)')} value={chargeDaily} onChangeText={setChargeDaily} placeholder={t('e.g. 200')} keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
             </View>
-            <HelperText type="info">Specify at least hourly or daily rate.</HelperText>
+            <HelperText type="info">{t('Specify at least hourly or daily rate.')}</HelperText>
 
-            <TextInput label="Refundable Safe Deposit (₹) *" value={safeDeposit} onChangeText={setSafeDeposit} placeholder="e.g. 500" keyboardType="numeric" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Refundable Safe Deposit (₹) *')} value={safeDeposit} onChangeText={setSafeDeposit} placeholder={t('e.g. 500')} keyboardType="numeric" mode="outlined" style={styles.input}/>
             <HelperText type="info">
-              Held safely in escrow during rental. Returned after handover check.
+              {t('Held safely in escrow during rental. Returned after handover check.')}
             </HelperText>
 
             <Button mode="outlined" icon="robot-outline" loading={isVerifying} disabled={isVerifying} onPress={handleVerify} style={{ marginVertical: 10 }}>
-              Verify Price with AI
+              {t('Verify Price with AI')}
             </Button>
 
             
@@ -219,7 +221,7 @@ export default function CreateRentalItemScreen() {
                     ? styles.verdictChipFair
                     : styles.verdictChipWarning,
             ]}>
-                    AI Verdict: {verification.verdict}
+                    {t('AI Verdict:')} {verification.verdict}
                   </Chip>
                 </View>
 
@@ -230,19 +232,19 @@ export default function CreateRentalItemScreen() {
                 <Divider style={{ marginVertical: 8 }}/>
 
                 <Text variant="labelSmall" style={styles.suggestedTitle}>
-                  Suggested Fair Market Ranges:
+                  {t('Suggested Fair Market Ranges:')}
                 </Text>
                 {verification.suggestedHourlyRangePaise && (<Text variant="bodySmall">
-                    • Hourly:{' '}
+                    • {t('Hourly:')}{' '}
                     ₹{(verification.suggestedHourlyRangePaise.min / 100).toFixed(0)} - ₹
-                    {(verification.suggestedHourlyRangePaise.max / 100).toFixed(0)} / hr
+                    {(verification.suggestedHourlyRangePaise.max / 100).toFixed(0)} {t('/ hr')}
                   </Text>)}
                 {verification.suggestedDailyRangePaise && (<Text variant="bodySmall">
-                    • Daily: ₹{(verification.suggestedDailyRangePaise.min / 100).toFixed(0)}{' '}
-                    - ₹{(verification.suggestedDailyRangePaise.max / 100).toFixed(0)} / day
+                    • {t('Daily:')} ₹{(verification.suggestedDailyRangePaise.min / 100).toFixed(0)}{' '}
+                    - ₹{(verification.suggestedDailyRangePaise.max / 100).toFixed(0)} {t('/ day')}
                   </Text>)}
                 {verification.suggestedDepositRangePaise && (<Text variant="bodySmall">
-                    • Safe Deposit:{' '}
+                    • {t('Safe Deposit:')}{' '}
                     ₹{(verification.suggestedDepositRangePaise.min / 100).toFixed(0)} - ₹
                     {(verification.suggestedDepositRangePaise.max / 100).toFixed(0)}
                   </Text>)}
@@ -252,7 +254,7 @@ export default function CreateRentalItemScreen() {
 
         
         <Button mode="contained" icon="upload" loading={isSubmitting} disabled={isSubmitting} onPress={handlePublish} style={styles.submitBtn} contentStyle={{ height: 48 }}>
-          {verification?.verdict === 'FAIR' ? 'Publish Listing' : 'Submit Listing (AI Verified)'}
+          {verification?.verdict === 'FAIR' ? t('Publish Listing') : t('Submit Listing (AI Verified)')}
         </Button>
       </ScrollView>
     </SafeAreaView>);

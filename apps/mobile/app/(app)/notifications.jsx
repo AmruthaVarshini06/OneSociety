@@ -4,7 +4,10 @@ import { Text, Card, Chip, Button, ActivityIndicator, } from 'react-native-paper
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getNotifications, markNotificationRead, markAllNotificationsRead, } from '../../src/services/notifications';
+import { resolveNotificationRoute } from '../../src/services/pushNotifications';
+import TranslatedText from '../../src/components/TranslatedText';
 function formatRelativeTime(dateStr) {
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60_000);
@@ -30,6 +33,7 @@ function getTypeIcon(type) {
     return '📢';
 }
 export default function NotificationsScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const queryClient = useQueryClient();
     const [filterUnreadOnly, setFilterUnreadOnly] = useState(false);
@@ -52,27 +56,13 @@ export default function NotificationsScreen() {
         },
     });
     const handleNotificationPress = (notif) => {
-        if (!notif.isRead) {
-            markReadMutation.mutate(notif._id);
+        const notifId = notif.id || notif._id;
+        if (!notif.isRead && notifId) {
+            markReadMutation.mutate(notifId);
         }
-        if (notif.referenceId) {
-            const t = notif.type;
-            if (t.includes('DISPUTE_ESCALATED') || t.includes('PRESIDENT_RULING')) {
-                router.push(`/(app)/rentals/admin/disputes`);
-            }
-            else if (t.includes('BOOKING') ||
-                t.includes('RENTAL_') ||
-                t.includes('EXTENSION') ||
-                t.includes('OVERTIME') ||
-                t.includes('DISPUTE')) {
-                router.push(`/(app)/rentals/bookings/${notif.referenceId}`);
-            }
-            else if (t.includes('ITEM_REQUEST') || t.includes('OFFER')) {
-                router.push(`/(app)/rentals`);
-            }
-            else {
-                router.push(`/(app)/group-orders/${notif.referenceId}`);
-            }
+        const route = resolveNotificationRoute(notif);
+        if (route) {
+            router.push(route);
         }
     };
     if (isLoading) {
@@ -87,23 +77,23 @@ export default function NotificationsScreen() {
         <View style={styles.topBar}>
           <View style={styles.filterRow}>
             <Chip selected={!filterUnreadOnly} onPress={() => setFilterUnreadOnly(false)} style={[styles.chip, !filterUnreadOnly && styles.chipActive]}>
-              All ({data?.total ?? 0})
+              {t('All')} ({data?.total ?? 0})
             </Chip>
             <Chip selected={filterUnreadOnly} onPress={() => setFilterUnreadOnly(true)} style={[styles.chip, filterUnreadOnly && styles.chipActive]}>
-              Unread ({unreadCount})
+              {t('Unread')} ({unreadCount})
             </Chip>
           </View>
 
           {unreadCount > 0 && (<Button mode="text" compact loading={markAllReadMutation.isPending} onPress={() => markAllReadMutation.mutate()}>
-              Mark all read
+              {t('notifications.markAllRead')}
             </Button>)}
         </View>
 
         {isError && (<Card style={styles.card}>
             <Card.Content>
-              <Text style={styles.errorText}>Failed to load notifications.</Text>
+              <Text style={styles.errorText}>{t('Failed to load notifications.')}</Text>
               <Button mode="outlined" onPress={() => refetch()} style={{ marginTop: 8 }}>
-                Retry
+                {t('Retry')}
               </Button>
             </Card.Content>
           </Card>)}
@@ -113,17 +103,18 @@ export default function NotificationsScreen() {
             <Card.Content style={styles.emptyContent}>
               <Text style={{ fontSize: 40, marginBottom: 8 }}>🔔</Text>
               <Text variant="titleMedium" style={{ fontWeight: 'bold' }}>
-                No Notifications
+                {t('No Notifications')}
               </Text>
               <Text style={[styles.subtext, { textAlign: 'center', marginTop: 4 }]}>
                 {filterUnreadOnly
-                ? 'You have caught up with all your notifications!'
-                : 'Group buying updates, delivery alerts, and society broadcasts will appear here.'}
+                ? t('You have caught up with all your notifications!')
+                : t('Group buying updates, delivery alerts, and society broadcasts will appear here.')}
               </Text>
             </Card.Content>
-          </Card>) : (notifications.map((notif) => {
+          </Card>) : (notifications.map((notif, idx) => {
             const icon = getTypeIcon(notif.type);
-            return (<TouchableOpacity key={notif._id} onPress={() => handleNotificationPress(notif)} activeOpacity={0.8}>
+            const notifKey = notif.id || notif._id || idx;
+            return (<TouchableOpacity key={notifKey} onPress={() => handleNotificationPress(notif)} activeOpacity={0.8}>
                 <Card style={[
                     styles.notifCard,
                     !notif.isRead && styles.unreadCard,
@@ -132,9 +123,9 @@ export default function NotificationsScreen() {
                     <View style={styles.row}>
                       <View style={styles.titleRow}>
                         <Text style={styles.typeIcon}>{icon}</Text>
-                        <Text variant="titleSmall" style={[styles.title, !notif.isRead && styles.unreadTitle]} numberOfLines={1}>
+                        <TranslatedText variant="titleSmall" style={[styles.title, !notif.isRead && styles.unreadTitle]} numberOfLines={1}>
                           {notif.title}
-                        </Text>
+                        </TranslatedText>
                       </View>
                       <View style={styles.timeRow}>
                         {!notif.isRead && <View style={styles.unreadDot}/>}
@@ -144,9 +135,9 @@ export default function NotificationsScreen() {
                       </View>
                     </View>
 
-                    <Text style={[styles.bodyText, !notif.isRead && styles.unreadBody]}>
+                    <TranslatedText style={[styles.bodyText, !notif.isRead && styles.unreadBody]}>
                       {notif.body}
-                    </Text>
+                    </TranslatedText>
 
                     {notif.referenceId && (<Text style={styles.tapNotice}>Tap to view group order &rarr;</Text>)}
                   </Card.Content>

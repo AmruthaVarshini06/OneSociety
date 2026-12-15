@@ -4,6 +4,7 @@ import { Text, Card, Chip, Button, ActivityIndicator, Divider, Dialog, Portal, T
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
 import { getBookingById, respondToBooking, payForBooking, cancelBooking, uploadPickupPhotos, confirmHandover, requestExtension, respondExtension, payExtension, uploadReturnPhotos, confirmReturn, payOvertime, renterConfirmReturn, settleBooking, } from '../../../../src/services/rental-bookings';
 import { getDisputeByBookingId, createDispute, respondToDispute, escalateDispute, } from '../../../../src/services/rental-disputes';
@@ -40,6 +41,7 @@ function formatTime(d) {
     });
 }
 export default function BookingDetailScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const user = useAuthStore((s) => s.user);
     const queryClient = useQueryClient();
@@ -109,17 +111,17 @@ export default function BookingDetailScreen() {
         mutationFn: (action) => respondToBooking(id, action),
         onSuccess: invalidate,
         onError: (err) => {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Action failed');
+            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Action failed'));
         },
     });
     const payMutation = useMutation({
         mutationFn: () => payForBooking(id),
         onSuccess: () => {
             invalidate();
-            Alert.alert('Payment Complete!', 'Escrow hold confirmed. Your booking slot is locked. Coordinate with the owner for pickup.');
+            Alert.alert(t('Payment Complete!'), t('Escrow hold confirmed. Your booking slot is locked. Coordinate with the owner for pickup.'));
         },
         onError: (err) => {
-            Alert.alert('Payment Failed', err instanceof Error ? err.message : 'Payment failed');
+            Alert.alert(t('Payment Failed'), err instanceof Error ? err.message : t('Payment failed'));
         },
     });
     const cancelMutation = useMutation({
@@ -129,7 +131,7 @@ export default function BookingDetailScreen() {
             router.replace('/(app)/rentals/bookings');
         },
         onError: (err) => {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Cancel failed');
+            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Cancel failed'));
         },
     });
     const uploadPhotosMutation = useMutation({
@@ -138,20 +140,20 @@ export default function BookingDetailScreen() {
             invalidate();
             setPhotoDialogVisible(false);
             setPhotoCaption('');
-            Alert.alert('Photo Uploaded', 'Pickup condition photo saved with automatic timestamp.');
+            Alert.alert(t('Photo Uploaded'), t('Pickup condition photo saved with automatic timestamp.'));
         },
         onError: (err) => {
-            Alert.alert('Upload Error', err instanceof Error ? err.message : 'Photo upload failed');
+            Alert.alert(t('Upload Error'), err instanceof Error ? err.message : t('Photo upload failed'));
         },
     });
     const confirmHandoverMutation = useMutation({
         mutationFn: () => confirmHandover(id),
         onSuccess: () => {
             invalidate();
-            Alert.alert('Handover Confirmed!', 'The rental has started and the return countdown is active.');
+            Alert.alert(t('Handover Confirmed!'), t('The rental has started and the return countdown is active.'));
         },
         onError: (err) => {
-            Alert.alert('Confirmation Error', err instanceof Error ? err.message : 'Handover failed');
+            Alert.alert(t('Confirmation Error'), err instanceof Error ? err.message : t('Handover failed'));
         },
     });
     const requestExtensionMutation = useMutation({
@@ -159,27 +161,27 @@ export default function BookingDetailScreen() {
         onSuccess: () => {
             invalidate();
             setExtensionDialogVisible(false);
-            Alert.alert('Extension Requested', 'The owner has been notified of your extension request.');
+            Alert.alert(t('Extension Requested'), t('The owner has been notified of your extension request.'));
         },
         onError: (err) => {
-            Alert.alert('Extension Error', err instanceof Error ? err.message : 'Request failed');
+            Alert.alert(t('Extension Error'), err instanceof Error ? err.message : t('Request failed'));
         },
     });
     const respondExtensionMutation = useMutation({
         mutationFn: (action) => respondExtension(id, action),
         onSuccess: invalidate,
         onError: (err) => {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Action failed');
+            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Action failed'));
         },
     });
     const payExtensionMutation = useMutation({
         mutationFn: () => payExtension(id),
         onSuccess: () => {
             invalidate();
-            Alert.alert('Extension Confirmed', 'Additional payment placed in escrow. Return time updated.');
+            Alert.alert(t('Extension Confirmed'), t('Additional payment placed in escrow. Return time updated.'));
         },
         onError: (err) => {
-            Alert.alert('Payment Error', err instanceof Error ? err.message : 'Payment failed');
+            Alert.alert(t('Payment Error'), err instanceof Error ? err.message : t('Payment failed'));
         },
     });
     const uploadReturnPhotosMutation = useMutation({
@@ -188,10 +190,10 @@ export default function BookingDetailScreen() {
             invalidate();
             setReturnPhotoDialogVisible(false);
             setReturnPhotoCaption('');
-            Alert.alert('Return Photo Uploaded', 'Return condition photo recorded with timestamp.');
+            Alert.alert(t('Return Photo Uploaded'), t('Return condition photo recorded with timestamp.'));
         },
         onError: (err) => {
-            Alert.alert('Upload Error', err instanceof Error ? err.message : 'Return photo upload failed');
+            Alert.alert(t('Upload Error'), err instanceof Error ? err.message : t('Return photo upload failed'));
         },
     });
     const confirmReturnMutation = useMutation({
@@ -199,47 +201,47 @@ export default function BookingDetailScreen() {
         onSuccess: (data) => {
             invalidate();
             if (data.status === 'IN_DISPUTE') {
-                Alert.alert('Issue Raised', 'Deposit frozen. Dispute opened for mutual agreement or presidential review.');
+                Alert.alert(t('Issue Raised'), t('Deposit frozen. Dispute opened for mutual agreement or presidential review.'));
             }
             else if (data.status === 'RETURNED') {
-                Alert.alert('Return Completed!', 'Item return confirmed in good condition. Proceeding to settlement.');
+                Alert.alert(t('Return Completed!'), t('Item return confirmed in good condition. Proceeding to settlement.'));
             }
             else {
-                Alert.alert('Return Processed', 'Good condition confirmed. Overtime payment pending from renter.');
+                Alert.alert(t('Return Processed'), t('Good condition confirmed. Overtime payment pending from renter.'));
             }
         },
         onError: (err) => {
-            Alert.alert('Return Error', err instanceof Error ? err.message : 'Failed to confirm return');
+            Alert.alert(t('Return Error'), err instanceof Error ? err.message : t('Failed to confirm return'));
         },
     });
     const payOvertimeMutation = useMutation({
         mutationFn: (method) => payOvertime(id, method),
         onSuccess: () => {
             invalidate();
-            Alert.alert('Overtime Settled!', 'Overtime fee settled. Return is now closed and marked RETURNED.');
+            Alert.alert(t('Overtime Settled!'), t('Overtime fee settled. Return is now closed and marked RETURNED.'));
         },
         onError: (err) => {
-            Alert.alert('Payment Error', err instanceof Error ? err.message : 'Overtime settlement failed');
+            Alert.alert(t('Payment Error'), err instanceof Error ? err.message : t('Overtime settlement failed'));
         },
     });
     const renterConfirmMutation = useMutation({
         mutationFn: () => renterConfirmReturn(id),
         onSuccess: () => {
             invalidate();
-            Alert.alert('Satisfaction Confirmed', 'Thank you for confirming your satisfaction with this rental!');
+            Alert.alert(t('Satisfaction Confirmed'), t('Thank you for confirming your satisfaction with this rental!'));
         },
         onError: (err) => {
-            Alert.alert('Confirmation Error', err instanceof Error ? err.message : 'Confirmation failed');
+            Alert.alert(t('Confirmation Error'), err instanceof Error ? err.message : t('Confirmation failed'));
         },
     });
     const settleMutation = useMutation({
         mutationFn: () => settleBooking(id),
         onSuccess: () => {
             invalidate();
-            Alert.alert('Settlement Completed!', 'Escrow released to owner and safe deposit refunded to renter.');
+            Alert.alert(t('Settlement Completed!'), t('Escrow released to owner and safe deposit refunded to renter.'));
         },
         onError: (err) => {
-            Alert.alert('Settlement Error', err instanceof Error ? err.message : 'Settlement failed');
+            Alert.alert(t('Settlement Error'), err instanceof Error ? err.message : t('Settlement failed'));
         },
     });
     const createDisputeMutation = useMutation({
@@ -252,10 +254,10 @@ export default function BookingDetailScreen() {
         onSuccess: () => {
             invalidate();
             setDisputeDialogVisible(false);
-            Alert.alert('Dispute Filed', 'Your claim has been submitted and safe deposit is frozen.');
+            Alert.alert(t('Dispute Filed'), t('Your claim has been submitted and safe deposit is frozen.'));
         },
         onError: (err) => {
-            Alert.alert('Dispute Error', err instanceof Error ? err.message : 'Failed to file dispute');
+            Alert.alert(t('Dispute Error'), err instanceof Error ? err.message : t('Failed to file dispute'));
         },
     });
     const respondDisputeMutation = useMutation({
@@ -264,24 +266,24 @@ export default function BookingDetailScreen() {
             invalidate();
             setContestDialogVisible(false);
             if (data.status === 'RESOLVED_MUTUAL') {
-                Alert.alert('Dispute Agreed & Settled', 'Claim accepted and escrow settled mutually.');
+                Alert.alert(t('Dispute Agreed & Settled'), t('Claim accepted and escrow settled mutually.'));
             }
             else {
-                Alert.alert('Dispute Contested', 'Case escalated to the Society President for binding ruling.');
+                Alert.alert(t('Dispute Contested'), t('Case escalated to the Society President for binding ruling.'));
             }
         },
         onError: (err) => {
-            Alert.alert('Error', err instanceof Error ? err.message : 'Failed to respond to dispute');
+            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to respond to dispute'));
         },
     });
     const escalateMutation = useMutation({
         mutationFn: () => escalateDispute(id),
         onSuccess: () => {
             invalidate();
-            Alert.alert('Escalated', 'Dispute has been sent to the Society President.');
+            Alert.alert(t('Escalated'), t('Dispute has been sent to the Society President.'));
         },
         onError: (err) => {
-            Alert.alert('Escalation Error', err instanceof Error ? err.message : 'Failed to escalate');
+            Alert.alert(t('Escalation Error'), err instanceof Error ? err.message : t('Failed to escalate'));
         },
     });
     const submitRatingMutation = useMutation({
@@ -292,10 +294,10 @@ export default function BookingDetailScreen() {
         onSuccess: () => {
             invalidate();
             setRatingDialogVisible(false);
-            Alert.alert('Review Submitted', 'Thank you for rating your rental experience!');
+            Alert.alert(t('Review Submitted'), t('Thank you for rating your rental experience!'));
         },
         onError: (err) => {
-            Alert.alert('Rating Error', err instanceof Error ? err.message : 'Failed to submit rating');
+            Alert.alert(t('Rating Error'), err instanceof Error ? err.message : t('Failed to submit rating'));
         },
     });
     if (isLoading || !booking) {
@@ -328,7 +330,7 @@ export default function BookingDetailScreen() {
             <View style={styles.headerRow}>
               <View style={{ flex: 1 }}>
                 <Text variant="headlineSmall" style={styles.itemName}>
-                  {item?.name ?? 'Rental Item'}
+                  {item?.name ?? t('Rental Item')}
                 </Text>
                 <Text variant="bodySmall" style={styles.catText}>
                   {item?.category?.toUpperCase()}
@@ -344,22 +346,22 @@ export default function BookingDetailScreen() {
             
             <View style={styles.partiesRow}>
               <View style={styles.party}>
-                <Text variant="labelSmall" style={styles.partyLabel}>RENTER</Text>
+                <Text variant="labelSmall" style={styles.partyLabel}>{t('RENTER')}</Text>
                 <Text variant="bodyMedium" style={styles.partyName}>
                   {renter?.username ?? '—'}
                 </Text>
                 <Text variant="bodySmall" style={styles.partyFlat}>
-                  Flat {renterFlat?.number ?? '—'}
+                  {t('Flat')} {renterFlat?.number ?? '—'}
                 </Text>
               </View>
               <Text variant="titleLarge" style={{ color: '#BDBDBD', paddingTop: 10 }}>→</Text>
               <View style={styles.party}>
-                <Text variant="labelSmall" style={styles.partyLabel}>OWNER</Text>
+                <Text variant="labelSmall" style={styles.partyLabel}>{t('OWNER')}</Text>
                 <Text variant="bodyMedium" style={styles.partyName}>
                   {owner?.username ?? '—'}
                 </Text>
                 <Text variant="bodySmall" style={styles.partyFlat}>
-                  Flat {ownerFlat?.number ?? '—'}
+                  {t('Flat')} {ownerFlat?.number ?? '—'}
                 </Text>
               </View>
             </View>
@@ -371,27 +373,27 @@ export default function BookingDetailScreen() {
             <Card.Content style={{ gap: 6 }}>
               <View style={styles.headerRow}>
                 <Text variant="titleMedium" style={{ fontWeight: '800', color: '#1B5E20' }}>
-                  🤝 Escrow Settlement Complete
+                  🤝 {t('Escrow Settlement Complete')}
                 </Text>
                 <Chip icon="check-all" compact style={{ backgroundColor: '#C8E6C9' }}>
-                  Settled
+                  {t('Settled')}
                 </Chip>
               </View>
               <Divider style={{ marginVertical: 6 }}/>
               <View style={styles.scheduleRow}>
-                <Text variant="bodyMedium" style={{ color: '#616161' }}>Owner Payout Released:</Text>
+                <Text variant="bodyMedium" style={{ color: '#616161' }}>{t('Owner Payout Released:')}</Text>
                 <Text variant="bodyMedium" style={{ fontWeight: '800', color: '#1B5E20' }}>
                   ₹{((booking.finalChargeReleasedPaise || 0) / 100).toFixed(0)}
                 </Text>
               </View>
               <View style={styles.scheduleRow}>
-                <Text variant="bodyMedium" style={{ color: '#616161' }}>Renter Safe Deposit Refund:</Text>
+                <Text variant="bodyMedium" style={{ color: '#616161' }}>{t('Renter Safe Deposit Refund:')}</Text>
                 <Text variant="bodyMedium" style={{ fontWeight: '800', color: '#1565C0' }}>
                   ₹{((booking.depositRefundedPaise || 0) / 100).toFixed(0)}
                 </Text>
               </View>
               {booking.settledAt && (<Text variant="labelSmall" style={{ color: '#757575', marginTop: 4 }}>
-                  Settled on {formatDate(booking.settledAt.toString())}
+                  {t('Settled on {{date}}', { date: formatDate(booking.settledAt.toString()) })}
                 </Text>)}
             </Card.Content>
           </Card>)}
@@ -400,16 +402,16 @@ export default function BookingDetailScreen() {
         {booking.status === 'RETURNED' && (<Card style={[styles.card, { backgroundColor: '#F1F8E9', borderColor: '#A5D6A7', borderWidth: 1 }]} mode="elevated">
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: '800', color: '#2E7D32', marginBottom: 4 }}>
-                Ready for Escrow Settlement
+                {t('Ready for Escrow Settlement')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#33691E', marginBottom: 12 }}>
-                Both parties have returned and verified the item. Tapping settle executes automated escrow releases to owner and deposit refund to renter.
+                {t('Both parties have returned and verified the item. Tapping settle executes automated escrow releases to owner and deposit refund to renter.')}
               </Text>
-              <Button mode="contained" buttonColor="#2E7D32" icon="cash-check" loading={settleMutation.isPending} onPress={() => Alert.alert('Execute Settlement', 'Release rental earnings to owner and refund safe deposit to renter?', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Settle Escrow', onPress: () => settleMutation.mutate() },
+              <Button mode="contained" buttonColor="#2E7D32" icon="cash-check" loading={settleMutation.isPending} onPress={() => Alert.alert(t('Execute Settlement'), t('Release rental earnings to owner and refund safe deposit to renter?'), [
+                { text: t('Cancel'), style: 'cancel' },
+                { text: t('Settle Escrow'), onPress: () => settleMutation.mutate() },
             ])}>
-                Execute Escrow Settlement
+                {t('Execute Escrow Settlement')}
               </Button>
             </Card.Content>
           </Card>)}
@@ -419,7 +421,7 @@ export default function BookingDetailScreen() {
             <Card.Content style={{ gap: 8 }}>
               <View style={styles.headerRow}>
                 <Text variant="titleMedium" style={{ fontWeight: '800', color: '#B71C1C' }}>
-                  ⚠️ Damage Claim / Dispute
+                  ⚠️ {t('Damage Claim / Dispute')}
                 </Text>
                 <Chip compact style={{ backgroundColor: '#FFCDD2' }}>
                   {dispute.status.replace(/_/g, ' ')}
@@ -429,51 +431,51 @@ export default function BookingDetailScreen() {
               <Divider style={{ marginVertical: 4 }}/>
 
               <View style={styles.scheduleRow}>
-                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>Issue Category:</Text>
+                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{t('Issue Category:')}</Text>
                 <Chip compact>{dispute.issueCategory.replace(/_/g, ' ')}</Chip>
               </View>
 
               <View style={styles.scheduleRow}>
-                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>Owner Claim Amount:</Text>
+                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{t('Owner Claim Amount:')}</Text>
                 <Text variant="titleMedium" style={{ fontWeight: '800', color: '#C62828' }}>
                   ₹{(dispute.claimedAmountPaise / 100).toFixed(0)}
                 </Text>
               </View>
 
               <Text variant="bodySmall" style={{ color: '#424242' }}>
-                <Text style={{ fontWeight: '700' }}>Owner Description: </Text>
+                <Text style={{ fontWeight: '700' }}>{t('Owner Description:')} </Text>
                 {dispute.ownerDescription}
               </Text>
 
               {dispute.renterCounterNote && (<Text variant="bodySmall" style={{ color: '#1565C0' }}>
-                  <Text style={{ fontWeight: '700' }}>Renter Counter Note: </Text>
+                  <Text style={{ fontWeight: '700' }}>{t('Renter Counter Note:')} </Text>
                   {dispute.renterCounterNote}
                 </Text>)}
 
               
               {isRenter && dispute.status === 'OPEN' && (<View style={{ gap: 8, marginTop: 6 }}>
                   <Text variant="bodySmall" style={{ fontWeight: '600', color: '#B71C1C' }}>
-                    Respond to Owner's Claim:
+                    {t("Respond to Owner's Claim:")}
                   </Text>
                   <View style={styles.actionRow}>
                     <Button mode="outlined" textColor="#D32F2F" style={{ flex: 1 }} onPress={() => setContestDialogVisible(true)}>
-                      Contest Claim
+                      {t('Contest Claim')}
                     </Button>
-                    <Button mode="contained" buttonColor="#2E7D32" style={{ flex: 1 }} loading={respondDisputeMutation.isPending} onPress={() => Alert.alert('Accept Claim', `Accept the deduction of ₹${(dispute.claimedAmountPaise / 100).toFixed(0)} from your safe deposit and settle?`, [
-                    { text: 'Cancel', style: 'cancel' },
+                    <Button mode="contained" buttonColor="#2E7D32" style={{ flex: 1 }} loading={respondDisputeMutation.isPending} onPress={() => Alert.alert(t('Accept Claim'), t('Accept the deduction of ₹{{amount}} from your safe deposit and settle?', { amount: (dispute.claimedAmountPaise / 100).toFixed(0) }), [
+                    { text: t('Cancel'), style: 'cancel' },
                     {
-                        text: 'Accept & Settle',
+                        text: t('Accept & Settle'),
                         onPress: () => respondDisputeMutation.mutate({ action: 'ACCEPT' }),
                     },
                 ])}>
-                      Accept Claim
+                      {t('Accept Claim')}
                     </Button>
                   </View>
                 </View>)}
 
               
               {dispute.status === 'OPEN' && (<Button mode="text" textColor="#1565C0" icon="shield-alert" loading={escalateMutation.isPending} onPress={() => escalateMutation.mutate()}>
-                  Cannot Agree? Escalate to President
+                  {t('Cannot Agree? Escalate to President')}
                 </Button>)}
             </Card.Content>
           </Card>)}
@@ -499,7 +501,7 @@ export default function BookingDetailScreen() {
                             : '#1B5E20',
                 },
             ]}>
-                  {timeLeft.isOverdue ? '⚠️ OVERDUE FOR RETURN' : '⏱️ RENTAL TIME REMAINING'}
+                  {timeLeft.isOverdue ? `⚠️ ${t('OVERDUE FOR RETURN')}` : `⏱️ ${t('RENTAL TIME REMAINING')}`}
                 </Text>
                 <Chip compact style={{
                 backgroundColor: timeLeft.isOverdue
@@ -508,7 +510,7 @@ export default function BookingDetailScreen() {
                         ? '#FFE0B2'
                         : '#C8E6C9',
             }}>
-                  {timeLeft.isOverdue ? 'Overtime' : 'Active'}
+                  {timeLeft.isOverdue ? t('Overtime') : t('Active')}
                 </Chip>
               </View>
 
@@ -531,7 +533,7 @@ export default function BookingDetailScreen() {
 
               <View style={styles.scheduleRow}>
                 <Text variant="bodySmall" style={{ color: '#616161' }}>
-                  Handover clock started:
+                  {t('Handover clock started:')}
                 </Text>
                 <Text variant="bodySmall" style={{ fontWeight: '600' }}>
                   {booking.actualStartAt ? formatTime(booking.actualStartAt) : '—'}
@@ -540,7 +542,7 @@ export default function BookingDetailScreen() {
 
               <View style={styles.scheduleRow}>
                 <Text variant="bodySmall" style={{ color: '#616161' }}>
-                  Scheduled return deadline:
+                  {t('Scheduled return deadline:')}
                 </Text>
                 <Text variant="bodySmall" style={{
                 fontWeight: '700',
@@ -552,7 +554,7 @@ export default function BookingDetailScreen() {
 
               {timeLeft.totalSeconds > 0 && timeLeft.totalSeconds <= 3600 && (<View style={styles.reminderBanner}>
                   <Text variant="bodySmall" style={{ color: '#E65100', fontWeight: '600' }}>
-                    🔔 Reminder: Less than 1 hour remaining! Prepare to return or request an extension.
+                    🔔 {t('Reminder: Less than 1 hour remaining! Prepare to return or request an extension.')}
                   </Text>
                 </View>)}
             </Card.Content>
@@ -566,31 +568,31 @@ export default function BookingDetailScreen() {
             <Card.Content style={{ gap: 6 }}>
               <View style={styles.headerRow}>
                 <Text variant="titleSmall" style={{ fontWeight: '700', color: '#33691E' }}>
-                  Time-Based Final Charge
+                  {t('Time-Based Final Charge')}
                 </Text>
                 <Chip compact style={{ backgroundColor: '#DCEDC8' }}>
-                  {booking.billedUnits} {booking.billingUnit.toLowerCase()}s billed
+                  {booking.billedUnits} {booking.billingUnit === 'HOUR' ? t('hrs') : t('days')} {t('billed')}
                 </Chip>
               </View>
 
               <Divider style={{ marginVertical: 6 }}/>
 
               <View style={styles.scheduleRow}>
-                <Text variant="bodySmall" style={{ color: '#616161' }}>Booked Duration:</Text>
+                <Text variant="bodySmall" style={{ color: '#616161' }}>{t('Booked Duration:')}</Text>
                 <Text variant="bodySmall" style={{ fontWeight: '600' }}>
-                  {booking.bookedUnits} {booking.billingUnit.toLowerCase()}(s)
+                  {booking.bookedUnits} {booking.billingUnit === 'HOUR' ? t('hour(s)') : t('day(s)')}
                 </Text>
               </View>
 
               <View style={styles.scheduleRow}>
-                <Text variant="bodySmall" style={{ color: '#616161' }}>Actual Billed Usage:</Text>
+                <Text variant="bodySmall" style={{ color: '#616161' }}>{t('Actual Billed Usage:')}</Text>
                 <Text variant="bodySmall" style={{ fontWeight: '700', color: '#1B5E20' }}>
-                  {booking.billedUnits} {booking.billingUnit.toLowerCase()}(s) (15m grace applied)
+                  {booking.billedUnits} {booking.billingUnit === 'HOUR' ? t('hour(s)') : t('day(s)')} ({t('15m grace applied')})
                 </Text>
               </View>
 
               <View style={styles.scheduleRow}>
-                <Text variant="bodySmall" style={{ color: '#616161' }}>Final Rental Charge:</Text>
+                <Text variant="bodySmall" style={{ color: '#616161' }}>{t('Final Rental Charge:')}</Text>
                 <Text variant="bodySmall" style={{ fontWeight: '800', color: '#1565C0' }}>
                   ₹{((booking.finalRentalChargePaise || booking.chargeCalculation.chargePaise) / 100).toFixed(0)}
                 </Text>
@@ -599,33 +601,33 @@ export default function BookingDetailScreen() {
               
               {(booking.earlyRefundPaise || 0) > 0 && (<View style={styles.earlyRefundBanner}>
                   <Text variant="bodySmall" style={{ color: '#1B5E20', fontWeight: '700' }}>
-                    🎉 Early Return: ₹{((booking.earlyRefundPaise || 0) / 100).toFixed(0)} refunded for unused time!
+                    🎉 {t('Early Return: ₹{{amount}} refunded for unused time!', { amount: ((booking.earlyRefundPaise || 0) / 100).toFixed(0) })}
                   </Text>
                 </View>)}
 
               
               {(booking.overtimeChargePaise || 0) > 0 && (<View style={styles.overtimeBanner}>
                   <Text variant="bodySmall" style={{ color: '#B71C1C', fontWeight: '700' }}>
-                    ⏰ Late Return: ₹{((booking.overtimeChargePaise || 0) / 100).toFixed(0)} overtime fee
+                    ⏰ {t('Late Return: ₹{{amount}} overtime fee', { amount: ((booking.overtimeChargePaise || 0) / 100).toFixed(0) })}
                   </Text>
                   {booking.overtimePaid ? (<Chip compact icon="check" style={{ backgroundColor: '#C8E6C9', marginTop: 4 }}>
-                      Overtime Settled ({booking.overtimePaymentMethod?.replace(/_/g, ' ')})
+                      {t('Overtime Settled')} ({booking.overtimePaymentMethod?.replace(/_/g, ' ')})
                     </Chip>) : (<Text variant="labelSmall" style={{ color: '#C62828', marginTop: 2 }}>
-                      Payment due before return completion
+                      {t('Payment due before return completion')}
                     </Text>)}
                 </View>)}
 
               
               {isRenter && (booking.overtimeChargePaise || 0) > 0 && !booking.overtimePaid && (<View style={{ gap: 8, marginTop: 8 }}>
                   <Text variant="bodySmall" style={{ fontWeight: '600' }}>
-                    Select Overtime Payment Option:
+                    {t('Select Overtime Payment Option:')}
                   </Text>
                   <View style={styles.actionRow}>
                     <Button mode="contained-tonal" style={{ flex: 1 }} loading={payOvertimeMutation.isPending} onPress={() => payOvertimeMutation.mutate('DEDUCT_FROM_DEPOSIT')}>
-                      Deduct from Deposit
+                      {t('Deduct from Deposit')}
                     </Button>
                     <Button mode="contained" buttonColor="#1565C0" style={{ flex: 1 }} loading={payOvertimeMutation.isPending} onPress={() => payOvertimeMutation.mutate('DIRECT_PAYMENT')}>
-                      Pay Directly
+                      {t('Pay Directly')}
                     </Button>
                   </View>
                 </View>)}
@@ -637,16 +639,16 @@ export default function BookingDetailScreen() {
             (booking.returnPhotos && booking.returnPhotos.length > 0)) && (<Card style={styles.card} mode="outlined">
             <Card.Content>
               <Text variant="titleSmall" style={styles.sectionTitle}>
-                Condition Verification (Pickup vs. Return)
+                {t('Condition Verification (Pickup vs. Return)')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#757575', marginBottom: 8 }}>
-                Compare photos taken at handover with photos taken upon return.
+                {t('Compare photos taken at handover with photos taken upon return.')}
               </Text>
 
               <View style={styles.comparisonGrid}>
                 
                 <View style={styles.compColumn}>
-                  <Text variant="labelSmall" style={styles.compLabel}>PICKUP CONDITION</Text>
+                  <Text variant="labelSmall" style={styles.compLabel}>{t('PICKUP CONDITION')}</Text>
                   {booking.pickupPhotos && booking.pickupPhotos.length > 0 ? (<ScrollView horizontal showsHorizontalScrollIndicator={false}>
                       {booking.pickupPhotos.map((p, idx) => (<View key={idx} style={styles.compPhotoCard}>
                           <Image source={{ uri: p.url }} style={styles.compPhoto}/>
@@ -655,13 +657,13 @@ export default function BookingDetailScreen() {
                           </Text>
                         </View>))}
                     </ScrollView>) : (<Text variant="bodySmall" style={{ color: '#9E9E9E', fontStyle: 'italic' }}>
-                      No pickup photos
+                      {t('No pickup photos')}
                     </Text>)}
                 </View>
 
                 
                 <View style={styles.compColumn}>
-                  <Text variant="labelSmall" style={styles.compLabel}>RETURN CONDITION</Text>
+                  <Text variant="labelSmall" style={styles.compLabel}>{t('RETURN CONDITION')}</Text>
                   {booking.returnPhotos && booking.returnPhotos.length > 0 ? (<ScrollView horizontal showsHorizontalScrollIndicator={false}>
                       {booking.returnPhotos.map((p, idx) => (<View key={idx} style={styles.compPhotoCard}>
                           <Image source={{ uri: p.url }} style={styles.compPhoto}/>
@@ -670,7 +672,7 @@ export default function BookingDetailScreen() {
                           </Text>
                         </View>))}
                     </ScrollView>) : (<Text variant="bodySmall" style={{ color: '#9E9E9E', fontStyle: 'italic' }}>
-                      {hasMinReturnPhotos ? 'Photos loaded' : 'Awaiting return photos'}
+                      {hasMinReturnPhotos ? t('Photos loaded') : t('Awaiting return photos')}
                     </Text>)}
                 </View>
               </View>
@@ -678,8 +680,8 @@ export default function BookingDetailScreen() {
               
               {isOwner && (booking.status === 'IN_USE' || booking.status === 'RETURN_PENDING') && (<Button mode="contained-tonal" icon="camera" style={{ marginTop: 10 }} onPress={() => setReturnPhotoDialogVisible(true)}>
                   {ownerReturnPhotos.length < 2
-                    ? `Snap Return Photo (${ownerReturnPhotos.length}/2 uploaded)`
-                    : 'Add Another Return Photo'}
+                    ? t('Snap Return Photo ({{count}}/2 uploaded)', { count: ownerReturnPhotos.length })
+                    : t('Add Another Return Photo')}
                 </Button>)}
             </Card.Content>
           </Card>)}
@@ -688,19 +690,19 @@ export default function BookingDetailScreen() {
         {isOwner && (booking.status === 'IN_USE' || booking.status === 'RETURN_PENDING') && (<Card style={[styles.card, { backgroundColor: '#EDE7F6' }]} mode="outlined">
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: '700', color: '#4A148C', marginBottom: 4 }}>
-                Confirm Return & Condition
+                {t('Confirm Return & Condition')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#6A1B9A', marginBottom: 10 }}>
                 {hasMinReturnPhotos
-                ? 'Verify the item condition against the pickup baseline. Confirm good condition or raise an issue.'
-                : 'You must snap at least 2 return photos of the item before you can confirm return.'}
+                ? t('Verify the item condition against the pickup baseline. Confirm good condition or raise an issue.')
+                : t('You must snap at least 2 return photos of the item before you can confirm return.')}
               </Text>
               <View style={styles.actionRow}>
                 <Button mode="outlined" textColor="#D32F2F" icon="alert-octagon" style={{ flex: 1 }} disabled={!hasMinReturnPhotos || confirmReturnMutation.isPending} onPress={() => setDisputeDialogVisible(true)}>
-                  Raise an Issue
+                  {t('Raise an Issue')}
                 </Button>
                 <Button mode="contained" buttonColor="#2E7D32" icon="check-circle" style={{ flex: 1 }} disabled={!hasMinReturnPhotos || confirmReturnMutation.isPending} loading={confirmReturnMutation.isPending} onPress={() => confirmReturnMutation.mutate({ condition: 'GOOD' })}>
-                  Good Condition
+                  {t('Good Condition')}
                 </Button>
               </View>
             </Card.Content>
@@ -710,13 +712,13 @@ export default function BookingDetailScreen() {
         {isRenter && booking.status === 'RETURNED' && !booking.renterSatisfactionConfirmed && (<Card style={[styles.card, { backgroundColor: '#E8F5E9' }]} mode="outlined">
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: '700', color: '#1B5E20', marginBottom: 4 }}>
-                Confirm Rental Satisfaction
+                {t('Confirm Rental Satisfaction')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#2E7D32', marginBottom: 10 }}>
-                The item has been returned and verified by the owner. Tap below to confirm satisfaction and finalize settlement.
+                {t('The item has been returned and verified by the owner. Tap below to confirm satisfaction and finalize settlement.')}
               </Text>
               <Button mode="contained" buttonColor="#1B5E20" icon="thumb-up" loading={renterConfirmMutation.isPending} onPress={() => renterConfirmMutation.mutate()}>
-                Confirm Satisfaction
+                {t('Confirm Satisfaction')}
               </Button>
             </Card.Content>
           </Card>)}
@@ -726,17 +728,17 @@ export default function BookingDetailScreen() {
             <Card.Content style={{ gap: 8 }}>
               <View style={styles.headerRow}>
                 <Text variant="titleSmall" style={styles.sectionTitle}>
-                  Ratings & Reviews
+                  {t('Ratings & Reviews')}
                 </Text>
                 {!myRating && (<Button mode="contained-tonal" compact icon="star" onPress={() => setRatingDialogVisible(true)}>
-                    Rate
+                    {t('Rate')}
                   </Button>)}
               </View>
 
               {ratings.length > 0 ? (ratings.map((r, idx) => (<View key={idx} style={styles.ratingRow}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <Text variant="bodyMedium" style={{ fontWeight: '700' }}>
-                        {typeof r.raterId === 'object' ? r.raterId.username : 'Neighbour'} ({r.raterRole})
+                        {typeof r.raterId === 'object' ? r.raterId.username : t('Neighbour')} ({r.raterRole})
                       </Text>
                       <Text style={{ color: '#F57F17', fontWeight: '800' }}>
                         {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}
@@ -746,7 +748,7 @@ export default function BookingDetailScreen() {
                         "{r.comment}"
                       </Text>) : null}
                   </View>))) : (<Text variant="bodySmall" style={{ color: '#9E9E9E', fontStyle: 'italic' }}>
-                  No reviews submitted yet. Rate your neighbour to build community trust!
+                  {t('No reviews submitted yet. Rate your neighbour to build community trust!')}
                 </Text>)}
             </Card.Content>
           </Card>)}
@@ -755,7 +757,7 @@ export default function BookingDetailScreen() {
         {booking.status === 'IN_USE' && (<Card style={styles.card} mode="outlined">
             <Card.Content>
               <Text variant="titleSmall" style={styles.sectionTitle}>
-                Need More Time? (Extension)
+                {t('Need More Time? (Extension)')}
               </Text>
 
               
@@ -763,63 +765,68 @@ export default function BookingDetailScreen() {
                 booking.extension.status === 'NONE' ||
                 booking.extension.status === 'DECLINED') && (<View>
                   <Text variant="bodySmall" style={{ color: '#757575', marginBottom: 10 }}>
-                    You can request extra hours or days before the return time if the item is not booked by a neighbour.
+                    {t('You can request extra hours or days before the return time if the item is not booked by a neighbour.')}
                   </Text>
                   {booking.extension?.status === 'DECLINED' && (<Text variant="bodySmall" style={{ color: '#C62828', marginBottom: 6 }}>
-                      Previous extension request was declined by the owner.
+                      {t('Previous extension request was declined by the owner.')}
                     </Text>)}
                   {isRenter && (<Button mode="outlined" icon="clock-plus-outline" onPress={() => setExtensionDialogVisible(true)}>
-                      Request Extension
+                      {t('Request Extension')}
                     </Button>)}
                 </View>)}
 
               
               {booking.extension?.status === 'PENDING' && (<View style={styles.extPendingBox}>
                   <Text variant="bodyMedium" style={{ fontWeight: '700', color: '#E65100' }}>
-                    Extension Requested: +{booking.extension.requestedUnits}{' '}
-                    {booking.billingUnit === 'HOUR' ? 'hour(s)' : 'day(s)'}
+                    {t('Extension Requested: +{{units}} {{unit}}', {
+                    units: booking.extension.requestedUnits,
+                    unit: booking.billingUnit === 'HOUR' ? t('hour(s)') : t('day(s)'),
+                })}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#616161', marginVertical: 4 }}>
-                    Additional cost: ₹{(booking.extension.additionalChargePaise / 100).toFixed(0)}
+                    {t('Additional cost:')} ₹{(booking.extension.additionalChargePaise / 100).toFixed(0)}
                   </Text>
 
                   
                   {isOwner ? (<View style={styles.actionRow}>
                       <Button mode="outlined" textColor="#D32F2F" style={{ flex: 1 }} loading={respondExtensionMutation.isPending} onPress={() => respondExtensionMutation.mutate('DECLINE')}>
-                        Decline
+                        {t('Decline')}
                       </Button>
                       <Button mode="contained" buttonColor="#2E7D32" style={{ flex: 1 }} loading={respondExtensionMutation.isPending} onPress={() => respondExtensionMutation.mutate('APPROVE')}>
-                        Approve
+                        {t('Approve')}
                       </Button>
                     </View>) : (<Text variant="bodySmall" style={{ color: '#E65100', fontStyle: 'italic' }}>
-                      Waiting for owner approval...
+                      {t('Waiting for owner approval...')}
                     </Text>)}
                 </View>)}
 
               
               {booking.extension?.status === 'APPROVED' && (<View style={styles.extApprovedBox}>
                   <Text variant="bodyMedium" style={{ fontWeight: '700', color: '#1B5E20' }}>
-                    Extension Approved by Owner!
+                    {t('Extension Approved by Owner!')}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#2E7D32', marginVertical: 4 }}>
-                    Pay ₹{(booking.extension.additionalChargePaise / 100).toFixed(0)} into escrow to extend your return deadline by +{booking.extension.requestedUnits}{' '}
-                    {booking.billingUnit === 'HOUR' ? 'hour(s)' : 'day(s)'}.
+                    {t('Pay ₹{{amount}} into escrow to extend your return deadline by +{{units}} {{unit}}.', {
+                    amount: (booking.extension.additionalChargePaise / 100).toFixed(0),
+                    units: booking.extension.requestedUnits,
+                    unit: booking.billingUnit === 'HOUR' ? t('hour(s)') : t('day(s)'),
+                })}
                   </Text>
 
                   {isRenter && (<Button mode="contained" buttonColor="#1B5E20" icon="cash-check" loading={payExtensionMutation.isPending} onPress={() => payExtensionMutation.mutate()} style={{ marginTop: 6 }}>
-                      Pay ₹{(booking.extension.additionalChargePaise / 100).toFixed(0)} & Lock Extra Time
+                      {t('Pay ₹{{amount}} & Lock Extra Time', { amount: (booking.extension.additionalChargePaise / 100).toFixed(0) })}
                     </Button>)}
                 </View>)}
 
               
               {booking.extension?.status === 'PAID' && (<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Chip icon="check-decagram" compact style={{ backgroundColor: '#E8F5E9' }}>
-                    Extension Active (+{booking.extension.requestedUnits}{' '}
-                    {booking.billingUnit === 'HOUR' ? 'hrs' : 'days'})
+                    {t('Extension Active')} (+{booking.extension.requestedUnits}{' '}
+                    {booking.billingUnit === 'HOUR' ? t('hrs') : t('days')})
                   </Chip>
                   <Text variant="bodySmall" style={{ color: '#2E7D32' }}>
-                    Total booked: {booking.bookedUnits}{' '}
-                    {booking.billingUnit === 'HOUR' ? 'hrs' : 'days'}
+                    {t('Total booked:')} {booking.bookedUnits}{' '}
+                    {booking.billingUnit === 'HOUR' ? t('hrs') : t('days')}
                   </Text>
                 </View>)}
             </Card.Content>
@@ -829,18 +836,18 @@ export default function BookingDetailScreen() {
         {isOwner && booking.status === 'PICKUP_PENDING' && (<Card style={[styles.card, { backgroundColor: '#E8F5E9' }]} mode="outlined">
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: '700', color: '#1B5E20', marginBottom: 4 }}>
-                Confirm Handover to Renter
+                {t('Confirm Handover to Renter')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#2E7D32', marginBottom: 10 }}>
                 {hasMinPickupPhotos
-                ? 'Renter has uploaded condition photos. Once the item is physically handed over, confirm to start the rental clock.'
-                : 'Waiting for renter to upload at least 2 condition photos of the item before you can confirm handover.'}
+                ? t('Renter has uploaded condition photos. Once the item is physically handed over, confirm to start the rental clock.')
+                : t('Waiting for renter to upload at least 2 condition photos of the item before you can confirm handover.')}
               </Text>
-              <Button mode="contained" buttonColor="#1B5E20" icon="handshake" disabled={!hasMinPickupPhotos || confirmHandoverMutation.isPending} loading={confirmHandoverMutation.isPending} onPress={() => Alert.alert('Confirm Handover', 'Confirm that you have handed over the item to the renter? The rental clock will start immediately.', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Confirm & Start Clock', onPress: () => confirmHandoverMutation.mutate() },
+              <Button mode="contained" buttonColor="#1B5E20" icon="handshake" disabled={!hasMinPickupPhotos || confirmHandoverMutation.isPending} loading={confirmHandoverMutation.isPending} onPress={() => Alert.alert(t('Confirm Handover'), t('Confirm that you have handed over the item to the renter? The rental clock will start immediately.'), [
+                { text: t('Cancel'), style: 'cancel' },
+                { text: t('Confirm & Start Clock'), onPress: () => confirmHandoverMutation.mutate() },
             ])}>
-                Confirm Handover & Start Clock
+                {t('Confirm Handover & Start Clock')}
               </Button>
             </Card.Content>
           </Card>)}
@@ -848,30 +855,30 @@ export default function BookingDetailScreen() {
         
         <Card style={styles.card} mode="outlined">
           <Card.Content style={{ gap: 8 }}>
-            <Text variant="titleSmall" style={styles.sectionTitle}>Booking Schedule</Text>
+            <Text variant="titleSmall" style={styles.sectionTitle}>{t('Booking Schedule')}</Text>
             <View style={styles.scheduleRow}>
-              <Text variant="bodyMedium" style={styles.scheduleLabel}>Duration:</Text>
+              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Duration:')}</Text>
               <Text variant="bodyMedium" style={styles.scheduleVal}>
                 {booking.bookedUnits} {booking.billingUnit === 'HOUR'
-            ? `hour${booking.bookedUnits > 1 ? 's' : ''}`
-            : `day${booking.bookedUnits > 1 ? 's' : ''}`}
+            ? (booking.bookedUnits > 1 ? t('hours') : t('hour'))
+            : (booking.bookedUnits > 1 ? t('days') : t('day'))}
               </Text>
             </View>
             <View style={styles.scheduleRow}>
-              <Text variant="bodyMedium" style={styles.scheduleLabel}>Starts:</Text>
+              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Starts:')}</Text>
               <Text variant="bodyMedium" style={styles.scheduleVal}>
                 {formatDate(booking.startAt)}
               </Text>
             </View>
             <View style={styles.scheduleRow}>
-              <Text variant="bodyMedium" style={styles.scheduleLabel}>Expected End:</Text>
+              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Expected End:')}</Text>
               <Text variant="bodyMedium" style={styles.scheduleVal}>
                 {formatDate(booking.effectiveEndAt || booking.expectedEndAt)}
               </Text>
             </View>
             {booking.status === 'REQUESTED' && (<View style={styles.scheduleRow}>
                 <Text variant="bodyMedium" style={[styles.scheduleLabel, { color: '#E65100' }]}>
-                  Owner must respond by:
+                  {t('Owner must respond by:')}
                 </Text>
                 <Text variant="bodyMedium" style={{ color: '#E65100', fontWeight: '700' }}>
                   {formatDate(booking.expiresAt)}
@@ -883,12 +890,12 @@ export default function BookingDetailScreen() {
         
         <Card style={styles.card} mode="outlined">
           <Card.Content>
-            <Text variant="titleSmall" style={styles.sectionTitle}>Payment Breakdown</Text>
+            <Text variant="titleSmall" style={styles.sectionTitle}>{t('Payment Breakdown')}</Text>
             <View style={styles.chargeRow}>
               <Text variant="bodyMedium">
                 ₹{(booking.ratePerUnitPaise / 100).toFixed(0)} ×{' '}
                 {booking.bookedUnits}{' '}
-                {booking.billingUnit === 'HOUR' ? 'hr' : 'day'}
+                {booking.billingUnit === 'HOUR' ? t('hr') : t('day')}
               </Text>
               <Text variant="bodyMedium" style={styles.chargeAmt}>
                 ₹{(booking.chargeCalculation.chargePaise / 100).toFixed(0)}
@@ -896,7 +903,7 @@ export default function BookingDetailScreen() {
             </View>
             <View style={styles.chargeRow}>
               <Text variant="bodyMedium" style={{ color: '#2E7D32' }}>
-                + Refundable Safe Deposit
+                {t('+ Refundable Safe Deposit')}
               </Text>
               <Text variant="bodyMedium" style={[styles.chargeAmt, { color: '#2E7D32' }]}>
                 ₹{(booking.chargeCalculation.depositPaise / 100).toFixed(0)}
@@ -904,14 +911,14 @@ export default function BookingDetailScreen() {
             </View>
             <Divider style={{ marginVertical: 6 }}/>
             <View style={styles.chargeRow}>
-              <Text variant="titleSmall" style={{ fontWeight: '800' }}>Total Held in Escrow</Text>
+              <Text variant="titleSmall" style={{ fontWeight: '800' }}>{t('Total Held in Escrow')}</Text>
               <Text variant="titleSmall" style={[styles.chargeAmt, { fontWeight: '800', color: '#1565C0' }]}>
                 ₹{(booking.chargeCalculation.totalPaise / 100).toFixed(0)}
               </Text>
             </View>
 
             {booking.escrowHoldKey && (<Chip icon="shield-lock" compact style={{ marginTop: 8, backgroundColor: '#E8F5E9', alignSelf: 'flex-start' }}>
-                Held Securely in Escrow
+                {t('Held Securely in Escrow')}
               </Chip>)}
           </Card.Content>
         </Card>
@@ -920,21 +927,21 @@ export default function BookingDetailScreen() {
         {isOwner && booking.status === 'REQUESTED' && (<Card style={[styles.card, { backgroundColor: '#E8EAF6' }]} mode="outlined">
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: '700', color: '#283593', marginBottom: 10 }}>
-                Respond to Booking Request
+                {t('Respond to Booking Request')}
               </Text>
               <View style={styles.actionRow}>
-                <Button mode="outlined" textColor="#D32F2F" style={{ flex: 1 }} loading={respondMutation.isPending} onPress={() => Alert.alert('Decline Booking', 'Decline this rental request?', [
-                { text: 'No', style: 'cancel' },
+                <Button mode="outlined" textColor="#D32F2F" style={{ flex: 1 }} loading={respondMutation.isPending} onPress={() => Alert.alert(t('Decline Booking'), t('Decline this rental request?'), [
+                { text: t('No'), style: 'cancel' },
                 {
-                    text: 'Decline',
+                    text: t('Decline'),
                     style: 'destructive',
                     onPress: () => respondMutation.mutate('DECLINE'),
                 },
             ])}>
-                  Decline
+                  {t('Decline')}
                 </Button>
                 <Button mode="contained" buttonColor="#2E7D32" style={{ flex: 1 }} loading={respondMutation.isPending} onPress={() => respondMutation.mutate('ACCEPT')}>
-                  Accept
+                  {t('Accept')}
                 </Button>
               </View>
             </Card.Content>
@@ -944,45 +951,45 @@ export default function BookingDetailScreen() {
         {isRenter && booking.status === 'ACCEPTED' && (<Card style={[styles.card, { backgroundColor: '#E8F5E9' }]} mode="outlined">
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: '700', color: '#1B5E20', marginBottom: 6 }}>
-                Owner Accepted — Complete Payment
+                {t('Owner Accepted — Complete Payment')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#2E7D32', marginBottom: 10 }}>
-                ₹{(booking.chargeCalculation.totalPaise / 100).toFixed(0)} will be held safely in escrow until the item is returned and verified.
+                {t('₹{{amount}} will be held safely in escrow until the item is returned and verified.', { amount: (booking.chargeCalculation.totalPaise / 100).toFixed(0) })}
               </Text>
-              <Button mode="contained" icon="cash-lock" buttonColor="#1B5E20" loading={payMutation.isPending} onPress={() => Alert.alert('Confirm Payment', `Pay ₹${(booking.chargeCalculation.totalPaise / 100).toFixed(0)} into escrow to confirm your slot?`, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Pay & Confirm', onPress: () => payMutation.mutate() },
+              <Button mode="contained" icon="cash-lock" buttonColor="#1B5E20" loading={payMutation.isPending} onPress={() => Alert.alert(t('Confirm Payment'), t('Pay ₹{{amount}} into escrow to confirm your slot?', { amount: (booking.chargeCalculation.totalPaise / 100).toFixed(0) }), [
+                { text: t('Cancel'), style: 'cancel' },
+                { text: t('Pay & Confirm'), onPress: () => payMutation.mutate() },
             ])}>
-                Pay ₹{(booking.chargeCalculation.totalPaise / 100).toFixed(0)} Into Escrow
+                {t('Pay ₹{{amount}} Into Escrow', { amount: (booking.chargeCalculation.totalPaise / 100).toFixed(0) })}
               </Button>
             </Card.Content>
           </Card>)}
 
         
-        {(booking.status === 'REQUESTED' || booking.status === 'ACCEPTED') && (isRenter || isOwner) && (<Button mode="text" textColor="#D32F2F" icon="close-circle" loading={cancelMutation.isPending} onPress={() => Alert.alert('Cancel Booking', 'Are you sure you want to cancel this booking?', [
-                { text: 'No', style: 'cancel' },
+        {(booking.status === 'REQUESTED' || booking.status === 'ACCEPTED') && (isRenter || isOwner) && (<Button mode="text" textColor="#D32F2F" icon="close-circle" loading={cancelMutation.isPending} onPress={() => Alert.alert(t('Cancel Booking'), t('Are you sure you want to cancel this booking?'), [
+                { text: t('No'), style: 'cancel' },
                 {
-                    text: 'Yes, Cancel',
+                    text: t('Yes, Cancel'),
                     style: 'destructive',
                     onPress: () => cancelMutation.mutate(),
                 },
             ])}>
-            Cancel Booking
+            {t('Cancel Booking')}
           </Button>)}
       </ScrollView>
 
       
       <Portal>
         <Dialog visible={photoDialogVisible} onDismiss={() => setPhotoDialogVisible(false)}>
-          <Dialog.Title>Take Pickup Condition Photo</Dialog.Title>
+          <Dialog.Title>{t('Take Pickup Condition Photo')}</Dialog.Title>
           <Dialog.Content style={{ gap: 10 }}>
             <Text variant="bodySmall" style={{ color: '#616161' }}>
-              Photograph the item at pickup. An automatic timestamp and your identity will be attached to verify baseline condition.
+              {t('Photograph the item at pickup. An automatic timestamp and your identity will be attached to verify baseline condition.')}
             </Text>
-            <TextInput label="Optional Note / Caption" value={photoCaption} onChangeText={setPhotoCaption} mode="outlined" placeholder="e.g. Clean condition, slight scratch on corner"/>
+            <TextInput label={t('Optional Note / Caption')} value={photoCaption} onChangeText={setPhotoCaption} mode="outlined" placeholder={t('e.g. Clean condition, slight scratch on corner')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setPhotoDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setPhotoDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" icon="camera" loading={uploadPhotosMutation.isPending} onPress={() => {
             const samplePhotoUrl = `https://picsum.photos/seed/pickup-${booking._id}-${(booking.pickupPhotos || []).length + 1}/400/300`;
             uploadPhotosMutation.mutate([
@@ -992,7 +999,7 @@ export default function BookingDetailScreen() {
                 },
             ]);
         }}>
-              Snap & Upload
+              {t('Snap & Upload')}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -1001,15 +1008,15 @@ export default function BookingDetailScreen() {
       
       <Portal>
         <Dialog visible={returnPhotoDialogVisible} onDismiss={() => setReturnPhotoDialogVisible(false)}>
-          <Dialog.Title>Take Return Condition Photo</Dialog.Title>
+          <Dialog.Title>{t('Take Return Condition Photo')}</Dialog.Title>
           <Dialog.Content style={{ gap: 10 }}>
             <Text variant="bodySmall" style={{ color: '#616161' }}>
-              Photograph the item upon return. An automatic timestamp will be attached to compare with the pickup baseline.
+              {t('Photograph the item upon return. An automatic timestamp will be attached to compare with the pickup baseline.')}
             </Text>
-            <TextInput label="Optional Return Condition Note" value={returnPhotoCaption} onChangeText={setReturnPhotoCaption} mode="outlined" placeholder="e.g. Returned clean, all parts present"/>
+            <TextInput label={t('Optional Return Condition Note')} value={returnPhotoCaption} onChangeText={setReturnPhotoCaption} mode="outlined" placeholder={t('e.g. Returned clean, all parts present')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setReturnPhotoDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setReturnPhotoDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" icon="camera" loading={uploadReturnPhotosMutation.isPending} onPress={() => {
             const samplePhotoUrl = `https://picsum.photos/seed/return-${booking._id}-${(booking.returnPhotos || []).length + 1}/400/300`;
             uploadReturnPhotosMutation.mutate([
@@ -1019,7 +1026,7 @@ export default function BookingDetailScreen() {
                 },
             ]);
         }}>
-              Snap Return Photo
+              {t('Snap Return Photo')}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -1028,18 +1035,18 @@ export default function BookingDetailScreen() {
       
       <Portal>
         <Dialog visible={disputeDialogVisible} onDismiss={() => setDisputeDialogVisible(false)}>
-          <Dialog.Title>Raise Damage Issue / Claim</Dialog.Title>
+          <Dialog.Title>{t('Raise Damage Issue / Claim')}</Dialog.Title>
           <Dialog.Content style={{ gap: 10 }}>
             <Text variant="bodySmall" style={{ color: '#616161' }}>
-              Specify the issue and claimed amount (up to deposit: ₹{(booking.safeDepositPaise / 100).toFixed(0)}).
+              {t('Specify the issue and claimed amount (up to deposit: ₹{{amount}}).', { amount: (booking.safeDepositPaise / 100).toFixed(0) })}
             </Text>
-            <TextInput label="Claim Amount (₹)" value={disputeAmount} onChangeText={setDisputeAmount} keyboardType="number-pad" mode="outlined" placeholder={`Max ₹${(booking.safeDepositPaise / 100).toFixed(0)}`}/>
-            <TextInput label="Issue Description & Evidence Notes" value={disputeDescription} onChangeText={setDisputeDescription} multiline numberOfLines={3} mode="outlined" placeholder="e.g. Deep scratch on blade; motor vibrating excessively"/>
+            <TextInput label={t('Claim Amount (₹)')} value={disputeAmount} onChangeText={setDisputeAmount} keyboardType="number-pad" mode="outlined" placeholder={t('Max ₹{{amount}}', { amount: (booking.safeDepositPaise / 100).toFixed(0) })}/>
+            <TextInput label={t('Issue Description & Evidence Notes')} value={disputeDescription} onChangeText={setDisputeDescription} multiline numberOfLines={3} mode="outlined" placeholder={t('e.g. Deep scratch on blade; motor vibrating excessively')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setDisputeDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setDisputeDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" buttonColor="#D32F2F" disabled={!disputeDescription.trim() || !disputeAmount.trim() || createDisputeMutation.isPending} loading={createDisputeMutation.isPending} onPress={() => createDisputeMutation.mutate()}>
-              File Claim
+              {t('File Claim')}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -1048,17 +1055,17 @@ export default function BookingDetailScreen() {
       
       <Portal>
         <Dialog visible={contestDialogVisible} onDismiss={() => setContestDialogVisible(false)}>
-          <Dialog.Title>Contest Damage Claim</Dialog.Title>
+          <Dialog.Title>{t('Contest Damage Claim')}</Dialog.Title>
           <Dialog.Content style={{ gap: 10 }}>
             <Text variant="bodySmall" style={{ color: '#616161' }}>
-              Explain why you disagree with the owner's claim. Your pickup photo proof and this explanation will be sent to the President for a binding ruling.
+              {t("Explain why you disagree with the owner's claim. Your pickup photo proof and this explanation will be sent to the President for a binding ruling.")}
             </Text>
-            <TextInput label="Your Counter Explanation" value={contestNote} onChangeText={setContestNote} multiline numberOfLines={3} mode="outlined" placeholder="e.g. The scratch was already present at pickup as shown in pickup photo #1."/>
+            <TextInput label={t('Your Counter Explanation')} value={contestNote} onChangeText={setContestNote} multiline numberOfLines={3} mode="outlined" placeholder={t('e.g. The scratch was already present at pickup as shown in pickup photo #1.')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setContestDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setContestDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" buttonColor="#D32F2F" disabled={!contestNote.trim() || respondDisputeMutation.isPending} loading={respondDisputeMutation.isPending} onPress={() => respondDisputeMutation.mutate({ action: 'CONTEST', note: contestNote.trim() })}>
-              Submit & Escalate
+              {t('Submit & Escalate')}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -1067,10 +1074,10 @@ export default function BookingDetailScreen() {
       
       <Portal>
         <Dialog visible={ratingDialogVisible} onDismiss={() => setRatingDialogVisible(false)}>
-          <Dialog.Title>Rate Rental Experience</Dialog.Title>
+          <Dialog.Title>{t('Rate Rental Experience')}</Dialog.Title>
           <Dialog.Content style={{ gap: 12 }}>
             <Text variant="bodySmall" style={{ color: '#616161' }}>
-              Rate your neighbour and the item. Honest ratings build a trusted society!
+              {t('Rate your neighbour and the item. Honest ratings build a trusted society!')}
             </Text>
             <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
               {[1, 2, 3, 4, 5].map((star) => (<TouchableOpacity key={star} onPress={() => setRatingStars(star)}>
@@ -1079,12 +1086,12 @@ export default function BookingDetailScreen() {
                   </Text>
                 </TouchableOpacity>))}
             </View>
-            <TextInput label="Optional Review Comment" value={ratingComment} onChangeText={setRatingComment} mode="outlined" placeholder="e.g. Great drill, worked smoothly, neighbour was very helpful!"/>
+            <TextInput label={t('Optional Review Comment')} value={ratingComment} onChangeText={setRatingComment} mode="outlined" placeholder={t('e.g. Great drill, worked smoothly, neighbour was very helpful!')}/>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setRatingDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setRatingDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" buttonColor="#1565C0" loading={submitRatingMutation.isPending} onPress={() => submitRatingMutation.mutate()}>
-              Submit Review
+              {t('Submit Review')}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -1093,15 +1100,17 @@ export default function BookingDetailScreen() {
       
       <Portal>
         <Dialog visible={extensionDialogVisible} onDismiss={() => setExtensionDialogVisible(false)}>
-          <Dialog.Title>Request Extension</Dialog.Title>
+          <Dialog.Title>{t('Request Extension')}</Dialog.Title>
           <Dialog.Content style={{ gap: 10 }}>
             <Text variant="bodySmall" style={{ color: '#616161' }}>
-              How many additional {booking.billingUnit.toLowerCase()}s do you need?
+              {booking.billingUnit === 'HOUR'
+            ? t('How many additional hours do you need?')
+            : t('How many additional days do you need?')}
             </Text>
-            <TextInput label={`Additional ${booking.billingUnit === 'HOUR' ? 'Hours' : 'Days'}`} value={extensionUnits} onChangeText={setExtensionUnits} keyboardType="number-pad" mode="outlined"/>
+            <TextInput label={booking.billingUnit === 'HOUR' ? t('Additional Hours') : t('Additional Days')} value={extensionUnits} onChangeText={setExtensionUnits} keyboardType="number-pad" mode="outlined"/>
             <View style={styles.extCalcPreview}>
               <Text variant="bodySmall" style={{ fontWeight: '600' }}>
-                Estimated Additional Charge:
+                {t('Estimated Additional Charge:')}
               </Text>
               <Text variant="titleMedium" style={{ fontWeight: '800', color: '#1565C0' }}>
                 ₹{(extExtraPaise / 100).toFixed(0)}
@@ -1109,9 +1118,9 @@ export default function BookingDetailScreen() {
             </View>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setExtensionDialogVisible(false)}>Cancel</Button>
+            <Button onPress={() => setExtensionDialogVisible(false)}>{t('Cancel')}</Button>
             <Button mode="contained" loading={requestExtensionMutation.isPending} disabled={parsedUnits < 1 || requestExtensionMutation.isPending} onPress={() => requestExtensionMutation.mutate(parsedUnits)}>
-              Send Request
+              {t('Send Request')}
             </Button>
           </Dialog.Actions>
         </Dialog>

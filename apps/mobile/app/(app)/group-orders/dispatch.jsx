@@ -4,9 +4,11 @@ import { Text, Button, Card, TextInput, RadioButton, ActivityIndicator, Divider,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { dispatchOrder } from '../../../src/services/delivery';
 export default function DispatchOrderScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
@@ -31,22 +33,22 @@ export default function DispatchOrderScreen() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
             queryClient.invalidateQueries({ queryKey: ['delivery-manifest', id] });
-            Alert.alert('Order Dispatched!', `Manifest created and ${data.passesCreated} flat delivery passes generated.`, [{ text: 'OK', onPress: () => router.back() }]);
+            Alert.alert(t('Order Dispatched!'), t('Manifest created and {{count}} flat delivery passes generated.', { count: data.passesCreated }), [{ text: t('OK'), onPress: () => router.back() }]);
         },
         onError: (err) => {
-            const msg = err.response?.data?.message ?? err.message ?? 'Failed to dispatch order';
-            Alert.alert('Dispatch Error', msg);
+            const msg = err.response?.data?.message ?? err.message ?? t('Failed to dispatch order');
+            Alert.alert(t('Dispatch Error'), msg);
         },
     });
     if (isLoading) {
         return (<SafeAreaView style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.subtext}>Loading order details...</Text>
+        <Text style={styles.subtext}>{t('Loading order details...')}</Text>
       </SafeAreaView>);
     }
     if (isError || !order) {
         return (<SafeAreaView style={styles.center}>
-        <Text style={styles.errorText}>Failed to load order details.</Text>
+        <Text style={styles.errorText}>{t('Failed to load order details.')}</Text>
       </SafeAreaView>);
     }
     return (<SafeAreaView style={styles.container}>
@@ -54,36 +56,36 @@ export default function DispatchOrderScreen() {
         <Card style={styles.card}>
           <Card.Content>
             <Text variant="titleMedium" style={styles.title}>
-              Dispatch: {order.productName}
+              {t('Dispatch: {{productName}}', { productName: order.productName })}
             </Text>
             <Text style={styles.subtext}>
-              Confirm delivery details to generate the society gate manifest and resident passes.
+              {t('Confirm delivery details to generate the society gate manifest and resident passes.')}
             </Text>
 
             <Divider style={styles.divider}/>
 
-            <TextInput label="Promised Delivery Date (ISO)" value={deliveryDate} onChangeText={setDeliveryDate} mode="outlined" style={styles.input}/>
+            <TextInput label={t('Promised Delivery Date (ISO)')} value={deliveryDate} onChangeText={setDeliveryDate} mode="outlined" style={styles.input}/>
 
             <Text variant="labelLarge" style={styles.sectionLabel}>
-              Delivery Type
+              {t('Delivery Type')}
             </Text>
             <RadioButton.Group onValueChange={(val) => setDeliveryType(val)} value={deliveryType}>
               <View style={styles.radioRow}>
                 <RadioButton value="SOCIETY_GATE"/>
-                <Text>Society Gate Handover</Text>
+                <Text>{t('Society Gate Handover')}</Text>
               </View>
               <View style={styles.radioRow}>
                 <RadioButton value="DOOR_TO_DOOR"/>
-                <Text>Door-to-Door Delivery</Text>
+                <Text>{t('Door-to-Door Delivery')}</Text>
               </View>
             </RadioButton.Group>
 
-            <TextInput label="Storage Location at Gate" value={storageLocation} onChangeText={setStorageLocation} mode="outlined" style={styles.input} placeholder="e.g. Society Gate Storage / Rack B"/>
+            <TextInput label={t('Storage Location at Gate')} value={storageLocation} onChangeText={setStorageLocation} mode="outlined" style={styles.input} placeholder={t('e.g. Society Gate Storage / Rack B')}/>
 
-            <TextInput label="Total Packages Declared" value={packagesDeclared} onChangeText={setPackagesDeclared} keyboardType="number-pad" mode="outlined" style={styles.input}/>
+            <TextInput label={t('Total Packages Declared')} value={packagesDeclared} onChangeText={setPackagesDeclared} keyboardType="number-pad" mode="outlined" style={styles.input}/>
 
             <Button mode="contained" style={styles.dispatchBtn} loading={dispatchMutation.isPending} disabled={dispatchMutation.isPending} onPress={() => dispatchMutation.mutate()}>
-              Confirm Dispatch & Generate Manifest
+              {t('Confirm Dispatch & Generate Manifest')}
             </Button>
           </Card.Content>
         </Card>

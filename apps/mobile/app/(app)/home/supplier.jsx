@@ -15,11 +15,11 @@ export default function SupplierHomeScreen() {
         <Surface style={styles.headerSurface} elevation={2}>
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.badgeText}>VERIFIED SUPPLIER PORTAL</Text>
+              <Text style={styles.badgeText}>{t('supplier.badge', 'VERIFIED SUPPLIER PORTAL')}</Text>
               <Text variant="headlineSmall" style={styles.nameText}>
                 FreshFarm Organics
               </Text>
-              <Text style={styles.subText}>Green Valley Bulk Purchasing Partner</Text>
+              <Text style={styles.subText}>{t('supplier.subtext', 'Green Valley Bulk Purchasing Partner')}</Text>
             </View>
             <Avatar.Icon size={52} icon="storefront" style={styles.avatar} color="#FFFFFF"/>
           </View>
@@ -33,17 +33,17 @@ export default function SupplierHomeScreen() {
                 <MaterialCommunityIcons name="cart-outline" size={24} color="#2563EB"/>
               </View>
               <View style={{ flex: 1 }}>
-                <Text variant="titleMedium" style={styles.cardTitle}>Society Group Orders</Text>
-                <Text variant="bodySmall" style={styles.cardSub}>Submit Quotes & Fulfill Demand</Text>
+                <Text variant="titleMedium" style={styles.cardTitle}>{t('supplier.group_orders_title', 'Society Group Orders')}</Text>
+                <Text variant="bodySmall" style={styles.cardSub}>{t('supplier.group_orders_sub', 'Submit Quotes & Fulfill Demand')}</Text>
               </View>
             </View>
             <Text style={styles.cardDesc}>
-              Review pooled resident demand when society windows close. Offer bulk wholesale pricing with automated escrow protection upon gate delivery.
+              {t('supplier.group_orders_desc', 'Review pooled resident demand when society windows close. Offer bulk wholesale pricing with automated escrow protection upon gate delivery.')}
             </Text>
           </Card.Content>
           <Card.Actions style={styles.cardActions}>
             <Button mode="contained" buttonColor="#2563EB" icon="cart-outline" onPress={() => router.push('/(app)/group-orders')}>
-              Browse Open Orders
+              {t('supplier.browse_orders', 'Browse Open Orders')}
             </Button>
           </Card.Actions>
         </Card>
@@ -56,17 +56,17 @@ export default function SupplierHomeScreen() {
                 <MaterialCommunityIcons name="badge-account-horizontal" size={24} color="#16A34A"/>
               </View>
               <View style={{ flex: 1 }}>
-                <Text variant="titleMedium" style={styles.cardTitle}>Business Profile & Compliance</Text>
-                <Text variant="bodySmall" style={styles.cardSub}>GST Credentials & Society Approvals</Text>
+                <Text variant="titleMedium" style={styles.cardTitle}>{t('supplier.compliance_title', 'Business Profile & Compliance')}</Text>
+                <Text variant="bodySmall" style={styles.cardSub}>{t('supplier.compliance_sub', 'GST Credentials & Society Approvals')}</Text>
               </View>
             </View>
             <Text style={styles.cardDesc}>
-              Ensure your business details, verified GST registration, and contact information remain up-to-date for society president reviews.
+              {t('supplier.compliance_desc', 'Ensure your business details, verified GST registration, and contact information remain up-to-date for society president reviews.')}
             </Text>
           </Card.Content>
           <Card.Actions style={styles.cardActions}>
             <Button mode="outlined" icon="account-box-outline" onPress={() => router.push('/(app)/suppliers/profile')}>
-              View Profile & GST
+              {t('supplier.view_profile', 'View Profile & GST')}
             </Button>
           </Card.Actions>
         </Card>

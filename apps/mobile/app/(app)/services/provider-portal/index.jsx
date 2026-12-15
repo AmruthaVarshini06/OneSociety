@@ -6,7 +6,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getVisits, confirmVisitByProvider } from '../../../../src/services/service-hub-visits';
 import { getProviderRequests } from '../../../../src/services/service-hub-requests';
 import { getProviderEarnings } from '../../../../src/services/service-hub-payments';
+import { useTranslation } from 'react-i18next';
 export default function ProviderPortalHomeScreen() {
+    const { t } = useTranslation();
     const router = useRouter();
     const queryClient = useQueryClient();
     const { data: todayVisits = [], isLoading: visitsLoading, refetch: refetchVisits } = useQuery({
@@ -36,7 +38,7 @@ export default function ProviderPortalHomeScreen() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['provider-today-visits'] });
-            Alert.alert('Visit Confirmed', 'You marked this visit as done. The resident has been notified to confirm.');
+            Alert.alert(t('Visit Confirmed'), t('You marked this visit as done. The resident has been notified to confirm.'));
         },
     });
     const pendingRequestsCount = requests.filter((r) => r.status === 'REQUESTED').length;
@@ -48,9 +50,9 @@ export default function ProviderPortalHomeScreen() {
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={visitsLoading} onRefresh={refetchVisits}/>}>
       
       <View style={styles.header}>
-        <Text variant="headlineSmall" style={styles.title}>Provider Portal</Text>
+        <Text variant="headlineSmall" style={styles.title}>{t('Provider Portal')}</Text>
         <Text variant="bodySmall" style={styles.subtitle}>
-          Today is {todayDateStr}
+          {t('Today is {{date}}', { date: todayDateStr })}
         </Text>
       </View>
 
@@ -61,7 +63,7 @@ export default function ProviderPortalHomeScreen() {
             <Text variant="headlineSmall" style={{ color: '#1565C0', fontWeight: '700' }}>
               {pendingRequestsCount}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#1565C0' }}>Pending Requests</Text>
+            <Text variant="labelSmall" style={{ color: '#1565C0' }}>{t('Pending Requests')}</Text>
           </Card.Content>
         </Card>
 
@@ -70,19 +72,19 @@ export default function ProviderPortalHomeScreen() {
             <Text variant="headlineSmall" style={{ color: '#2E7D32', fontWeight: '700' }}>
               ₹{earnings ? (earnings.totalReceived / 100).toFixed(0) : '0'}
             </Text>
-            <Text variant="labelSmall" style={{ color: '#2E7D32' }}>Earnings</Text>
+            <Text variant="labelSmall" style={{ color: '#2E7D32' }}>{t('Earnings')}</Text>
           </Card.Content>
         </Card>
       </View>
 
       
       <Card style={styles.card} mode="elevated">
-        <Card.Title title="Today's Schedule (Where & When to Go)" subtitle="Visits scheduled for today by flat and time"/>
+        <Card.Title title={t("Today's Schedule (Where & When to Go)")} subtitle={t('Visits scheduled for today by flat and time')}/>
         <Card.Content style={{ gap: 10 }}>
           {visitsLoading && <ActivityIndicator animating={true}/>}
 
           {!visitsLoading && todayVisits.length === 0 && (<View style={{ paddingVertical: 16, alignItems: 'center' }}>
-              <Text variant="bodyMedium" style={{ color: '#757575' }}>No visits scheduled for today.</Text>
+              <Text variant="bodyMedium" style={{ color: '#757575' }}>{t('No visits scheduled for today.')}</Text>
             </View>)}
 
           {todayVisits.map((v) => {
@@ -91,20 +93,20 @@ export default function ProviderPortalHomeScreen() {
             return (<View key={v._id} style={styles.visitRow}>
                 <View style={{ flex: 1 }}>
                   <Text variant="titleMedium" style={{ fontWeight: '700', color: '#1565C0' }}>
-                    Flat {v.flatCode}
+                    {t('Flat {{flatCode}}', { flatCode: v.flatCode })}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#424242' }}>
                     ⏰ {v.scheduledTimeSlot?.from} - {v.scheduledTimeSlot?.to}
                   </Text>
                   <Text variant="labelSmall" style={{ color: isBothDone ? '#2E7D32' : '#E65100', marginTop: 2 }}>
-                    Status: {isBothDone ? '✓ Completed by both' : isDone ? '✓ Provider confirmed (awaiting seeker)' : 'Scheduled'}
+                    {t('Status: {{status}}', { status: isBothDone ? t('✓ Completed by both') : isDone ? t('✓ Provider confirmed (awaiting seeker)') : t('Scheduled') })}
                   </Text>
                 </View>
 
                 {!isDone ? (<Button mode="contained" compact buttonColor="#2E7D32" loading={confirmDoneMutation.isPending} onPress={() => confirmDoneMutation.mutate(v._id)}>
-                    Mark Done
+                    {t('Mark Done')}
                   </Button>) : (<Chip compact icon="check" style={{ backgroundColor: '#C8E6C9' }}>
-                    Done
+                    {t('Done')}
                   </Chip>)}
               </View>);
         })}
@@ -112,26 +114,26 @@ export default function ProviderPortalHomeScreen() {
       </Card>
 
       
-      <Text variant="titleMedium" style={styles.sectionTitle}>Manage Your Business</Text>
+      <Text variant="titleMedium" style={styles.sectionTitle}>{t('Manage Your Business')}</Text>
 
       <View style={styles.grid}>
         <Button mode="outlined" icon="inbox" style={styles.gridBtn} onPress={() => router.push('/(app)/services/provider-portal/inbox')}>
-          Inbox ({pendingRequestsCount})
+          {t('Inbox ({{count}})', { count: pendingRequestsCount })}
         </Button>
         <Button mode="outlined" icon="calendar-month" style={styles.gridBtn} onPress={() => router.push('/(app)/services/provider-portal/schedule')}>
-          Full Schedule
+          {t('Full Schedule')}
         </Button>
         <Button mode="outlined" icon="clock-outline" style={styles.gridBtn} onPress={() => router.push('/(app)/services/provider-portal/availability')}>
-          Availability
+          {t('Availability')}
         </Button>
         <Button mode="outlined" icon="cash-multiple" style={styles.gridBtn} onPress={() => router.push('/(app)/services/provider-portal/earnings')}>
-          Earnings
+          {t('Earnings')}
         </Button>
         <Button mode="outlined" icon="account-box" style={styles.gridBtn} onPress={() => router.push('/(app)/services/provider-portal/profile')}>
-          Profile & Docs
+          {t('Profile & Docs')}
         </Button>
         <Button mode="outlined" icon="star-outline" style={styles.gridBtn} onPress={() => router.push('/(app)/services/provider-portal/reviews')}>
-          Reviews
+          {t('Reviews')}
         </Button>
       </View>
     </ScrollView>);

@@ -6,6 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useAuthStore } from '../../../src/store/auth';
 import { listGroupOrders } from '../../../src/services/group-orders';
+import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
 const STATUS_FILTERS = ['ALL', 'DEMAND_OPEN', 'OFFERS_OPEN', 'COMPLETED', 'CANCELLED'];
 const STATUS_COLORS = {
     DEMAND_OPEN: '#1565C0',
@@ -31,33 +33,34 @@ const STATUS_LABELS = {
     CANCELLED: 'Cancelled',
     FAILED: 'Failed',
 };
-function timeLeft(closeAt) {
+function timeLeft(closeAt, t) {
     const diff = new Date(closeAt).getTime() - Date.now();
     if (diff <= 0)
-        return 'Closed';
+        return t('Closed');
     const h = Math.floor(diff / 3_600_000);
     const m = Math.floor((diff % 3_600_000) / 60_000);
     if (h > 48)
-        return `${Math.floor(h / 24)}d left`;
+        return t('{{days}}d left', { days: Math.floor(h / 24) });
     if (h > 0)
-        return `${h}h ${m}m left`;
-    return `${m}m left`;
+        return t('{{hours}}h {{mins}}m left', { hours: h, mins: m });
+    return t('{{mins}}m left', { mins: m });
 }
 function OrderCard({ order }) {
+    const { t } = useTranslation();
     const color = STATUS_COLORS[order.status] ?? '#9E9E9E';
-    const label = STATUS_LABELS[order.status] ?? order.status;
+    const label = STATUS_LABELS[order.status] ? t(STATUS_LABELS[order.status]) : order.status;
     const progress = Math.min(order.totalDemandedQuantity / order.minimumQuantity, 1);
     const pct = Math.round(progress * 100);
     return (<Card style={styles.card} mode="elevated" onPress={() => router.push(`/(app)/group-orders/${order._id}`)}>
       <Card.Content>
         <View style={styles.cardHeader}>
           <View style={styles.cardTitleWrap}>
-            <Text variant="titleMedium" style={styles.productName} numberOfLines={1}>
+            <TranslatedText variant="titleMedium" style={styles.productName} numberOfLines={1}>
               {order.productName}
-            </Text>
-            <Text variant="bodySmall" style={styles.category}>
+            </TranslatedText>
+            <TranslatedText variant="bodySmall" style={styles.category}>
               {order.productCategory}
-            </Text>
+            </TranslatedText>
           </View>
           <Chip compact style={[styles.statusChip, { backgroundColor: color }]} textStyle={styles.statusChipText}>
             {label}
@@ -78,12 +81,13 @@ function OrderCard({ order }) {
         </View>
 
         {order.status === 'DEMAND_OPEN' && (<Text variant="bodySmall" style={styles.deadline}>
-            ⏱ {timeLeft(order.demandCloseAt)}
+            ⏱ {timeLeft(order.demandCloseAt, t)}
           </Text>)}
       </Card.Content>
     </Card>);
 }
 export default function GroupOrdersListScreen() {
+    const { t } = useTranslation();
     const { user } = useAuthStore();
     const role = user?.role;
     const [activeFilter, setActiveFilter] = useState('ALL');
@@ -96,29 +100,29 @@ export default function GroupOrdersListScreen() {
         if (isLoading)
             return null;
         return (<View style={styles.center}>
-        <Text style={styles.emptyText}>No group orders found</Text>
+        <Text style={styles.emptyText}>{t('No group orders found')}</Text>
       </View>);
     };
     return (<SafeAreaView style={styles.container} edges={['top']}>
       
       <FlatList horizontal data={STATUS_FILTERS} keyExtractor={(i) => i} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterList} renderItem={({ item }) => (<Chip selected={activeFilter === item} onPress={() => setActiveFilter(item)} compact style={styles.filterChip}>
-            {item === 'ALL' ? 'All' : (STATUS_LABELS[item] ?? item)}
+            {item === 'ALL' ? t('All') : (STATUS_LABELS[item] ? t(STATUS_LABELS[item]) : item)}
           </Chip>)}/>
 
       
       {role === 'president' && (<View style={styles.addRow}>
           <Button mode="contained" compact onPress={() => router.push('/(app)/group-orders/create')} icon="plus">
-            Open Demand Window
+            {t('Open Demand Window')}
           </Button>
         </View>)}
 
       {isLoading && (<View style={styles.center}>
           <ActivityIndicator size="large"/>
-          <Text style={styles.loadingText}>Loading orders…</Text>
+          <Text style={styles.loadingText}>{t('Loading orders…')}</Text>
         </View>)}
 
       {isError && !isLoading && (<View style={styles.center}>
-          <Text style={styles.errorText}>Failed to load. Pull to retry.</Text>
+          <Text style={styles.errorText}>{t('Failed to load. Pull to retry.')}</Text>
         </View>)}
 
       {!isLoading && !isError && (<FlatList data={data?.orders ?? []} keyExtractor={(i) => i._id} renderItem={({ item }) => <OrderCard order={item}/>} contentContainerStyle={styles.list} ListEmptyComponent={renderEmpty} refreshControl={<RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch}/>}/>)}

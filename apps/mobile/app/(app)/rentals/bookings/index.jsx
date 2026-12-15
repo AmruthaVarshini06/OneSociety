@@ -4,6 +4,7 @@ import { Text, Card, Chip, Button, ActivityIndicator, SegmentedButtons, } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { listBookings } from '../../../../src/services/rental-bookings';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#E3F2FD', text: '#1565C0' },
@@ -29,6 +30,7 @@ function formatDate(d) {
     });
 }
 function BookingCard({ booking }) {
+    const { t } = useTranslation();
     const item = typeof booking.itemId === 'object' && booking.itemId ? booking.itemId : null;
     const renter = typeof booking.renterId === 'object' && booking.renterId ? booking.renterId : null;
     const owner = typeof booking.ownerId === 'object' && booking.ownerId ? booking.ownerId : null;
@@ -38,13 +40,13 @@ function BookingCard({ booking }) {
         <View style={styles.cardHeader}>
           <View style={{ flex: 1 }}>
             <Text variant="titleMedium" style={styles.itemTitle}>
-              {item?.name ?? 'Rental Item'}
+              {item?.name ?? t('Rental Item')}
             </Text>
             <Text variant="bodySmall" style={styles.subText}>
               {item?.category?.toUpperCase()} · {booking.bookedUnits}{' '}
               {booking.billingUnit === 'HOUR'
-            ? `hr${booking.bookedUnits > 1 ? 's' : ''}`
-            : `day${booking.bookedUnits > 1 ? 's' : ''}`}
+            ? (booking.bookedUnits > 1 ? t('hrs') : t('hr'))
+            : (booking.bookedUnits > 1 ? t('days') : t('day'))}
             </Text>
           </View>
           <Chip compact style={{ backgroundColor: statusStyle.bg }} textStyle={{ color: statusStyle.text, fontWeight: '700', fontSize: 10 }}>
@@ -54,28 +56,29 @@ function BookingCard({ booking }) {
 
         <View style={styles.detailRow}>
           <Text variant="bodySmall" style={styles.detailText}>
-            📅 Starts {formatDate(booking.startAt)}
+            📅 {t('Starts')} {formatDate(booking.startAt)}
           </Text>
           <Text variant="bodySmall" style={styles.detailText}>
-            {renter ? `Renter: ${renter.username}` : owner ? `Owner: ${owner.username}` : ''}
+            {renter ? t('Renter: {{name}}', { name: renter.username }) : owner ? t('Owner: {{name}}', { name: owner.username }) : ''}
           </Text>
         </View>
 
         <View style={styles.amountRow}>
           <Chip compact icon="cash" style={{ backgroundColor: '#E3F2FD' }}>
-            Charge ₹{(booking.chargeCalculation.chargePaise / 100).toFixed(0)}
+            {t('Charge')} ₹{(booking.chargeCalculation.chargePaise / 100).toFixed(0)}
           </Chip>
           <Chip compact icon="shield-check" style={{ backgroundColor: '#E8F5E9' }}>
-            Deposit ₹{(booking.chargeCalculation.depositPaise / 100).toFixed(0)}
+            {t('Deposit')} ₹{(booking.chargeCalculation.depositPaise / 100).toFixed(0)}
           </Chip>
           <Chip compact style={{ backgroundColor: '#EDE7F6' }}>
-            Total ₹{(booking.chargeCalculation.totalPaise / 100).toFixed(0)}
+            {t('Total')} ₹{(booking.chargeCalculation.totalPaise / 100).toFixed(0)}
           </Chip>
         </View>
       </Card.Content>
     </Card>);
 }
 export default function BookingsDashboardScreen() {
+    const { t } = useTranslation();
     const [roleFilter, setRoleFilter] = useState('all');
     const { data, isLoading, refetch, isRefetching } = useQuery({
         queryKey: ['bookings', roleFilter],
@@ -83,23 +86,23 @@ export default function BookingsDashboardScreen() {
     });
     return (<SafeAreaView style={styles.container} edges={['bottom']}>
       <View style={styles.header}>
-        <Text variant="titleMedium" style={styles.headerTitle}>My Bookings</Text>
+        <Text variant="titleMedium" style={styles.headerTitle}>{t('My Bookings')}</Text>
         <SegmentedButtons value={roleFilter} onValueChange={(v) => setRoleFilter(v)} buttons={[
-            { value: 'all', label: 'All' },
-            { value: 'renter', label: "I'm Renting" },
-            { value: 'owner', label: "I'm Lending" },
+            { value: 'all', label: t('All') },
+            { value: 'renter', label: t("I'm Renting") },
+            { value: 'owner', label: t("I'm Lending") },
         ]} style={{ marginTop: 10 }}/>
       </View>
 
       <FlatList data={data?.bookings ?? []} keyExtractor={(b) => b._id} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch}/>} contentContainerStyle={styles.list} renderItem={({ item }) => <BookingCard booking={item}/>} ListEmptyComponent={isLoading ? (<ActivityIndicator style={{ marginVertical: 32 }}/>) : (<View style={styles.empty}>
               <Text variant="titleMedium" style={{ color: '#757575' }}>
-                No bookings found
+                {t('No bookings found')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#BDBDBD', marginTop: 4 }}>
-                Browse items in the Share & Rent catalog to book your first rental.
+                {t('Browse items in the Share & Rent catalog to book your first rental.')}
               </Text>
               <Button mode="contained" icon="magnify" onPress={() => router.push('/(app)/rentals')} style={{ marginTop: 12 }}>
-                Browse Items
+                {t('Browse Items')}
               </Button>
             </View>)}/>
     </SafeAreaView>);

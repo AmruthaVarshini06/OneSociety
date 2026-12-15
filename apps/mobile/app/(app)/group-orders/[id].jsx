@@ -4,6 +4,7 @@ import { Text, Button, Card, Chip, ActivityIndicator, ProgressBar, Divider, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
 import { getGroupOrder, getMyDemand, upsertDemand, retractDemand, cancelGroupOrder, } from '../../../src/services/group-orders';
 import { getSocket } from '../../../src/services/socket';
@@ -26,22 +27,23 @@ const STATUS_LABELS = {
     CANCELLED: 'Cancelled',
     FAILED: 'Failed',
 };
-function timeLeft(closeAt) {
+function timeLeft(closeAt, t) {
     const diff = new Date(closeAt).getTime() - Date.now();
     if (diff <= 0)
-        return 'Demand window closed';
+        return t('Demand window closed');
     const h = Math.floor(diff / 3_600_000);
     const m = Math.floor((diff % 3_600_000) / 60_000);
     if (h > 48)
-        return `${Math.floor(h / 24)} days left`;
+        return t('{{days}} days left', { days: Math.floor(h / 24) });
     if (h > 0)
-        return `${h}h ${m}m left`;
-    return `${m}m left`;
+        return t('{{hours}}h {{mins}}m left', { hours: h, mins: m });
+    return t('{{mins}}m left', { mins: m });
 }
 function formatPaise(paise) {
     return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 }
 export default function GroupOrderDetailScreen() {
+    const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const { user } = useAuthStore();
@@ -83,18 +85,18 @@ export default function GroupOrderDetailScreen() {
         mutationFn: () => {
             const qty = parseInt(quantityInput, 10);
             if (!qty || qty < 1)
-                throw new Error('Enter a valid quantity');
+                throw new Error(t('Enter a valid quantity'));
             return upsertDemand(id, qty);
         },
         onSuccess: (result) => {
             setLiveTotal(result.totalDemandedQuantity);
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
             refetchMyDemand();
-            Alert.alert('Done', 'Your demand has been recorded.');
+            Alert.alert(t('Done'), t('Your demand has been recorded.'));
         },
         onError: (err) => {
-            const msg = err?.response?.data?.message ?? err.message ?? 'Failed';
-            Alert.alert('Error', msg);
+            const msg = err?.response?.data?.message ?? err.message ?? t('Failed');
+            Alert.alert(t('Error'), msg);
         },
     });
     const retractMutation = useMutation({
@@ -103,11 +105,11 @@ export default function GroupOrderDetailScreen() {
             setLiveTotal(result.totalDemandedQuantity);
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
             refetchMyDemand();
-            Alert.alert('Done', 'Your demand has been retracted.');
+            Alert.alert(t('Done'), t('Your demand has been retracted.'));
         },
         onError: (err) => {
-            const msg = err?.response?.data?.message ?? 'Failed';
-            Alert.alert('Error', msg);
+            const msg = err?.response?.data?.message ?? t('Failed');
+            Alert.alert(t('Error'), msg);
         },
     });
     const cancelMutation = useMutation({
@@ -115,15 +117,15 @@ export default function GroupOrderDetailScreen() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
             queryClient.invalidateQueries({ queryKey: ['group-orders'] });
-            Alert.alert('Cancelled', 'The demand window has been cancelled.');
+            Alert.alert(t('Cancelled'), t('The demand window has been cancelled.'));
         },
         onError: (err) => {
-            const msg = err?.response?.data?.message ?? 'Failed';
-            Alert.alert('Error', msg);
+            const msg = err?.response?.data?.message ?? t('Failed');
+            Alert.alert(t('Error'), msg);
         },
     });
     const handleCancel = () => {
-        Alert.prompt('Cancel Order', 'Enter a reason for cancellation:', (reason) => {
+        Alert.prompt(t('Cancel Order'), t('Enter a reason for cancellation:'), (reason) => {
             if (reason?.trim())
                 cancelMutation.mutate(reason.trim());
         }, 'plain-text');
@@ -131,13 +133,13 @@ export default function GroupOrderDetailScreen() {
     if (isLoading) {
         return (<View style={styles.center}>
         <ActivityIndicator size="large"/>
-        <Text style={styles.loadingText}>Loading order…</Text>
+        <Text style={styles.loadingText}>{t('Loading order…')}</Text>
       </View>);
     }
     if (isError || !orderData) {
         return (<View style={styles.center}>
-        <Text style={styles.errorText}>Failed to load order.</Text>
-        <Button onPress={() => refetch()} style={{ marginTop: 12 }}>Retry</Button>
+        <Text style={styles.errorText}>{t('Failed to load order.')}</Text>
+        <Button onPress={() => refetch()} style={{ marginTop: 12 }}>{t('Retry')}</Button>
       </View>);
     }
     const { order } = orderData;
@@ -154,9 +156,9 @@ export default function GroupOrderDetailScreen() {
         
         <View style={styles.headerRow}>
           <Chip style={[styles.statusChip, { backgroundColor: color }]} textStyle={styles.statusChipText}>
-            {STATUS_LABELS[order.status] ?? order.status}
+            {STATUS_LABELS[order.status] ? t(STATUS_LABELS[order.status]) : order.status}
           </Chip>
-          {isDemandOpen && (<Text variant="bodySmall" style={styles.timer}>⏱ {timeLeft(order.demandCloseAt)}</Text>)}
+          {isDemandOpen && (<Text variant="bodySmall" style={styles.timer}>⏱ {timeLeft(order.demandCloseAt, t)}</Text>)}
         </View>
 
         
@@ -172,25 +174,25 @@ export default function GroupOrderDetailScreen() {
         
         <Card style={styles.card} mode="elevated">
           <Card.Content>
-            <Text variant="titleMedium" style={styles.sectionTitle}>Demand Progress</Text>
+            <Text variant="titleMedium" style={styles.sectionTitle}>{t('Demand Progress')}</Text>
             <Divider style={styles.divider}/>
             <View style={styles.progressLabelRow}>
               <Text variant="bodyMedium" style={styles.boldText}>
                 {total} {order.unit}
               </Text>
               <Text variant="bodySmall" style={styles.mutedText}>
-                of {order.minimumQuantity} {order.unit} minimum
+                {t('of {{min}} {{unit}} minimum', { min: order.minimumQuantity, unit: order.unit })}
               </Text>
             </View>
             <ProgressBar progress={progress} color={progress >= 1 ? '#4CAF50' : color} style={styles.progressBar}/>
             <Text variant="bodySmall" style={[styles.pctText, { color: progress >= 1 ? '#4CAF50' : color }]}>
-              {pct}% of minimum reached
-              {progress >= 1 ? ' ✅ Minimum met!' : ''}
+              {t('{{pct}}% of minimum reached', { pct })}
+              {progress >= 1 ? t(' ✅ Minimum met!') : ''}
             </Text>
 
             
             {order.tiers && order.tiers.length > 0 && (<View style={styles.tierSection}>
-                <Text variant="titleSmall" style={styles.tierTitle}>Price Tiers</Text>
+                <Text variant="titleSmall" style={styles.tierTitle}>{t('Price Tiers')}</Text>
                 {order.tiers.map((tier, i) => {
                 const active = total >= tier.minQuantity;
                 return (<View key={i} style={[styles.tierRow, active && styles.tierActive]}>
@@ -209,12 +211,12 @@ export default function GroupOrderDetailScreen() {
         
         {canInteract && (<Card style={styles.card} mode="elevated">
             <Card.Content>
-              <Text variant="titleMedium" style={styles.sectionTitle}>My Demand</Text>
+              <Text variant="titleMedium" style={styles.sectionTitle}>{t('My Demand')}</Text>
               <Divider style={styles.divider}/>
               {myQty > 0 && (<Text variant="bodyMedium" style={styles.myQtyText}>
-                  Current: {myQty} {order.unit}
+                  {t('Current: {{qty}} {{unit}}', { qty: myQty, unit: order.unit })}
                 </Text>)}
-              <TextInput label={`Quantity (${order.unit})`} value={quantityInput} onChangeText={(v) => {
+              <TextInput label={t('Quantity ({{unit}})', { unit: order.unit })} value={quantityInput} onChangeText={(v) => {
                 setQuantityInput(v.replace(/[^0-9]/g, ''));
                 setQuantityError('');
             }} mode="outlined" keyboardType="number-pad" error={!!quantityError} style={styles.qtyInput}/>
@@ -223,16 +225,16 @@ export default function GroupOrderDetailScreen() {
                 <Button mode="contained" onPress={() => {
                 const qty = parseInt(quantityInput, 10);
                 if (!qty || qty < 1) {
-                    setQuantityError('Enter a valid quantity');
+                    setQuantityError(t('Enter a valid quantity'));
                     return;
                 }
                 setQuantityError('');
                 upsertMutation.mutate();
             }} loading={upsertMutation.isPending} disabled={upsertMutation.isPending || retractMutation.isPending} style={styles.demandBtn}>
-                  {myQty > 0 ? 'Update Demand' : 'Express Demand'}
+                  {myQty > 0 ? t('Update Demand') : t('Express Demand')}
                 </Button>
                 {myQty > 0 && (<Button mode="outlined" onPress={() => retractMutation.mutate()} loading={retractMutation.isPending} disabled={upsertMutation.isPending || retractMutation.isPending} textColor="#F44336">
-                    Retract
+                    {t('Retract')}
                   </Button>)}
               </View>
             </Card.Content>
@@ -240,25 +242,25 @@ export default function GroupOrderDetailScreen() {
 
         
         {role === 'president' && isDemandOpen && (<Button mode="outlined" textColor="#F44336" onPress={handleCancel} loading={cancelMutation.isPending} disabled={cancelMutation.isPending} style={styles.cancelBtn}>
-            Cancel Demand Window
+            {t('Cancel Demand Window')}
           </Button>)}
 
         
         {role === 'president' && order.status === 'OFFERS_OPEN' && (<Button mode="contained" icon="gavel" onPress={() => router.push(`/(app)/group-orders/offers/list?orderId=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#7B1FA2' }]}>
-            View Supplier Offers
+            {t('View Supplier Offers')}
           </Button>)}
 
         
         {role === 'supplier' && order.status === 'OFFERS_OPEN' && (<Button mode="contained" icon="tag" onPress={() => router.push(`/(app)/group-orders/offers/submit?orderId=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#7B1FA2' }]}>
-            Submit / Update Offer
+            {t('Submit / Update Offer')}
           </Button>)}
         {role === 'supplier' && ['OFFERS_OPEN', 'SUPPLIER_SELECTED', 'GROUP_ORDER_OPEN'].includes(order.status) && (<Button mode="outlined" icon="eye" onPress={() => router.push(`/(app)/group-orders/offers/mine?orderId=${order._id}`)} style={styles.cancelBtn}>
-            View My Offer
+            {t('View My Offer')}
           </Button>)}
         
         {(role === 'resident' || role === 'president') &&
             ['GROUP_ORDER_OPEN', 'PAYMENT_WINDOW', 'DELIVERY_PENDING'].includes(order.status) && (<Button mode="contained" icon="credit-card" onPress={() => router.push(`/(app)/group-orders/payment?id=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#1565C0' }]}>
-              {order.status === 'PAYMENT_WINDOW' ? 'Pay Now via Escrow' : 'View My Commitment'}
+              {order.status === 'PAYMENT_WINDOW' ? t('Pay Now via Escrow') : t('View My Commitment')}
             </Button>)}
 
         
@@ -272,42 +274,42 @@ export default function GroupOrderDetailScreen() {
                 'COMPLETED',
                 'FAILED',
             ].includes(order.status) && (<Button mode="contained" icon="shield-check" onPress={() => router.push(`/(app)/group-orders/commitments?id=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#2E7D32' }]}>
-              Manage Commitments & Escrow
+              {t('Manage Commitments & Escrow')}
             </Button>)}
         
         {(role === 'supplier' || role === 'president') && order.status === 'DELIVERY_PENDING' && (<Button mode="contained" icon="truck-fast" onPress={() => router.push(`/(app)/group-orders/dispatch?id=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#2E7D32' }]}>
-            Dispatch Order & Generate Passes
+            {t('Dispatch Order & Generate Passes')}
           </Button>)}
 
         
         {(role === 'resident' || role === 'president') &&
             ['DISPATCHED', 'DELIVERING', 'DELIVERED'].includes(order.status) && (<Button mode="contained" icon="qrcode-scan" onPress={() => router.push(`/(app)/group-orders/pickup?id=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#0277BD' }]}>
-              View Delivery Pass & QR
+              {t('View Delivery Pass & QR')}
             </Button>)}
 
         
         {role === 'guard' && (<Button mode="contained" icon="shield-account" onPress={() => router.push('/(app)/guard/deliveries')} style={[styles.cancelBtn, { backgroundColor: '#1565C0' }]}>
-            Gate Deliveries & Pickups
+            {t('Gate Deliveries & Pickups')}
           </Button>)}
         
         {(role === 'resident' || role === 'president') &&
             ['DELIVERED', 'COMPLETED'].includes(order.status) && (<View style={{ gap: 8 }}>
               <Button mode="contained" icon="star" onPress={() => router.push(`/(app)/group-orders/rate?id=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#F57F17' }]}>
-                Rate Product & Supplier
+                {t('Rate Product & Supplier')}
               </Button>
               <Button mode="outlined" icon="alert-circle-outline" textColor="#C62828" onPress={() => router.push(`/(app)/group-orders/issue?id=${order._id}`)}>
-                Report Delivery Issue (24h)
+                {t('Report Delivery Issue (24h)')}
               </Button>
             </View>)}
 
         
         {role === 'supplier' && ['DELIVERED', 'COMPLETED'].includes(order.status) && (<Button mode="contained" icon="clipboard-alert" onPress={() => router.push(`/(app)/group-orders/supplier-issues?id=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#7B1FA2' }]}>
-            Review Resident Issues
+            {t('Review Resident Issues')}
           </Button>)}
 
         
         {role === 'president' && ['DELIVERED', 'COMPLETED'].includes(order.status) && (<Button mode="contained" icon="cash-check" onPress={() => router.push(`/(app)/group-orders/settlement?id=${order._id}`)} style={[styles.cancelBtn, { backgroundColor: '#1B5E20' }]}>
-            Review Disputes & Settle Escrow
+            {t('Review Disputes & Settle Escrow')}
           </Button>)}
       </ScrollView>
     </SafeAreaView>);

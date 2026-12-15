@@ -4,8 +4,10 @@ import { Text, Card, Chip, Button, ActivityIndicator, Switch, IconButton, Dialog
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { getMyRentalItems, toggleItemAvailability, deleteRentalItem, escalateRentalItem, } from '../../../src/services/rentals';
 export default function MyRentalItemsScreen() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const [escalateItem, setEscalateItem] = useState(null);
     const [escalateReason, setEscalateReason] = useState('');
@@ -25,7 +27,7 @@ export default function MyRentalItemsScreen() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['my-rentals'] });
             queryClient.invalidateQueries({ queryKey: ['rentals-items'] });
-            Alert.alert('Deleted', 'Item removed from listings.');
+            Alert.alert(t('Deleted'), t('Item removed from listings.'));
         },
     });
     const escalateMutation = useMutation({
@@ -34,7 +36,7 @@ export default function MyRentalItemsScreen() {
             setEscalateItem(null);
             setEscalateReason('');
             queryClient.invalidateQueries({ queryKey: ['my-rentals'] });
-            Alert.alert('Submitted', 'Sent to President for manual review.');
+            Alert.alert(t('Submitted'), t('Sent to President for manual review.'));
         },
     });
     const getStatusChipStyle = (status) => {
@@ -55,14 +57,14 @@ export default function MyRentalItemsScreen() {
       <View style={styles.topBar}>
         <View>
           <Text variant="titleMedium" style={styles.topTitle}>
-            My Rental Catalog
+            {t('My Rental Catalog')}
           </Text>
           <Text variant="bodySmall" style={styles.topSubtitle}>
-            Manage your items, toggle availability, and check AI pricing status
+            {t('Manage your items, toggle availability, and check AI pricing status')}
           </Text>
         </View>
         <Button mode="contained" icon="plus" compact onPress={() => router.push('/(app)/rentals/create')}>
-          Add Item
+          {t('Add Item')}
         </Button>
       </View>
 
@@ -88,7 +90,7 @@ export default function MyRentalItemsScreen() {
                 
                 {item.aiPriceVerification && (<View style={styles.aiNote}>
                     <Text variant="bodySmall" style={{ color: '#424242' }}>
-                      <Text style={{ fontWeight: '700' }}>AI Check: </Text>
+                      <Text style={{ fontWeight: '700' }}>{t('AI Check:')} </Text>
                       {item.aiPriceVerification.reason}
                     </Text>
                   </View>)}
@@ -96,55 +98,55 @@ export default function MyRentalItemsScreen() {
                 
                 <View style={styles.ratesRow}>
                   {item.chargeHourlyPaise ? (<Text variant="bodySmall" style={styles.rateText}>
-                      Hourly: ₹{(item.chargeHourlyPaise / 100).toFixed(0)}
+                      {t('Hourly:')} ₹{(item.chargeHourlyPaise / 100).toFixed(0)}
                     </Text>) : null}
                   {item.chargeDailyPaise ? (<Text variant="bodySmall" style={styles.rateText}>
-                      Daily: ₹{(item.chargeDailyPaise / 100).toFixed(0)}
+                      {t('Daily:')} ₹{(item.chargeDailyPaise / 100).toFixed(0)}
                     </Text>) : null}
                   <Text variant="bodySmall" style={styles.depositText}>
-                    Deposit: ₹{(item.safeDepositPaise / 100).toFixed(0)}
+                    {t('Deposit:')} ₹{(item.safeDepositPaise / 100).toFixed(0)}
                   </Text>
                 </View>
 
                 
                 <View style={styles.toggleRow}>
                   <Text variant="bodyMedium" style={{ fontWeight: '500' }}>
-                    {item.isAvailable ? 'Available for Rent' : 'Marked Unavailable / Paused'}
+                    {item.isAvailable ? t('Available for Rent') : t('Marked Unavailable / Paused')}
                   </Text>
                   <Switch value={item.isAvailable} onValueChange={(val) => toggleMutation.mutate({ id: item._id, isAvailable: val })}/>
                 </View>
 
                 
                 {item.status === 'DRAFT' && (<Button mode="contained-tonal" icon="shield-alert" compact onPress={() => setEscalateItem(item)} style={{ marginTop: 8 }}>
-                    Escalate to President for Review
+                    {t('Escalate to President for Review')}
                   </Button>)}
               </Card.Content>
 
               <Card.Actions>
                 <Button textColor="#D32F2F" icon="delete-outline" onPress={() => {
-                    Alert.alert('Delete', `Remove "${item.name}" from your listings?`, [
-                        { text: 'Cancel', style: 'cancel' },
+                    Alert.alert(t('Delete'), t('Remove "{{name}}" from your listings?', { name: item.name }), [
+                        { text: t('Cancel'), style: 'cancel' },
                         {
-                            text: 'Delete',
+                            text: t('Delete'),
                             style: 'destructive',
                             onPress: () => deleteMutation.mutate(item._id),
                         },
                     ]);
                 }}>
-                  Delete
+                  {t('Delete')}
                 </Button>
                 <Button mode="text" onPress={() => router.push(`/(app)/rentals/${item._id}`)}>
-                  View Details
+                  {t('View Details')}
                 </Button>
               </Card.Actions>
             </Card>);
         }} ListEmptyComponent={isLoading ? (<ActivityIndicator style={{ marginVertical: 32 }}/>) : (<View style={styles.empty}>
               <IconButton icon="package-variant" size={48} iconColor="#BDBDBD"/>
               <Text variant="titleMedium" style={{ color: '#757575' }}>
-                You haven't listed any items yet
+                {t("You haven't listed any items yet")}
               </Text>
               <Button mode="contained" icon="plus" onPress={() => router.push('/(app)/rentals/create')} style={{ marginTop: 12 }}>
-                List Your First Item
+                {t('List Your First Item')}
               </Button>
             </View>)}/>
 
@@ -154,19 +156,19 @@ export default function MyRentalItemsScreen() {
             setEscalateItem(null);
             setEscalateReason('');
         }}>
-          <Dialog.Title>Escalate Listing</Dialog.Title>
+          <Dialog.Title>{t('Escalate Listing')}</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodySmall" style={{ marginBottom: 8 }}>
-              Request manual approval from the Society President for "{escalateItem?.name}".
+              {t('Request manual approval from the Society President for "{{name}}".', { name: escalateItem?.name })}
             </Text>
-            <TextInput label="Why is this pricing fair?" value={escalateReason} onChangeText={setEscalateReason} multiline numberOfLines={3} mode="outlined"/>
+            <TextInput label={t('Why is this pricing fair?')} value={escalateReason} onChangeText={setEscalateReason} multiline numberOfLines={3} mode="outlined"/>
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => {
             setEscalateItem(null);
             setEscalateReason('');
         }}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button mode="contained" loading={escalateMutation.isPending} disabled={!escalateReason.trim() || escalateMutation.isPending} onPress={() => {
             if (escalateItem) {
@@ -176,7 +178,7 @@ export default function MyRentalItemsScreen() {
                 });
             }
         }}>
-              Submit
+              {t('Submit')}
             </Button>
           </Dialog.Actions>
         </Dialog>
