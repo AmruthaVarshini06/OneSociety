@@ -11,6 +11,9 @@ import { formatLocaleDate, formatLocaleNumber, translateIfKnown, translateServic
 const STATUS_COLORS = {
     REQUESTED: { bg: '#DBEAFE', text: '#1D4ED8' },
     PENDING: { bg: '#FEF3C7', text: '#B45309' },
+    ACCEPTED: { bg: '#DCFCE7', text: '#15803D' },
+    IN_PROGRESS: { bg: '#E0F2FE', text: '#0369A1' },
+    REJECTED: { bg: '#FEE2E2', text: '#B91C1C' },
     UNDER_DISCUSSION: { bg: '#FFEDD5', text: '#C2410C' },
     AGREED: { bg: '#DCFCE7', text: '#15803D' },
     ACTIVE: { bg: '#CCFBF1', text: '#0F766E' },
@@ -111,11 +114,11 @@ export default function ServiceRequestDetailScreen() {
                 {t('STATUS: {{status}}', { status: t(String(request.status || 'ACTIVE').replace(/_/g, ' ')) })}
               </Chip>
             </View>
-            {request.status === 'REQUESTED' && (<Text variant="bodySmall" style={{ color: color.text }}>
+            {(request.status === 'REQUESTED' || request.status === 'PENDING') && (<Text variant="bodySmall" style={{ color: color.text }}>
                 {t('⏳ Awaiting provider response. Request expires in 24 hours if unaccepted.')}
               </Text>)}
-            {request.declineReason && (<Text variant="bodySmall" style={{ color: '#B91C1C' }}>
-                {t('Reason: {{reason}}', { reason: request.declineReason })}
+            {(request.declineReason || request.rejectionReason) && (<Text variant="bodySmall" style={{ color: '#B91C1C' }}>
+                {t('Reason: {{reason}}', { reason: request.declineReason || request.rejectionReason })}
               </Text>)}
           </Card.Content>
         </Card>
@@ -219,7 +222,7 @@ export default function ServiceRequestDetailScreen() {
         </Card>
 
         <View style={styles.actionWrap}>
-          {isProvider && request.status === 'REQUESTED' && (<View style={{ gap: 10 }}>
+          {isProvider && (request.status === 'REQUESTED' || request.status === 'PENDING') && (<View style={{ gap: 10 }}>
               <Button mode="contained" buttonColor="#2E7D32" loading={acceptMutation.isPending} onPress={() => acceptMutation.mutate()}>
                 {t('Accept & Start Chat')}
               </Button>
@@ -232,7 +235,7 @@ export default function ServiceRequestDetailScreen() {
               </Button>
             </View>)}
 
-          {['UNDER_DISCUSSION', 'AGREED', 'ACTIVE'].includes(request.status) && (<Button mode="contained" icon="chat" buttonColor="#1565C0" style={styles.primaryAction} onPress={() => router.push(`/(app)/services/chat/${id}`)}>
+          {!['REJECTED', 'DECLINED', 'CANCELLED'].includes(request.status) && (<Button mode="contained" icon="chat" buttonColor="#1565C0" style={styles.primaryAction} onPress={() => router.push(`/(app)/services/chat/${id}`)}>
               {t('Open Negotiation Chat & Offer')}
             </Button>)}
 

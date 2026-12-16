@@ -39,6 +39,16 @@ function initSocket(httpServer) {
         socket.join(`society:${societyId}`);
         socket.join(`user:${userId}`);
         console.info(`[SOCKET] User ${userId} connected (society: ${societyId})`);
+        socket.on('join_room', ({ room } = {}) => {
+            if (typeof room === 'string' && room.trim()) {
+                socket.join(room.trim());
+            }
+        });
+        socket.on('leave_room', ({ room } = {}) => {
+            if (typeof room === 'string' && room.trim()) {
+                socket.leave(room.trim());
+            }
+        });
         socket.on('disconnect', (reason) => {
             console.info(`[SOCKET] User ${userId} disconnected: ${reason}`);
         });

@@ -1,6 +1,10 @@
 import apiClient from '../api/client';
 export const getVerificationQueue = () => apiClient.get('/api/v1/services/admin/verification-queue');
 export const getAllAdminProviders = (filters) => apiClient.get('/api/v1/services/admin/providers', { params: filters });
+export const updateAdminProvider = (id, data) => apiClient.patch(`/api/v1/services/admin/providers/${id}`, data);
+export const verifyAdminProvider = (id, status, reason) => apiClient.patch(`/api/v1/services/admin/providers/${id}/verify`, { status, reason });
+export const setAdminProviderActive = (id, isActive) => apiClient.patch(`/api/v1/services/admin/providers/${id}/active`, { isActive });
+export const removeAdminProvider = (id) => apiClient.delete(`/api/v1/services/admin/providers/${id}`);
 export const getAdminReports = () => apiClient.get('/api/v1/services/admin/reports');
 export const createExternalAccount = (data) => apiClient.post('/api/v1/services/admin/external-accounts', data);
 export const deactivateExternalAccount = (id) => apiClient.patch(`/api/v1/services/admin/external-accounts/${id}/deactivate`);

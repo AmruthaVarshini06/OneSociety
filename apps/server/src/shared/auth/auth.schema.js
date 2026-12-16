@@ -6,6 +6,7 @@ const roles_1 = require("./roles");
 exports.LoginSchema = zod_1.z.object({
     username: zod_1.z.string().min(3),
     password: zod_1.z.string().min(6),
+    providerCategory: zod_1.z.enum(['MAID', 'TUTOR']).optional(),
 });
 exports.ChangePasswordSchema = zod_1.z.object({
     currentPassword: zod_1.z.string().min(6),

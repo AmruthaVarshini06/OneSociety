@@ -37,17 +37,31 @@ const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-chat.service"));
 const router = (0, express_1.Router)();
-router.get('/:requestId', auth_1.authenticate, async (req, res) => {
-    const messages = await svc.getChatMessages(req.params.requestId, req.user.userId);
-    res.json(messages);
+router.get('/:requestId', auth_1.authenticate, async (req, res, next) => {
+    try {
+        const messages = await svc.getChatMessages(req.params.requestId, req.user.userId);
+        res.json(messages);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
 });
-router.post('/:requestId/message', auth_1.authenticate, async (req, res) => {
-    const { userId } = req.user;
-    const { text, senderRole } = req.body;
-    if (!text || !senderRole)
-        return res.status(400).json({ message: 'text and senderRole required' });
-    const msg = await svc.sendMessage(req.params.requestId, userId, senderRole, text);
-    res.status(201).json(msg);
+router.post('/:requestId/message', auth_1.authenticate, async (req, res, next) => {
+    try {
+        const { userId, role } = req.user;
+        const { text, senderRole } = req.body || {};
+        if (!text || !String(text).trim())
+            return res.status(400).json({ message: 'text is required' });
+        const msg = await svc.sendMessage(req.params.requestId, userId, senderRole || role || 'USER', String(text).trim());
+        res.status(201).json(msg);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
 });
 router.post('/:requestId/price-offer', auth_1.authenticate, async (req, res) => {
     const msg = await svc.sendPriceOffer(req.params.requestId, req.user.userId, req.body);

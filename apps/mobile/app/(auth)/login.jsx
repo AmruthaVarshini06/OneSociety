@@ -38,22 +38,12 @@ const QUICK_PERSONAS = [
         bg: '#DBEAFE',
     },
     {
-        label: 'Maid (Sunita)',
-        role: 'Domestic Help',
-        username: 'sunita_maid',
-        pass: 'Provider#123',
-        icon: 'broom',
+        id: 'service_provider',
+        label: 'Service Provider',
+        role: 'Maid • Tutor',
+        icon: 'briefcase-account',
         color: '#B45309',
         bg: '#FEF3C7',
-    },
-    {
-        label: 'Tutor (Priya)',
-        role: 'Resident Tutor',
-        username: 'priya_a202',
-        pass: 'Provider#123',
-        icon: 'school',
-        color: '#15803D',
-        bg: '#DCFCE7',
     },
 ];
 
@@ -74,6 +64,7 @@ export default function LoginScreen() {
     const [formError, setFormError] = useState('');
     const [snackbarVisible, setSnackbarVisible] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
+    const [selectedRoleKey, setSelectedRoleKey] = useState('suresh.kumar');
 
     const loginMutation = useMutation({
         mutationFn: () => authService.login(username, password),
@@ -142,8 +133,12 @@ export default function LoginScreen() {
     }
 
     function selectPersona(p) {
-        setUsername(p.username);
-        setPassword(p.pass);
+        const key = p.username ?? p.id;
+        if (selectedRoleKey !== key) {
+            setSelectedRoleKey(key);
+            setUsername(p.username);
+            setPassword(p.pass);
+        }
         setUsernameError('');
         setPasswordError('');
         setFormError('');
@@ -321,14 +316,23 @@ export default function LoginScreen() {
               </View>
               <View style={styles.personaGrid}>
                 {QUICK_PERSONAS.map((p) => {
-                    const isSelected = username === p.username;
-                    const hovered = hoveredTarget === `persona-${p.username}`;
+                    const key = p.username ?? p.id;
+                    const isServiceProviderGroup = p.id === 'service_provider';
+                    const isSelected = !isServiceProviderGroup && selectedRoleKey === key;
+                    const hovered = hoveredTarget === `persona-${key}`;
                     return (<Pressable
-                        key={p.username}
+                        key={key}
                         disabled={isSubmitting}
-                        onPress={() => selectPersona(p)}
-                        onHoverIn={() => setHoveredTarget(`persona-${p.username}`)}
-                        onHoverOut={() => setHoveredTarget((cur) => (cur === `persona-${p.username}` ? null : cur))}
+                        onPress={() => {
+                            if (isServiceProviderGroup) {
+                                router.push('/(auth)/service-providers');
+                            }
+                            else {
+                                selectPersona(p);
+                            }
+                        }}
+                        onHoverIn={() => setHoveredTarget(`persona-${key}`)}
+                        onHoverOut={() => setHoveredTarget((cur) => (cur === `persona-${key}` ? null : cur))}
                         style={({ pressed }) => [
                             styles.personaCard,
                             hovered && !isSelected && styles.personaCardHover,
@@ -347,7 +351,11 @@ export default function LoginScreen() {
                             {translateIfKnown(`login.role.${p.role}`, p.role)}
                           </Text>
                         </View>
-                        {isSelected ? (<MaterialCommunityIcons name="check-circle" size={18} color="#1D4ED8"/>) : null}
+                        {isServiceProviderGroup ? (
+                          <MaterialCommunityIcons name="chevron-right" size={18} color="#475569"/>
+                        ) : isSelected ? (
+                          <MaterialCommunityIcons name="check-circle" size={18} color="#1D4ED8"/>
+                        ) : null}
                       </Pressable>);
                 })}
               </View>
