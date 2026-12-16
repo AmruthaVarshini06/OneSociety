@@ -16,8 +16,6 @@ export default function HomeIndex() {
         case 'provider_internal':
         case 'provider_external':
             return <Redirect href="/(app)/home/provider"/>;
-        case 'delivery_partner':
-            return <Redirect href="/(app)/home/delivery"/>;
         default:
             return <Redirect href="/(app)/home/resident"/>;
     }

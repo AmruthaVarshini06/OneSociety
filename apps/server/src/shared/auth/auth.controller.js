@@ -44,7 +44,7 @@ const auth_schema_1 = require("./auth.schema");
 const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 async function loginHandler(req, res) {
     const body = auth_schema_1.LoginSchema.parse(req.body);
-    const result = await authService.login(body.username, body.password);
+    const result = await authService.login(body.username, body.password, undefined, body.providerCategory);
     res.cookie('refreshToken', result.refreshToken, {
         httpOnly: true,
         sameSite: 'strict',
@@ -55,9 +55,11 @@ async function loginHandler(req, res) {
         refreshToken: result.refreshToken,
         mustChangePassword: result.mustChangePassword,
         role: result.role,
+        providerCategory: result.providerCategory,
         user: {
             userId: result.user.id,
             role: result.user.role,
+            providerCategory: result.providerCategory,
             societyId: result.user.society_id,
             mustChangePassword: result.user.must_change_password || false,
             fullName: result.user.full_name,

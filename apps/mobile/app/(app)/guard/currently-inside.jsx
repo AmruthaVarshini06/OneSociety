@@ -4,8 +4,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getCurrentlyInside, markManualVisitorExit, } from '../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber, formatLocaleTime } from '../../../src/i18n/index';
 export default function CurrentlyInsideScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [manualVisitors, setManualVisitors] = useState([]);
@@ -51,16 +53,16 @@ export default function CurrentlyInsideScreen() {
       
       <View style={styles.headerCard}>
         <View style={styles.headcountBadge}>
-          <Text style={styles.headcountNum}>{grandTotal}</Text>
+          <Text style={styles.headcountNum}>{formatLocaleNumber(grandTotal, i18n.language)}</Text>
           <Text style={styles.headcountLabel}>{t('TOTAL PEOPLE INSIDE')}</Text>
         </View>
         <View style={styles.splitRow}>
           <View style={styles.splitBox}>
-            <Text style={styles.splitNum}>{totalInsidePasses}</Text>
+            <Text style={styles.splitNum}>{formatLocaleNumber(totalInsidePasses, i18n.language)}</Text>
             <Text style={styles.splitLabel}>{t('Via QR Passes')}</Text>
           </View>
           <View style={styles.splitBox}>
-            <Text style={styles.splitNum}>{totalInsideManual}</Text>
+            <Text style={styles.splitNum}>{formatLocaleNumber(totalInsideManual, i18n.language)}</Text>
             <Text style={styles.splitLabel}>{t('Via Notepad')}</Text>
           </View>
         </View>
@@ -71,10 +73,10 @@ export default function CurrentlyInsideScreen() {
         {['ALL', 'MANUAL', 'PASSES'].map((tab) => (<TouchableOpacity key={tab} style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]} onPress={() => setActiveTab(tab)}>
             <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>
               {tab === 'ALL'
-                ? t('All ({{count}})', { count: grandTotal })
+                ? t('All ({{count}})', { count: formatLocaleNumber(grandTotal, i18n.language) })
                 : tab === 'MANUAL'
-                    ? t('Manual ({{count}})', { count: totalInsideManual })
-                    : t('QR Passes ({{count}})', { count: totalInsidePasses })}
+                    ? t('Manual ({{count}})', { count: formatLocaleNumber(totalInsideManual, i18n.language) })
+                    : t('QR Passes ({{count}})', { count: formatLocaleNumber(totalInsidePasses, i18n.language) })}
             </Text>
           </TouchableOpacity>))}
       </View>
@@ -106,7 +108,7 @@ export default function CurrentlyInsideScreen() {
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <Text style={styles.cardName}>{m.visitorName}</Text>
                       <Text style={styles.cardSubtitle}>
-                        {m.visitorType === 'DELIVERY' ? t('Delivery ({{company}})', { company: m.deliveryCompany || t('Courier') }) : m.purpose}
+                        {m.visitorType === 'DELIVERY' ? t('Delivery ({{company}})', { company: translateKnown(m.deliveryCompany) || t('Courier') }) : translateKnown(m.purpose)}
                       </Text>
                     </View>
                     <View style={styles.flatPill}>
@@ -116,8 +118,8 @@ export default function CurrentlyInsideScreen() {
 
                   <View style={styles.cardBody}>
                     <Text style={styles.timeText}>
-                      {t('In')}: {new Date(m.inTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} •{' '}
-                      {m.peopleCount} {m.peopleCount > 1 ? t('Persons') : t('Person')}
+                      {t('In')}: {formatLocaleTime(m.inTime, { hour: '2-digit', minute: '2-digit' }, i18n.language)} •{' '}
+                      {formatLocaleNumber(m.peopleCount, i18n.language)} {m.peopleCount > 1 ? t('Persons') : t('Person')}
                     </Text>
                     {m.vehicleNumber ? (<Text style={styles.timeText}>{t('Vehicle: {{num}}', { num: m.vehicleNumber })}</Text>) : null}
                   </View>
@@ -141,7 +143,7 @@ export default function CurrentlyInsideScreen() {
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <Text style={styles.cardName}>{p.visitorName || p.ownerName}</Text>
                       <Text style={[styles.cardSubtitle, { color: '#1E40AF' }]}>
-                        {p.passType.replace('_', ' ')} • {t('Code')}: {p.passCode}
+                        {(p.passType && i18n.exists(p.passType) ? t(p.passType) : p.passType.replace('_', ' '))} • {t('Code')}: {p.passCode}
                       </Text>
                     </View>
                     {p.flatCode ? (<View style={styles.flatPill}>
@@ -151,12 +153,12 @@ export default function CurrentlyInsideScreen() {
 
                   <View style={styles.cardBody}>
                     <Text style={styles.timeText}>
-                      {t('Entered')}: {p.peopleEnteredTotal} • {t('Exited')}: {p.peopleExitedTotal} •{' '}
+                      {t('Entered')}: {formatLocaleNumber(p.peopleEnteredTotal, i18n.language)} • {t('Exited')}: {formatLocaleNumber(p.peopleExitedTotal, i18n.language)} •{' '}
                       <Text style={{ fontWeight: '700', color: '#16A34A' }}>
-                        {t('Inside')}: {p.peopleCurrentlyInside}
+                        {t('Inside')}: {formatLocaleNumber(p.peopleCurrentlyInside, i18n.language)}
                       </Text>
                     </Text>
-                    {p.serviceCategory ? (<Text style={styles.timeText}>{t('Service')}: {p.serviceCategory}</Text>) : null}
+                    {p.serviceCategory ? (<Text style={styles.timeText}>{t('Service')}: {translateKnown(p.serviceCategory)}</Text>) : null}
                   </View>
                 </View>);
                 }
@@ -188,12 +190,14 @@ const styles = StyleSheet.create({
     tabBtn: {
         flex: 1,
         paddingVertical: 8,
+        paddingHorizontal: 6,
         borderRadius: 20,
         backgroundColor: '#E2E8F0',
         alignItems: 'center',
+        justifyContent: 'center',
     },
     tabBtnActive: { backgroundColor: '#1E3A8A' },
-    tabText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+    tabText: { fontSize: 12, fontWeight: '700', color: '#475569', textAlign: 'center' },
     tabTextActive: { color: '#FFFFFF' },
     centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     emptyBox: { alignItems: 'center', marginTop: 50 },
@@ -206,7 +210,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    cardHeader: { flexDirection: 'row', alignItems: 'center' },
+    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     iconCircle: {
         width: 40,
         height: 40,

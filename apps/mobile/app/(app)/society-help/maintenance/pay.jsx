@@ -1,611 +1,219 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-    ActivityIndicator,
-    Alert,
-    Modal,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
-} from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Modal, } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Stack } from 'expo-router';
+import { getMaintenanceDues, payMaintenanceDue, } from '../../../../src/services/society-help';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { getMaintenanceDues, payMaintenanceDue } from '../../../../src/services/society-help';
-
-const formatMonthLabel = (monthStr) => {
-    if (!monthStr) return 'Maintenance';
-    const parts = String(monthStr).split('-');
-    if (parts.length !== 2) return monthStr;
-    const year = Number(parts[0]);
-    const monthIdx = Number(parts[1]) - 1;
-    if (!Number.isFinite(year) || !Number.isFinite(monthIdx) || monthIdx < 0 || monthIdx > 11) {
-        return monthStr;
-    }
-    return new Date(year, monthIdx, 1).toLocaleDateString('en-IN', {
-        month: 'long',
-        year: 'numeric',
-    });
-};
-
-export default function MaintenancePayScreen() {
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
+export default function PayMaintenanceScreen() {
     const { t } = useTranslation();
+    const router = useRouter();
     const [dues, setDues] = useState([]);
     const [loading, setLoading] = useState(true);
     const [payingId, setPayingId] = useState(null);
     const [receiptDue, setReceiptDue] = useState(null);
-    const [filter, setFilter] = useState('ALL');
-
     const loadDues = async () => {
-        setLoading(true);
         try {
             const res = await getMaintenanceDues();
             const list = Array.isArray(res.data) ? res.data : (res.data?.dues || []);
             setDues(list);
-        } catch (err) {
-            console.error(err);
-        } finally {
+        }
+        catch {
+        }
+        finally {
             setLoading(false);
         }
     };
-
     useEffect(() => {
         loadDues();
     }, []);
-
     const handlePayInApp = async (due) => {
-        setPayingId(due._id);
         try {
+            setPayingId(due._id);
             const res = await payMaintenanceDue(due._id);
-            const receipt = res.data?.receiptNumber;
-            Alert.alert(
-                t('Payment Successful'),
-                `${t('Maintenance paid for')} ${due.month}.\n${t('Receipt')}: ${receipt}`
-            );
+            const receipt = res.data.receiptNumber;
+            Alert.alert(t('Payment Successful! 🎉'), t('Maintenance fee of ₹{{amount}} for {{month}} paid successfully!\n\nReceipt #{{receipt}}', { amount: due.amountPaise / 100, month: due.billingMonth, receipt }));
             loadDues();
-        } catch (err) {
-            Alert.alert(t('Payment Failed'), err.response?.data?.error || err.message);
-        } finally {
+        }
+        catch (err) {
+            Alert.alert(t('Payment Failed'), err.response?.data?.error || t('Payment gateway error.'));
+        }
+        finally {
             setPayingId(null);
         }
     };
+    return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <Text style={styles.title}>{t('Flat Maintenance Dues')}</Text>
+      <Text style={styles.subtitle}>
+        {t('Pay monthly maintenance dues (₹2,500) online. Digital receipts are stored permanently.')}
+      </Text>
 
-    const stats = useMemo(() => {
-        const totalMonths = dues.length;
-        const paidCount = dues.filter((d) => d.status === 'PAID').length;
-        const pendingCount = totalMonths - paidCount;
-        const pendingAmount = dues
-            .filter((d) => d.status !== 'PAID')
-            .reduce((sum, d) => sum + Number(d.amount || 0), 0);
-        const flatNo = dues[0]?.flatNo || '';
-        return { totalMonths, paidCount, pendingCount, pendingAmount, flatNo };
-    }, [dues]);
-
-    const filteredDues = useMemo(() => {
-        if (filter === 'PAID') return dues.filter((d) => d.status === 'PAID');
-        if (filter === 'PENDING') return dues.filter((d) => d.status !== 'PAID');
-        return dues;
-    }, [dues, filter]);
-
-    const filterTabs = [
-        { key: 'ALL', label: t('All'), count: stats.totalMonths },
-        { key: 'PENDING', label: t('Pending'), count: stats.pendingCount },
-        { key: 'PAID', label: t('Paid'), count: stats.paidCount },
-    ];
-
-    return (
-        <View style={styles.screen}>
-            <Stack.Screen options={{ title: t('Flat Maintenance Dues') }} />
-            <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-                <View style={styles.innerWrap}>
-                    <View style={styles.heroCard}>
-                        <View style={styles.heroTopRow}>
-                            <View style={styles.heroTextWrap}>
-                                <Text style={styles.heroEyebrow}>SOCIETY HELP • FLAT MAINTENANCE</Text>
-                                <Text style={styles.heroTitle}>{t('Flat Maintenance Dues')}</Text>
-                                <Text style={styles.heroSub}>
-                                    {stats.flatNo ? `${t('Flat')} ${stats.flatNo} • ` : ''}
-                                    {t('Pay monthly maintenance dues (₹2,500) online. Digital receipts are stored permanently.')}
-                                </Text>
-                            </View>
-                            <Pressable
-                                style={({ pressed }) => [styles.refreshBtn, pressed && styles.pressed]}
-                                onPress={loadDues}
-                                disabled={loading}
-                            >
-                                <MaterialCommunityIcons name="refresh" size={16} color="#1E3A8A" />
-                                <Text style={styles.refreshBtnText}>{t('Refresh')}</Text>
-                            </Pressable>
-                        </View>
-
-                        <View style={styles.kpiRow}>
-                            <View style={styles.kpiTile}>
-                                <Text style={styles.kpiLabel}>{t('Total Months')}</Text>
-                                <Text style={styles.kpiValue}>{stats.totalMonths}</Text>
-                            </View>
-                            <View style={styles.kpiTile}>
-                                <Text style={styles.kpiLabel}>{t('Paid')}</Text>
-                                <Text style={styles.kpiValue}>{stats.paidCount}</Text>
-                            </View>
-                            <View style={styles.kpiTile}>
-                                <Text style={styles.kpiLabel}>{t('Pending Balance')}</Text>
-                                <Text style={styles.kpiValue}>
-                                    ₹{stats.pendingAmount.toLocaleString('en-IN')}
-                                </Text>
-                            </View>
-                        </View>
-                    </View>
-
-                    <View style={styles.filterBar}>
-                        {filterTabs.map((tab) => {
-                            const active = filter === tab.key;
-                            return (
-                                <Pressable
-                                    key={tab.key}
-                                    style={[styles.filterPill, active && styles.filterPillActive]}
-                                    onPress={() => setFilter(tab.key)}
-                                >
-                                    <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
-                                        {tab.label} ({tab.count})
-                                    </Text>
-                                </Pressable>
-                            );
-                        })}
-                    </View>
-
-                    {loading ? (
-                        <View style={styles.loadingCard}>
-                            <ActivityIndicator size="large" color="#1E3A8A" />
-                            <Text style={styles.loadingText}>{t('Loading maintenance dues...')}</Text>
-                        </View>
-                    ) : filteredDues.length === 0 ? (
-                        <View style={styles.emptyCard}>
-                            <View style={styles.emptyIconWrap}>
-                                <MaterialCommunityIcons name="receipt-text-check-outline" size={32} color="#1E3A8A" />
-                            </View>
-                            <Text style={styles.emptyTitle}>
-                                {dues.length === 0 ? t('No Maintenance Dues Yet') : t('No Matching Dues')}
-                            </Text>
-                            <Text style={styles.emptySub}>
-                                {dues.length === 0
-                                    ? t('Your monthly society maintenance records will appear here once generated.')
-                                    : t('Try switching the status filter above to view other months.')}
-                            </Text>
-                        </View>
-                    ) : (
-                        <View style={styles.grid}>
-                            {filteredDues.map((due) => {
-                                const isPaid = due.status === 'PAID';
-                                const isPaying = payingId === due._id;
-                                const paidDateLabel = due.paidAt
-                                    ? new Date(due.paidAt).toLocaleDateString()
-                                    : t('Recorded');
-                                const paymentModeLabel = due.paymentMode || 'IN_APP';
-
-                                return (
-                                    <View
-                                        key={due._id}
-                                        style={[
-                                            styles.card,
-                                            isPaid ? styles.cardPaid : styles.cardPending,
-                                        ]}
-                                    >
-                                        <View style={styles.cardHeader}>
-                                            <View style={styles.cardTitleGroup}>
-                                                <View
-                                                    style={[
-                                                        styles.monthIconWrap,
-                                                        isPaid ? styles.monthIconPaid : styles.monthIconPending,
-                                                    ]}
-                                                >
-                                                    <MaterialCommunityIcons
-                                                        name={isPaid ? 'check-circle-outline' : 'clock-alert-outline'}
-                                                        size={20}
-                                                        color={isPaid ? '#15803D' : '#B45309'}
-                                                    />
-                                                </View>
-                                                <View style={styles.cardTitleText}>
-                                                    <Text style={styles.monthLabel}>
-                                                        {formatMonthLabel(due.month)}
-                                                    </Text>
-                                                    <Text style={styles.flatSub}>
-                                                        {due.month} • {t('Flat')} {due.flatNo}
-                                                    </Text>
-                                                </View>
-                                            </View>
-
-                                            <View style={[styles.badge, isPaid ? styles.badgePaid : styles.badgePending]}>
-                                                <Text
-                                                    style={[
-                                                        styles.badgeText,
-                                                        isPaid ? styles.badgeTextPaid : styles.badgeTextPending,
-                                                    ]}
-                                                >
-                                                    {isPaid ? t('PAID') : t('PENDING')}
-                                                </Text>
-                                            </View>
-                                        </View>
-
-                                        <View style={styles.amountStrip}>
-                                            <Text style={styles.amountCaption}>{t('Total Due')}</Text>
-                                            <Text style={styles.amountVal}>
-                                                ₹{Number(due.amount || 0).toLocaleString('en-IN')}
-                                            </Text>
-                                        </View>
-
-                                        {isPaid ? (
-                                            <View style={styles.receiptMetaBox}>
-                                                <View style={styles.metaRow}>
-                                                    <Text style={styles.metaLabel}>{t('Receipt No')}</Text>
-                                                    <Text style={styles.metaVal} numberOfLines={1}>
-                                                        {due.receiptNumber || '—'}
-                                                    </Text>
-                                                </View>
-                                                <View style={styles.metaRow}>
-                                                    <Text style={styles.metaLabel}>{t('Paid On')}</Text>
-                                                    <Text style={styles.metaVal}>
-                                                        {paidDateLabel} • {paymentModeLabel}
-                                                    </Text>
-                                                </View>
-
-                                                <Pressable
-                                                    style={({ pressed }) => [styles.receiptBtn, pressed && styles.pressed]}
-                                                    onPress={() => setReceiptDue(due)}
-                                                >
-                                                    <MaterialCommunityIcons
-                                                        name="file-document-outline"
-                                                        size={16}
-                                                        color="#1E3A8A"
-                                                    />
-                                                    <Text style={styles.receiptBtnText}>
-                                                        {t('View Official Receipt')}
-                                                    </Text>
-                                                </Pressable>
-                                            </View>
-                                        ) : (
-                                            <View style={styles.pendingBox}>
-                                                <Text style={styles.pendingHint}>
-                                                    {t('Instant online settlement with permanent digital receipt.')}
-                                                </Text>
-                                                <Pressable
-                                                    style={({ pressed }) => [
-                                                        styles.payBtn,
-                                                        isPaying && styles.payBtnDisabled,
-                                                        pressed && styles.pressed,
-                                                    ]}
-                                                    onPress={() => handlePayInApp(due)}
-                                                    disabled={isPaying}
-                                                >
-                                                    {isPaying ? (
-                                                        <ActivityIndicator color="#FFFFFF" size="small" />
-                                                    ) : (
-                                                        <>
-                                                            <MaterialCommunityIcons
-                                                                name="shield-check-outline"
-                                                                size={17}
-                                                                color="#FFFFFF"
-                                                            />
-                                                            <Text style={styles.payBtnText}>
-                                                                {t('Pay')} ₹{Number(due.amount || 0).toLocaleString('en-IN')} {t('Now')}
-                                                            </Text>
-                                                        </>
-                                                    )}
-                                                </Pressable>
-                                            </View>
-                                        )}
-                                    </View>
-                                );
-                            })}
-                        </View>
-                    )}
+      {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 40 }}/>) : dues.length > 0 ? (dues.map((due) => {
+            const isPaid = due.status === 'PAID';
+            const isPaying = payingId === due._id;
+            return (<View key={due._id} style={[styles.card, isPaid ? styles.cardPaid : styles.cardDue]}>
+              <View style={styles.cardHeader}>
+                <View>
+                  <Text style={styles.monthTitle}>{due.billingMonth}</Text>
+                  <Text style={styles.flatCode}>{t('Flat {{flatCode}}', { flatCode: due.flatCode })}</Text>
                 </View>
-            </ScrollView>
-
-            <Modal visible={Boolean(receiptDue)} transparent animationType="fade">
-                <View style={styles.modalBg}>
-                    <View style={styles.modalCard}>
-                        <View style={styles.modalTopBadge}>
-                            <MaterialCommunityIcons name="check-decagram" size={38} color="#16A34A" />
-                            <Text style={styles.modalTitle}>{t('Official Payment Receipt')}</Text>
-                            <Text style={styles.modalSub}>{t('Society Maintenance Payment')}</Text>
-                        </View>
-
-                        <View style={styles.modalDivider} />
-
-                        <View style={styles.modalRows}>
-                            <View style={styles.modalRow}>
-                                <Text style={styles.modalLabel}>{t('Receipt No')}</Text>
-                                <Text style={styles.modalValue}>{receiptDue?.receiptNumber || '—'}</Text>
-                            </View>
-                            <View style={styles.modalRow}>
-                                <Text style={styles.modalLabel}>{t('Flat Number')}</Text>
-                                <Text style={styles.modalValue}>{receiptDue?.flatNo || '—'}</Text>
-                            </View>
-                            <View style={styles.modalRow}>
-                                <Text style={styles.modalLabel}>{t('Billing Month')}</Text>
-                                <Text style={styles.modalValue}>
-                                    {formatMonthLabel(receiptDue?.month)} ({receiptDue?.month})
-                                </Text>
-                            </View>
-                            <View style={styles.modalRow}>
-                                <Text style={styles.modalLabel}>{t('Amount Paid')}</Text>
-                                <Text style={styles.modalAmountValue}>
-                                    ₹{Number(receiptDue?.amount || 0).toLocaleString('en-IN')}
-                                </Text>
-                            </View>
-                            <View style={styles.modalRow}>
-                                <Text style={styles.modalLabel}>{t('Payment Mode')}</Text>
-                                <Text style={styles.modalValue}>{receiptDue?.paymentMode || 'IN_APP'}</Text>
-                            </View>
-                            <View style={styles.modalRow}>
-                                <Text style={styles.modalLabel}>{t('Paid On')}</Text>
-                                <Text style={styles.modalValue}>
-                                    {receiptDue?.paidAt
-                                        ? new Date(receiptDue.paidAt).toLocaleString()
-                                        : t('Recorded')}
-                                </Text>
-                            </View>
-                        </View>
-
-                        <Pressable
-                            style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
-                            onPress={() => setReceiptDue(null)}
-                        >
-                            <Text style={styles.closeBtnText}>{t('Done')}</Text>
-                        </Pressable>
-                    </View>
+                <View style={[styles.statusBadge, isPaid ? styles.badgePaid : styles.badgeDue]}>
+                  <Text style={[styles.statusText, isPaid ? { color: '#15803D' } : { color: '#991B1B' }]}>
+                    {t(due.status)}
+                  </Text>
                 </View>
-            </Modal>
+              </View>
+
+              <View style={styles.amountRow}>
+                <Text style={styles.amountLabel}>{t('Total Due:')}</Text>
+                <Text style={styles.amountVal}>₹{formatLocaleNumber(due.amountPaise / 100)}</Text>
+              </View>
+
+              {isPaid ? (<View style={styles.receiptBox}>
+                  <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>{t('Receipt Number:')}</Text>
+                    <Text style={styles.receiptVal}>{due.receiptNumber}</Text>
+                  </View>
+                  <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>{t('Paid At:')}</Text>
+                    <Text style={styles.receiptVal}>
+                      {due.paidAt ? formatLocaleDate(due.paidAt) : t('Paid')} ({translateIfKnown(`paymentMode.${due.paymentMode}`, due.paymentMode)})
+                    </Text>
+                  </View>
+                  <TouchableOpacity style={styles.downloadReceiptBtn} onPress={() => setReceiptDue(due)}>
+                    <MaterialCommunityIcons name="receipt" size={16} color="#1E3A8A"/>
+                    <Text style={styles.downloadReceiptText}>{t('View Official Receipt')}</Text>
+                  </TouchableOpacity>
+                </View>) : (<TouchableOpacity style={styles.payBtn} onPress={() => handlePayInApp(due)} disabled={isPaying}>
+                  {isPaying ? (<ActivityIndicator color="#FFFFFF"/>) : (<>
+                      <MaterialCommunityIcons name="shield-check" size={18} color="#FFFFFF"/>
+                      <Text style={styles.payBtnText}>
+                        {t('Pay ₹{{amount}} (UPI / Cards)', { amount: formatLocaleNumber(due.amountPaise / 100) })}
+                      </Text>
+                    </>)}
+                </TouchableOpacity>)}
+            </View>);
+        })) : (<View style={styles.emptyCard}>
+          <MaterialCommunityIcons name="check-all" size={48} color="#16A34A"/>
+          <Text style={styles.emptyText}>{t('All dues are clear! No pending payments.')}</Text>
+        </View>)}
+
+      <Modal visible={!!receiptDue} transparent animationType="fade">
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t('Official Payment Receipt')}</Text>
+              <TouchableOpacity onPress={() => setReceiptDue(null)}>
+                <MaterialCommunityIcons name="close" size={24} color="#64748B"/>
+              </TouchableOpacity>
+            </View>
+            {receiptDue ? (<View style={styles.modalBody}>
+                <View style={styles.receiptBanner}>
+                  <MaterialCommunityIcons name="check-decagram" size={28} color="#16A34A"/>
+                  <Text style={styles.receiptBannerText}>₹{formatLocaleNumber(receiptDue.amountPaise / 100)} {t('PAID')}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                  <Text style={styles.receiptLabel}>{t('Society')}</Text>
+                  <Text style={styles.receiptVal}>{t('Green Valley Apartments')}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                  <Text style={styles.receiptLabel}>{t('Receipt Number:')}</Text>
+                  <Text style={styles.receiptVal}>{receiptDue.receiptNumber || '-'}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                  <Text style={styles.receiptLabel}>{t('Flat')}</Text>
+                  <Text style={styles.receiptVal}>{receiptDue.flatCode}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                  <Text style={styles.receiptLabel}>{t('Billing Month')}</Text>
+                  <Text style={styles.receiptVal}>{receiptDue.billingMonth}</Text>
+                </View>
+                <View style={styles.receiptRow}>
+                  <Text style={styles.receiptLabel}>{t('Paid At:')}</Text>
+                  <Text style={styles.receiptVal}>
+                    {receiptDue.paidAt ? formatLocaleDate(receiptDue.paidAt) : t('Paid')} ({translateIfKnown(`paymentMode.${receiptDue.paymentMode || 'IN_APP'}`, receiptDue.paymentMode || 'IN_APP')})
+                  </Text>
+                </View>
+              </View>) : null}
+          </View>
         </View>
-    );
+      </Modal>
+    </ScrollView>);
 }
-
 const styles = StyleSheet.create({
-    screen: { flex: 1, backgroundColor: '#F1F5F9' },
-    scroll: { flex: 1 },
-    content: { padding: 16, paddingBottom: 40 },
-    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
-
-    heroCard: {
-        backgroundColor: '#1E3A8A',
-        borderRadius: 18,
-        padding: 20,
-        gap: 16,
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.12,
-        shadowRadius: 12,
-        elevation: 4,
-    },
-    heroTopRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        gap: 12,
-        flexWrap: 'wrap',
-    },
-    heroTextWrap: { flex: 1, minWidth: 220, gap: 4 },
-    heroEyebrow: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#BFDBFE',
-        letterSpacing: 0.8,
-    },
-    heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
-    heroSub: { fontSize: 13, color: '#DBEAFE', lineHeight: 19 },
-    refreshBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: '#FFFFFF',
-        paddingHorizontal: 14,
-        paddingVertical: 9,
-        borderRadius: 10,
-    },
-    refreshBtnText: { color: '#1E3A8A', fontWeight: '700', fontSize: 13 },
-
-    kpiRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-    kpiTile: {
-        flex: 1,
-        minWidth: 140,
-        backgroundColor: 'rgba(255,255,255,0.14)',
-        borderRadius: 12,
-        padding: 12,
-        gap: 2,
-    },
-    kpiLabel: { fontSize: 12, color: '#DBEAFE', fontWeight: '600' },
-    kpiValue: { fontSize: 20, color: '#FFFFFF', fontWeight: '800' },
-
-    filterBar: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-    filterPill: {
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#CBD5E1',
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 999,
-    },
-    filterPillActive: {
-        backgroundColor: '#1E3A8A',
-        borderColor: '#1E3A8A',
-    },
-    filterPillText: { fontSize: 13, fontWeight: '700', color: '#475569' },
-    filterPillTextActive: { color: '#FFFFFF' },
-
-    loadingCard: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        padding: 36,
-        alignItems: 'center',
-        gap: 10,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-    },
-    loadingText: { fontSize: 13, color: '#64748B', fontWeight: '600' },
-
-    emptyCard: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        padding: 36,
-        alignItems: 'center',
-        gap: 8,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-    },
-    emptyIconWrap: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: '#EFF6FF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 4,
-    },
-    emptyTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-    emptySub: { fontSize: 13, color: '#64748B', textAlign: 'center', maxWidth: 360 },
-
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    content: { padding: 16 },
+    title: { fontSize: 20, fontWeight: '800', color: '#1E293B' },
+    subtitle: { fontSize: 13, color: '#64748B', marginTop: 4, marginBottom: 16 },
     card: {
-        flexGrow: 1,
-        flexBasis: 360,
-        minWidth: 280,
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: 16,
-        gap: 12,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        borderLeftWidth: 4,
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 6,
-        elevation: 1,
+        marginBottom: 14,
+        borderWidth: 1.5,
     },
-    cardPaid: { borderLeftColor: '#16A34A' },
-    cardPending: { borderLeftColor: '#D97706' },
-
-    cardHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 10,
-    },
-    cardTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-    monthIconWrap: {
-        width: 38,
-        height: 38,
-        borderRadius: 10,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    monthIconPaid: { backgroundColor: '#DCFCE7' },
-    monthIconPending: { backgroundColor: '#FEF3C7' },
-    cardTitleText: { flex: 1 },
-    monthLabel: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-    flatSub: { fontSize: 12, color: '#64748B', marginTop: 1 },
-
-    badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+    cardDue: { borderColor: '#FDE68A' },
+    cardPaid: { borderColor: '#BBF7D0' },
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    monthTitle: { fontSize: 18, fontWeight: '800', color: '#1E293B' },
+    flatCode: { fontSize: 13, color: '#64748B', marginTop: 2 },
+    statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+    badgeDue: { backgroundColor: '#FEF3C7' },
     badgePaid: { backgroundColor: '#DCFCE7' },
-    badgePending: { backgroundColor: '#FEF3C7' },
-    badgeText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-    badgeTextPaid: { color: '#15803D' },
-    badgeTextPending: { color: '#B45309' },
-
-    amountStrip: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
+    statusText: { fontSize: 12, fontWeight: '800' },
+    amountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
+    amountLabel: { fontSize: 14, color: '#475569' },
+    amountVal: { fontSize: 24, fontWeight: '900', color: '#0F172A' },
+    receiptBox: {
         backgroundColor: '#F8FAFC',
         borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
+        padding: 12,
+        marginTop: 12,
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    amountCaption: { fontSize: 13, fontWeight: '600', color: '#475569' },
-    amountVal: { fontSize: 20, fontWeight: '800', color: '#0F172A' },
-
-    receiptMetaBox: { gap: 8 },
-    metaRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 10,
-    },
-    metaLabel: { fontSize: 12, color: '#64748B', fontWeight: '600' },
-    metaVal: { fontSize: 12, color: '#0F172A', fontWeight: '700', flexShrink: 1, textAlign: 'right' },
-
-    receiptBtn: {
-        marginTop: 4,
+    receiptRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+    receiptLabel: { fontSize: 12, color: '#64748B' },
+    receiptVal: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
+    downloadReceiptBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
         backgroundColor: '#EFF6FF',
+        borderRadius: 8,
+        paddingVertical: 8,
+        marginTop: 8,
         borderWidth: 1,
         borderColor: '#BFDBFE',
-        paddingVertical: 10,
-        borderRadius: 10,
     },
-    receiptBtnText: { color: '#1E3A8A', fontWeight: '700', fontSize: 13 },
-
-    pendingBox: { gap: 10 },
-    pendingHint: { fontSize: 12, color: '#64748B', lineHeight: 17 },
+    downloadReceiptText: { fontSize: 12, fontWeight: '700', color: '#1E3A8A' },
     payBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
         backgroundColor: '#1E3A8A',
-        paddingVertical: 12,
-        borderRadius: 10,
+        borderRadius: 12,
+        paddingVertical: 14,
+        marginTop: 14,
     },
-    payBtnDisabled: { opacity: 0.65 },
-    payBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
-
-    modalBg: {
-        flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.55)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 20,
-    },
-    modalCard: {
-        width: '100%',
-        maxWidth: 440,
+    payBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+    emptyCard: {
         backgroundColor: '#FFFFFF',
-        borderRadius: 20,
-        padding: 24,
-        gap: 16,
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.2,
-        shadowRadius: 20,
-        elevation: 8,
-    },
-    modalTopBadge: { alignItems: 'center', gap: 4 },
-    modalTitle: { fontSize: 19, fontWeight: '800', color: '#0F172A', marginTop: 4 },
-    modalSub: { fontSize: 12, color: '#64748B', fontWeight: '600' },
-    modalDivider: { height: 1, backgroundColor: '#E2E8F0' },
-    modalRows: { gap: 10 },
-    modalRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
+        borderRadius: 16,
+        padding: 32,
         alignItems: 'center',
-        gap: 12,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        marginTop: 20,
     },
-    modalLabel: { fontSize: 13, color: '#64748B', fontWeight: '600' },
-    modalValue: { fontSize: 13, color: '#0F172A', fontWeight: '700', textAlign: 'right', flexShrink: 1 },
-    modalAmountValue: { fontSize: 16, color: '#15803D', fontWeight: '800' },
-    closeBtn: {
-        backgroundColor: '#1E3A8A',
-        paddingVertical: 12,
-        borderRadius: 10,
-        alignItems: 'center',
-        marginTop: 4,
-    },
-    closeBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
-    pressed: { opacity: 0.85 },
+    emptyText: { marginTop: 12, fontSize: 15, fontWeight: '700', color: '#15803D' },
+    modalBg: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+    modalCard: { width: '100%', maxWidth: 420, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20 },
+    modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+    modalTitle: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
+    modalBody: { gap: 10 },
+    receiptBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#DCFCE7', padding: 12, borderRadius: 12, marginBottom: 6 },
+    receiptBannerText: { fontSize: 18, fontWeight: '900', color: '#15803D' },
 });

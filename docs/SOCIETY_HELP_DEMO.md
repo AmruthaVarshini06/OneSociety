@@ -90,6 +90,9 @@
    - When incoming guests exceed 115% of estimate (e.g. 26 guests arrive for 20 estimate), system sends headcount alert to guard and host.
 4. **Event Presence Rule**:
    - Active event running at a flat automatically sets flat presence as "Someone is at home".
+5. **Security Operations Events**:
+   - Event categories include gate and access duties, patrol schedules, emergency drills, visitor-management briefings, shift handovers, incident reviews, fire-safety inspections, and security-focused resident meetings.
+   - Guards see these tagged as **Security Duty**, alongside visitor-impacting community events needed for gate planning. The Supabase demo seed includes a visitor-management briefing and fire-safety inspection.
 
 ---
 

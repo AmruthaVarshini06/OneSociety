@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getPresidentReports, getComplaintsFeed, getPresidentDashboard } from '../../../../src/services/complaints';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../../src/i18n';
 
 const formatCategoryLabel = (raw) => {
     const str = String(raw || 'General').trim();
@@ -39,7 +40,6 @@ const getCategoryVisual = (cat, index) => {
     ];
     return fallbacks[index % fallbacks.length];
 };
-
 export default function ComplaintsReportsScreen() {
     const { t } = useTranslation();
     const accessToken = useAuthStore((s) => s.accessToken);

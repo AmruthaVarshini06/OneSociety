@@ -20,18 +20,18 @@ const CATEGORY_FILTERS = [
     { key: 'RENTALS', label: 'Rentals' },
 ];
 
-function formatRelativeTime(dateStr) {
+function formatRelativeTime(dateStr, t) {
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60_000);
     if (mins < 1)
-        return 'Just now';
+        return t('Just now');
     if (mins < 60)
-        return `${mins}m ago`;
+        return t('{{count}}m ago', { count: mins });
     const hours = Math.floor(mins / 60);
     if (hours < 24)
-        return `${hours}h ago`;
+        return t('{{count}}h ago', { count: hours });
     const days = Math.floor(hours / 24);
-    return `${days}d ago`;
+    return t('{{count}}d ago', { count: days });
 }
 
 function getDateGroupLabel(dateStr) {
@@ -217,7 +217,6 @@ export default function NotificationsScreen() {
                 </TouchableOpacity>
               </View>
             )}
-
             {!isError && groupedSections.length === 0 ? (
               <View style={styles.stateCard}>
                 <View style={styles.emptyIconCircle}>
@@ -264,7 +263,7 @@ export default function NotificationsScreen() {
                                 </TranslatedText>
                                 <View style={styles.timeRow}>
                                   {!notif.isRead && <View style={styles.unreadDot}/>}
-                                  <Text style={styles.timeText}>{formatRelativeTime(notif.createdAt)}</Text>
+                                  <Text style={styles.timeText}>{formatRelativeTime(notif.createdAt, t)}</Text>
                                 </View>
                               </View>
 

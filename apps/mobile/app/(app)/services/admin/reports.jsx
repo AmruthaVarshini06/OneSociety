@@ -4,6 +4,7 @@ import { Card, Text, Chip, SegmentedButtons, ActivityIndicator } from 'react-nat
 import { useQuery } from '@tanstack/react-query';
 import { getAdminReports } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, translateServiceCategory, translateServiceOption } from '../../../../src/i18n';
 export default function AdminReportsScreen() {
     const { t } = useTranslation();
     const [tab, setTab] = useState('ACTIVE');
@@ -47,13 +48,13 @@ export default function AdminReportsScreen() {
                   <Text variant="titleMedium" style={{ fontWeight: '700', color: '#1565C0' }}>
                     {t('Flat {{flatCode}}', { flatCode: ag.seekerFlatCode })}
                   </Text>
-                  <Chip compact style={{ backgroundColor: '#E8F5E9' }}>{ag.workType}</Chip>
+                  <Chip compact style={{ backgroundColor: '#E8F5E9' }}>{translateServiceOption(ag.workType)}</Chip>
                 </View>
                 <Text variant="bodyMedium">
-                  {t('Provider: {{name}} ({{cat}})', { name: ag.providerProfileId?.name || t('Provider'), cat: ag.categorySlug })}
+                  {t('Provider: {{name}} ({{cat}})', { name: ag.providerProfileId?.name || t('Provider'), cat: translateServiceCategory(ag.categorySlug) })}
                 </Text>
                 <Text variant="labelMedium" style={{ color: '#2E7D32', fontWeight: '700' }}>
-                  ₹{(ag.pricePaise / 100).toFixed(0)} / {ag.billingUnit?.toLowerCase()}
+                  ₹{(ag.pricePaise / 100).toFixed(0)} / {translateServiceOption(ag.billingUnit)}
                 </Text>
               </Card.Content>
             </Card>))}
@@ -76,7 +77,7 @@ export default function AdminReportsScreen() {
                   <Chip compact style={{ backgroundColor: '#FFCDD2' }}>{t('OVERDUE')}</Chip>
                 </View>
                 <Text variant="bodySmall">
-                  {t('Window Ended: {{date}}', { date: new Date(p.windowEnd).toLocaleDateString() })}
+                  {t('Window Ended: {{date}}', { date: formatLocaleDate(p.windowEnd) })}
                 </Text>
                 <Text variant="labelSmall" style={{ color: '#D32F2F', marginTop: 4 }}>
                   {t('⚠️ Reminder sent to resident. Society intervention may be initiated.')}
@@ -91,7 +92,7 @@ export default function AdminReportsScreen() {
               <Card.Content style={{ gap: 6 }}>
                 <View style={styles.row}>
                   <Text variant="titleMedium" style={{ fontWeight: '700', textTransform: 'capitalize' }}>
-                    {cat._id?.replace('-', ' ')}
+                    {translateServiceCategory(cat._id)}
                   </Text>
                   <Chip compact style={{ backgroundColor: '#E0F2F1' }}>
                     {t('{{count}} Verified Providers', { count: cat.count })}

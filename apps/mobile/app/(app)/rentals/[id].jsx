@@ -7,7 +7,8 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
-import { getRentalItem, toggleItemAvailability, deleteRentalItem } from '../../../src/services/rentals';
+import { getRentalItem, toggleItemAvailability, deleteRentalItem, escalateRentalItem } from '../../../src/services/rentals';
+import { translateIfKnown } from '../../../src/i18n';
 import { getRatingsForItem } from '../../../src/services/rental-ratings';
 import apiClient from '../../../src/api/client';
 

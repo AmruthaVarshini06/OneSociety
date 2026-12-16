@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { StyleSheet, View, FlatList, KeyboardAvoidingView, Platform, Alert, Modal, TouchableOpacity, ScrollView } from 'react-native';
 import { Card, Text, Button, TextInput, Chip, IconButton } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,8 +6,18 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMessages, sendMessage, sendPriceOffer, respondToPriceOffer } from '../../../../src/services/service-hub-chat';
 import { getRequest } from '../../../../src/services/service-hub-requests';
+import { getSocket, joinRoom, leaveRoom } from '../../../../src/services/socket';
+import { translateText } from '../../../../src/services/translate';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleTime, translateServiceOption } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
+
+const VOICE_LANGS = [
+    { code: 'en', label: 'EN', speechLang: 'en-IN' },
+    { code: 'hi', label: 'हिन्दी', speechLang: 'hi-IN' },
+    { code: 'te', label: 'తెలుగు', speechLang: 'te-IN' },
+];
 const BILLING_UNITS = [
     { value: 'HOURLY', label: '/hr' },
     { value: 'DAILY', label: '/day' },
@@ -20,12 +30,18 @@ const PAYMENT_WINDOWS = [
     { value: 'MONTHLY_DATE_RANGE', label: '1-5th' },
 ];
 export default function ServiceChatScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { requestId } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
     const currentUser = useAuthStore((s) => s.user);
     const [text, setText] = useState('');
+    const [voiceLang, setVoiceLang] = useState(() => {
+        const cur = String(i18n.language || 'en').slice(0, 2).toLowerCase();
+        return ['en', 'hi', 'te'].includes(cur) ? cur : 'en';
+    });
+    const [isListening, setIsListening] = useState(false);
+    const recognitionRef = useRef(null);
     const [offerDialogVisible, setOfferDialogVisible] = useState(false);
     const [offerAmountRs, setOfferAmountRs] = useState('500');
     const [billingUnit, setBillingUnit] = useState('FIXED');
@@ -51,6 +67,28 @@ export default function ServiceChatScreen() {
         enabled: !!requestId,
         refetchInterval: 5000,
     });
+    useEffect(() => {
+        if (!requestId)
+            return undefined;
+        try {
+            const room = `chat:${requestId}`;
+            joinRoom(room);
+            const s = getSocket();
+            const onNewMsg = (msg) => {
+                if (msg?.requestId?.toString() === String(requestId)) {
+                    refetch();
+                }
+            };
+            s.on('service:chat:message', onNewMsg);
+            return () => {
+                s.off('service:chat:message', onNewMsg);
+                leaveRoom(room);
+            };
+        }
+        catch {
+            return undefined;
+        }
+    }, [requestId, refetch]);
     const sendMsgMutation = useMutation({
         mutationFn: async () => {
             if (!text.trim())
@@ -62,7 +100,7 @@ export default function ServiceChatScreen() {
             refetch();
         },
         onError: (err) => {
-            Alert.alert(t('Failed to send'), err.response?.data?.message || err.response?.data?.error || err.message || t('Unable to send message.'));
+            Alert.alert(t('Message Failed'), err.response?.data?.message || err.message || t('Could not send message'));
         },
     });
     const sendOfferMutation = useMutation({
@@ -89,9 +127,6 @@ export default function ServiceChatScreen() {
             setOfferDialogVisible(false);
             refetch();
         },
-        onError: (err) => {
-            Alert.alert(t('Failed to send offer'), err.response?.data?.message || err.response?.data?.error || err.message || t('Unable to send offer.'));
-        },
     });
     const respondOfferMutation = useMutation({
         mutationFn: async ({ offerId, action }) => {
@@ -106,11 +141,47 @@ export default function ServiceChatScreen() {
         },
     });
     const isAgreementLocked = request?.status === 'AGREED' || request?.status === 'ACTIVE';
-    const unitLabel = BILLING_UNITS.find((u) => u.value === billingUnit)?.label || billingUnit;
+    const unitLabel = t(BILLING_UNITS.find((u) => u.value === billingUnit)?.label || billingUnit);
+    const handleVoiceInput = () => {
+        if (Platform.OS !== 'web' || typeof window === 'undefined') {
+            Alert.alert(t('Voice Input'), t('Voice-to-text is supported on web browsers with microphone access.'));
+            return;
+        }
+        const SpeechRec = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+        if (!SpeechRec) {
+            Alert.alert(t('Not Supported'), t('Your browser does not support Speech Recognition. Please use Chrome or Edge.'));
+            return;
+        }
+        if (isListening && recognitionRef.current) {
+            recognitionRef.current.stop();
+            setIsListening(false);
+            return;
+        }
+        const rec = new SpeechRec();
+        const langObj = VOICE_LANGS.find((l) => l.code === voiceLang) || VOICE_LANGS[0];
+        rec.lang = langObj.speechLang;
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        rec.onstart = () => setIsListening(true);
+        rec.onend = () => setIsListening(false);
+        rec.onerror = (event) => {
+            setIsListening(false);
+            Alert.alert(t('Voice Error'), event.error || t('Could not recognize speech'));
+        };
+        rec.onresult = async (event) => {
+            const transcript = event.results?.[0]?.[0]?.transcript || '';
+            if (!transcript.trim())
+                return;
+            const converted = await translateText(transcript.trim(), voiceLang);
+            setText((prev) => (prev ? `${prev} ${converted}` : converted));
+        };
+        recognitionRef.current = rec;
+        rec.start();
+    };
     const renderItem = ({ item }) => {
         if (item.type === 'SYSTEM') {
             return (<View style={styles.systemMsgWrap}>
-          <Text variant="labelSmall" style={styles.systemMsgText}>{item.text}</Text>
+          <TranslatedText variant="labelSmall" style={styles.systemMsgText}>{item.text}</TranslatedText>
         </View>);
         }
         const isMe = (item.senderId || item.sender_id)?.toString() === currentUser?.userId;
@@ -123,7 +194,7 @@ export default function ServiceChatScreen() {
             <Card.Content style={{ gap: 8 }}>
               <View style={styles.offerHeader}>
                 <Chip icon="tag" style={{ backgroundColor: '#DCFCE7' }} textStyle={{ color: '#15803D', fontWeight: '800' }}>
-                  {t('Price Offer: ₹{{amount}} / {{unit}}', { amount: amountRs, unit: offer.billingUnit?.toLowerCase() })}
+                  {t('Price Offer: ₹{{amount}} / {{unit}}', { amount: amountRs, unit: translateServiceOption(offer.billingUnit) })}
                 </Chip>
                 <Chip compact style={{ backgroundColor: offer.status === 'ACCEPTED' ? '#DCFCE7' : '#F1F5F9' }} textStyle={{ fontWeight: '700', fontSize: 11 }}>
                   {t(offer.status)}
@@ -157,7 +228,7 @@ export default function ServiceChatScreen() {
         return (<View style={[styles.msgBubble, isMe ? styles.myBubble : styles.theirBubble]}>
         <Text style={[styles.msgText, isMe ? styles.myText : styles.theirText]}>{item.text}</Text>
         <Text style={[styles.timeText, isMe ? styles.myTimeText : styles.theirTimeText]}>
-          {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {formatLocaleTime(item.createdAt, { hour: '2-digit', minute: '2-digit' })}
         </Text>
       </View>);
     };
@@ -180,6 +251,26 @@ export default function ServiceChatScreen() {
           <Text variant="labelSmall" style={{ color: '#1E3A8A', flex: 1 }}>
             {t('📞 Phone numbers unlocked for negotiation. Be polite and agree on scope & payment timing.')}
           </Text>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {VOICE_LANGS.map((l) => (
+              <TouchableOpacity
+                key={l.code}
+                onPress={() => setVoiceLang(l.code)}
+                style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 10,
+                    backgroundColor: voiceLang === l.code ? '#1E3A8A' : '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#93C5FD',
+                }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '800', color: voiceLang === l.code ? '#FFFFFF' : '#1E3A8A' }}>
+                  {l.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
 
         <FlatList ref={flatListRef} data={messages} keyExtractor={(item, idx) => item.id || item._id || String(idx)} renderItem={renderItem} contentContainerStyle={[styles.listContent, messages.length === 0 && { flex: 1, justifyContent: 'center' }]} ListEmptyComponent={<View style={styles.emptyWrap}>
@@ -194,7 +285,16 @@ export default function ServiceChatScreen() {
             <Text style={styles.offerPillText}>{t('Offer')}</Text>
           </TouchableOpacity>
 
-          <TextInput value={text} onChangeText={setText} placeholder={t('Type message...')} style={styles.input} mode="outlined" dense outlineStyle={{ borderRadius: 22 }} onSubmitEditing={() => sendMsgMutation.mutate()}/>
+          <IconButton
+            icon={isListening ? 'microphone-off' : 'microphone'}
+            mode="contained-tonal"
+            containerColor={isListening ? '#FEE2E2' : '#EFF6FF'}
+            iconColor={isListening ? '#DC2626' : '#1E3A8A'}
+            size={20}
+            onPress={handleVoiceInput}
+          />
+
+          <TextInput value={text} onChangeText={setText} placeholder={isListening ? t('Listening...') : t('Type or speak...')} style={styles.input} mode="outlined" dense outlineStyle={{ borderRadius: 22 }} onSubmitEditing={() => sendMsgMutation.mutate()}/>
 
           <IconButton icon="send" mode="contained" containerColor="#1E3A8A" iconColor="#FFFFFF" size={20} onPress={() => sendMsgMutation.mutate()} disabled={!text.trim() || sendMsgMutation.isPending}/>
         </View>
@@ -255,7 +355,7 @@ export default function ServiceChatScreen() {
                 <View style={styles.previewBox}>
                   <MaterialCommunityIcons name="information-outline" size={16} color="#1E40AF"/>
                   <Text style={styles.previewText}>
-                    {t('Offering ₹{{amount}} / {{unit}} • {{notice}}d notice', { amount: offerAmountRs || '0', unit: t(unitLabel), notice: noticePeriod || '7' })}
+                    {t('Offering ₹{{amount}} / {{unit}} • {{notice}}d notice', { amount: offerAmountRs || '0', unit: unitLabel, notice: noticePeriod || '7' })}
                   </Text>
                 </View>
               </View>

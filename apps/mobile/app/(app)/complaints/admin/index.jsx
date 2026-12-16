@@ -152,7 +152,7 @@ export default function PresidentComplaintsCenter() {
                 <View style={styles.heroCard}>
                     <View style={styles.heroTopRow}>
                         <View style={styles.heroTextCol}>
-                            <Text style={styles.heroEyebrow}>{t('FACILITY REPAIRS • PRESIDENT CONTROL')}</Text>
+                            <Text style={styles.heroEyebrow}>{t('FACILITY REPAIRS â€¢ PRESIDENT CONTROL')}</Text>
                             <Text style={styles.heroTitle}>{t('Complaints Queue')}</Text>
                             <Text style={styles.heroSub}>
                                 {t('Prioritize resident issue clusters, assign vendors, and monitor repair SLAs.')}

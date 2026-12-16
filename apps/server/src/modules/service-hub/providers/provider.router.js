@@ -53,6 +53,70 @@ router.get('/', auth_1.authenticate, async (req, res) => {
     });
     res.json(providers);
 });
+router.get('/my-offerings', auth_1.authenticate, async (req, res) => {
+    const offerings = await svc.listMyOfferings(req.user.userId);
+    res.json(offerings);
+});
+router.post('/offerings', auth_1.authenticate, async (req, res) => {
+    const { userId, societyId, role } = req.user;
+    if (!['resident', 'provider_internal', 'president'].includes(role)) {
+        return res.status(403).json({ message: 'Only residents can offer resident services' });
+    }
+    const offering = await svc.createOffering({
+        userId,
+        societyId,
+        ...req.body,
+    });
+    res.status(201).json(offering);
+});
+router.patch('/offerings/:id', auth_1.authenticate, async (req, res, next) => {
+    try {
+        const updated = await svc.updateOffering(req.params.id, req.user.userId, req.body);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
+});
+router.patch('/offerings/:id/toggle', auth_1.authenticate, async (req, res, next) => {
+    try {
+        const updated = await svc.toggleOfferingActive(req.params.id, req.user.userId, req.body?.isActive);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
+});
+router.delete('/offerings/:id', auth_1.authenticate, async (req, res, next) => {
+    try {
+        const result = await svc.deleteOffering(req.params.id, req.user.userId);
+        res.json(result);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
+});
+router.get('/me/dashboard', auth_1.authenticate, async (req, res) => {
+    const data = await svc.getExternalProviderDashboard(req.user.userId);
+    res.json(data);
+});
+router.patch('/me/availability', auth_1.authenticate, async (req, res, next) => {
+    try {
+        const updated = await svc.updateProviderAvailability(req.user.userId, req.body?.availability, req.body?.workingHours);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
+});
 router.get('/:id', auth_1.authenticate, async (req, res) => {
     const provider = await svc.getProviderById(req.params.id);
     if (!provider)

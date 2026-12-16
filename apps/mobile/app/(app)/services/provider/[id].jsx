@@ -8,6 +8,8 @@ import { getProvider } from '../../../../src/services/service-hub-providers';
 import { getProviderReviews } from '../../../../src/services/service-hub-reviews';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber, translateIfKnown, translateServiceOption } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 const DAYS_MAP = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default function ProviderProfileScreen() {
     const { t } = useTranslation();
@@ -42,26 +44,32 @@ export default function ProviderProfileScreen() {
     }
     const isNeighbour = (provider.providerType || provider.account_type) === 'INTERNAL';
     const isSelf = (provider.userId || provider.user_id)?.toString() === currentUser?.userId;
-    const typeLabel = provider.accountType || provider.account_type || 'Verified';
+    const rawTypeLabel = provider.accountType || provider.account_type || 'Verified';
+    const typeLabel = translateIfKnown(rawTypeLabel, t(rawTypeLabel));
     const initials = String(provider.name || 'SP').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
     const formatProviderRate = () => {
         if (provider.indicativeRate?.amountPaise) {
-            return `₹${Math.round(provider.indicativeRate.amountPaise / 100).toLocaleString('en-IN')} / ${(provider.indicativeRate.unit || 'mo').toLowerCase()}`;
+            const rawUnit = (provider.indicativeRate.unit || 'mo').toLowerCase();
+            return `₹${formatLocaleNumber(Math.round(provider.indicativeRate.amountPaise / 100))} / ${translateIfKnown(`rateUnit.${rawUnit}`, rawUnit)}`;
         }
         if (provider.monthlyRatePaise || provider.monthly_rate_paise) {
             const p = Number(provider.monthlyRatePaise || provider.monthly_rate_paise);
             if (p > 0)
-                return `₹${Math.round(p / 100).toLocaleString('en-IN')} / mo`;
+                return `₹${formatLocaleNumber(Math.round(p / 100))} / ${translateIfKnown('rateUnit.mo', 'mo')}`;
         }
         if (provider.dailyRatePaise || provider.daily_rate_paise) {
             const p = Number(provider.dailyRatePaise || provider.daily_rate_paise);
             if (p > 0)
-                return `₹${Math.round(p / 100).toLocaleString('en-IN')} / day`;
+                return `₹${formatLocaleNumber(Math.round(p / 100))} / ${translateIfKnown('rateUnit.day', 'day')}`;
         }
         return t('To be negotiated');
     };
     const workingDays = provider.availability?.daysOfWeek
-        ?.map((d) => t(DAYS_MAP[d]))
+        ?.map((d) => {
+        const dayKey = typeof d === 'number' ? DAYS_MAP[d] : (DAYS_MAP[d] || String(d));
+        return translateIfKnown(dayKey, t(dayKey));
+    })
+        .filter(Boolean)
         .join(', ') || t('Mon, Tue, Wed, Thu, Fri, Sat');
     const workingHours = provider.availability?.workingHours
         ? `${provider.availability.workingHours.from} - ${provider.availability.workingHours.to}`
@@ -114,7 +122,7 @@ export default function ProviderProfileScreen() {
             <Text variant="titleMedium" style={styles.sectionTitle}>{t('Services Offered')}</Text>
             <View style={styles.optionsWrap}>
               {provider.optionsOffered?.map((opt, i) => (<Chip key={i} style={styles.optionChip} textStyle={{ fontWeight: '700', color: '#0F766E' }} icon="check-circle">
-                  {opt}
+                  {translateServiceOption(opt)}
                 </Chip>))}
             </View>
           </Card.Content>
@@ -123,9 +131,11 @@ export default function ProviderProfileScreen() {
         <Card style={styles.card} mode="elevated">
           <Card.Content style={{ gap: 14 }}>
             <Text variant="titleMedium" style={styles.sectionTitle}>{t('About & Qualifications')}</Text>
-            <Text variant="bodyMedium" style={{ color: '#475569', lineHeight: 20 }}>
-              {provider.bio || t('Verified provider registered with the society skills marketplace.')}
-            </Text>
+            {provider.bio ? (<TranslatedText variant="bodyMedium" style={{ color: '#475569', lineHeight: 20 }}>
+                {provider.bio}
+              </TranslatedText>) : (<Text variant="bodyMedium" style={{ color: '#475569', lineHeight: 20 }}>
+                {t('Verified provider registered with the society skills marketplace.')}
+              </Text>)}
 
             <View style={styles.detailsGrid}>
               <View style={styles.detailItem}>
@@ -140,7 +150,7 @@ export default function ProviderProfileScreen() {
                 <MaterialCommunityIcons name="briefcase-outline" size={18} color="#1E3A8A"/>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.detailKey}>{t('Work Accepted:')}</Text>
-                  <Text style={styles.detailVal}>{provider.workTypesAccepted || t('Temporary & Permanent')}</Text>
+                  <Text style={styles.detailVal}>{provider.workTypesAccepted ? translateServiceOption(provider.workTypesAccepted) : t('Temporary & Permanent')}</Text>
                 </View>
               </View>
 
@@ -148,7 +158,11 @@ export default function ProviderProfileScreen() {
                 <MaterialCommunityIcons name="translate" size={18} color="#1E3A8A"/>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.detailKey}>{t('Languages:')}</Text>
-                  <Text style={styles.detailVal}>{provider.languages?.join(', ') || t('English, Hindi')}</Text>
+                  <Text style={styles.detailVal}>
+                    {Array.isArray(provider.languages) && provider.languages.length > 0
+            ? provider.languages.map((lang) => translateIfKnown(lang, translateServiceOption(lang))).join(', ')
+            : t('English, Hindi')}
+                  </Text>
                 </View>
               </View>
 
@@ -192,7 +206,7 @@ export default function ProviderProfileScreen() {
                       {r.reviewType === 'FINAL' ? t('Final Review') : t('Mid-Service Review')}
                     </Text>
                   </View>
-                  {r.comment && <Text variant="bodyMedium" style={{ marginTop: 4, color: '#334155' }}>{r.comment}</Text>}
+                  {r.comment && <TranslatedText variant="bodyMedium" style={{ marginTop: 4, color: '#334155' }}>{r.comment}</TranslatedText>}
                   <View style={styles.breakdownRow}>
                     {r.punctualityRating && <Text variant="labelSmall" style={styles.subScore}>{t('Punctuality: {{rating}}★', { rating: r.punctualityRating })}</Text>}
                     {r.qualityRating && <Text variant="labelSmall" style={styles.subScore}>{t('Quality: {{rating}}★', { rating: r.qualityRating })}</Text>}

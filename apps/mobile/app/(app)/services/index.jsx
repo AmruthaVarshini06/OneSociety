@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, RefreshControl } from 'react-native';
-import { Card, Text, Button, Chip, Searchbar, useTheme } from 'react-native-paper';
+import React, { useState, useRef } from 'react';
+import { StyleSheet, ScrollView, View, RefreshControl, Modal, TouchableOpacity } from 'react-native';
+import { Card, Text, Button, Chip, Searchbar, Badge, Divider } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { listCategories } from '../../../src/services/service-hub-admin';
+import { getProviderRequests } from '../../../src/services/service-hub-requests';
+import { getMyOfferings } from '../../../src/services/service-hub-providers';
+import { getNotifications, markNotificationRead, markAllNotificationsRead } from '../../../src/services/notifications';
 import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown, translateServiceOption } from '../../../src/i18n';
 const CATEGORY_ICONS = {
     'domestic-help': 'broom',
     'education-tutoring': 'school',
@@ -16,6 +19,11 @@ const CATEGORY_ICONS = {
     'plumber': 'pipe-wrench',
     'fitness-wellness': 'dumbbell',
     'beauty-care': 'content-cut',
+    'carpenter': 'hammer-screwdriver',
+    'ac-technician': 'air-conditioner',
+    'painter': 'format-paint',
+    'computer-repair': 'laptop',
+    'other': 'dots-horizontal-circle-outline',
 };
 const CATEGORY_COLORS = {
     'domestic-help': { bg: '#E0F2FE', fg: '#0284C7' },
@@ -26,95 +34,161 @@ const CATEGORY_COLORS = {
     'plumber': { bg: '#DBEAFE', fg: '#1D4ED8' },
     'fitness-wellness': { bg: '#DCFCE7', fg: '#15803D' },
     'beauty-care': { bg: '#FFE4E6', fg: '#E11D48' },
+    'carpenter': { bg: '#FFEDD5', fg: '#C2410C' },
+    'ac-technician': { bg: '#E0F2FE', fg: '#0369A1' },
+    'painter': { bg: '#FCE7F3', fg: '#BE185D' },
+    'computer-repair': { bg: '#EEF2FF', fg: '#4338CA' },
+    'other': { bg: '#F1F5F9', fg: '#475569' },
 };
 const DEFAULT_CATEGORIES = [
     {
         _id: '1',
         name: 'Domestic Help (Maids & Cooks)',
         slug: 'domestic-help',
-        description: 'Cleaning, utensils washing, daily cooking. Verified outsiders only.',
-        isDomesticHelp: true,
+        description: 'Cleaning, utensils washing, daily cooking by external pros & neighbours.',
+        supportsExternal: true,
         options: [{ name: 'Cleaning + Washing Utensils' }, { name: 'Cleaning + Washing + Cooking' }],
     },
     {
         _id: '2',
         name: 'Education & Tutoring',
         slug: 'education-tutoring',
-        description: 'School tuition, classes 11-12, coding & languages by neighbours & tutors.',
-        isDomesticHelp: false,
+        description: 'School tuition, classes 1-12, coding & languages by external tutors & neighbours.',
+        supportsExternal: true,
         options: [{ name: 'School Tuition (1-10)' }, { name: 'High Secondary (11-12)' }, { name: 'Coding' }, { name: 'Languages' }],
     },
     {
         _id: '3',
         name: 'Music & Dance',
         slug: 'music-dance',
-        description: 'Singing, guitar, keyboard, classical and western dance lessons.',
-        isDomesticHelp: false,
+        description: 'Singing, guitar, keyboard, classical and western dance by society residents.',
+        supportsExternal: false,
         options: [{ name: 'Singing' }, { name: 'Musical Instruments' }, { name: 'Classical Dance' }, { name: 'Western Dance' }],
-    },
-    {
-        _id: '4',
-        name: 'Home Repair & Maintenance',
-        slug: 'home-repair',
-        description: 'Electrician, plumber, carpenter, AC & home appliance servicing.',
-        isDomesticHelp: false,
-        options: [{ name: 'Electrician' }, { name: 'Plumber' }, { name: 'Carpenter' }, { name: 'AC & Appliance Repair' }],
     },
     {
         _id: '5',
         name: 'Fitness & Wellness',
         slug: 'fitness-wellness',
-        description: 'Yoga instructor, personal gym trainer, zumba for society members.',
-        isDomesticHelp: false,
+        description: 'Yoga instructor, personal gym trainer, zumba by society residents.',
+        supportsExternal: false,
         options: [{ name: 'Yoga Instructor' }, { name: 'Fitness Trainer' }, { name: 'Zumba Instructor' }],
     },
     {
         _id: '6',
         name: 'Beauty & Personal Care',
         slug: 'beauty-care',
-        description: 'Salon at home: beautician, makeup artist, mehendi, hair styling.',
-        isDomesticHelp: false,
+        description: 'Salon at home: beautician, makeup artist, mehendi, hair styling by residents.',
+        supportsExternal: false,
         options: [{ name: 'Beautician' }, { name: 'Makeup Artist' }, { name: 'Mehendi Artist' }, { name: 'Hair Stylist' }],
     },
 ];
 export default function ServiceHubHomeScreen() {
     const { t } = useTranslation();
     const router = useRouter();
-    const theme = useTheme();
     const user = useAuthStore((s) => s.user);
     const [search, setSearch] = useState('');
+    const [notifModalVisible, setNotifModalVisible] = useState(false);
+    const scrollRef = useRef(null);
     const { data: categories = DEFAULT_CATEGORIES, isLoading, refetch } = useQuery({
         queryKey: ['service-categories'],
+        queryFn: async () => DEFAULT_CATEGORIES,
+    });
+    const { data: incomingRequests = [] } = useQuery({
+        queryKey: ['provider-inbox-requests'],
         queryFn: async () => {
             try {
-                const res = await listCategories();
-                return res.data && res.data.length > 0 ? res.data : DEFAULT_CATEGORIES;
+                const res = await getProviderRequests();
+                return Array.isArray(res.data) ? res.data : [];
             }
             catch {
-                return DEFAULT_CATEGORIES;
+                return [];
+            }
+        },
+        refetchInterval: 10000,
+    });
+    const { data: myOfferings = [] } = useQuery({
+        queryKey: ['my-service-offerings'],
+        queryFn: async () => {
+            try {
+                const res = await getMyOfferings();
+                return Array.isArray(res.data) ? res.data : [];
+            }
+            catch {
+                return [];
             }
         },
     });
-    const filtered = categories.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()) ||
-        c.description?.toLowerCase().includes(search.toLowerCase()));
+    const { data: notifData, refetch: refetchNotifs } = useQuery({
+        queryKey: ['service-notifications'],
+        queryFn: async () => {
+            try {
+                const data = await getNotifications({ limit: 30 });
+                return Array.isArray(data?.notifications) ? data.notifications : (Array.isArray(data) ? data : []);
+            }
+            catch {
+                return [];
+            }
+        },
+        refetchInterval: 10000,
+    });
+    const notifications = (notifData || []).filter((n) => String(n.type || '').startsWith('SERVICE_'));
+    const unreadNotifCount = notifications.filter((n) => !n.isRead).length;
+    const pendingIncomingCount = incomingRequests.filter((r) => ['PENDING', 'REQUESTED'].includes(r.status)).length;
+    const normalizedSearch = search.trim().toLowerCase();
+    const filtered = categories.filter((c) => {
+        if (!normalizedSearch)
+            return true;
+        const localizedName = translateIfKnown(`services_hub.cat_${c.slug}_name`, c.name);
+        const localizedDesc = translateIfKnown(`services_hub.cat_${c.slug}_desc`, c.description || '');
+        const optionMatch = Array.isArray(c.options) && c.options.some((opt) => {
+            const rawOpt = String(opt?.name || '');
+            const localizedOpt = translateServiceOption(rawOpt);
+            return rawOpt.toLowerCase().includes(normalizedSearch) || localizedOpt.toLowerCase().includes(normalizedSearch);
+        });
+        return (String(c.name || '').toLowerCase().includes(normalizedSearch) ||
+            String(c.description || '').toLowerCase().includes(normalizedSearch) ||
+            String(localizedName || '').toLowerCase().includes(normalizedSearch) ||
+            String(localizedDesc || '').toLowerCase().includes(normalizedSearch) ||
+            optionMatch);
+    });
     const isProvider = user?.role === 'provider_internal' || user?.role === 'provider_external';
     const isPresident = user?.role === 'president';
-    return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
+    const hasResidentOfferings = myOfferings.length > 0 || incomingRequests.length > 0;
+    return (<>
+      <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => { refetch(); refetchNotifs(); }}/>}>
       <View style={styles.innerWrap}>
         <View style={styles.heroCard}>
-          <Text variant="headlineSmall" style={styles.title}>{t('services_hub.title', 'ServiceHub')}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text variant="headlineSmall" style={styles.title}>{t('services_hub.title', 'ServiceHub')}</Text>
+            <TouchableOpacity onPress={() => setNotifModalVisible(true)} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, gap: 6 }}>
+              <MaterialCommunityIcons name="bell-outline" size={18} color="#FFFFFF"/>
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>{t('Alerts')}</Text>
+              {unreadNotifCount > 0 && <Badge size={18} style={{ backgroundColor: '#EF4444' }}>{unreadNotifCount}</Badge>}
+            </TouchableOpacity>
+          </View>
           <Text variant="bodySmall" style={styles.subtitle}>
             {t('services_hub.subtitle', 'Skills Marketplace: Verified neighbours & trusted service professionals')}
           </Text>
           <View style={styles.actionsRow}>
-            <Button mode="contained" buttonColor="#2563EB" icon="calendar-check" style={styles.actionBtn} onPress={() => router.push('/(app)/services/my-services')}>
-              {t('services_hub.my_services', 'My Services')}
+            <Button mode="contained" buttonColor="#2563EB" icon="magnify" style={styles.actionBtn} onPress={() => scrollRef.current?.scrollTo({ y: 200, animated: true })}>
+              {t('Get a Service')}
             </Button>
-            {isProvider ? (<Button mode="contained-tonal" icon="briefcase" style={styles.actionBtn} onPress={() => router.push('/(app)/services/provider-portal')}>
-                {t('services_hub.provider_portal', 'Provider Portal')}
-              </Button>) : (<Button mode="outlined" textColor="#FFFFFF" style={[styles.actionBtn, { borderColor: 'rgba(255,255,255,0.45)' }]} icon="account-plus" onPress={() => router.push('/(app)/services/provider-portal/profile')}>
-                {t('services_hub.offer_skill', 'Offer a Skill')}
-              </Button>)}
+            {!isProvider && (
+              hasResidentOfferings ? (
+                <Button mode="contained" buttonColor="#15803D" icon="briefcase-check" style={styles.actionBtn} onPress={() => router.push('/(app)/services/provider-portal/profile')}>
+                  {pendingIncomingCount > 0 ? t('My Service ({{count}})', { count: pendingIncomingCount }) : t('My Service')}
+                </Button>
+              ) : (
+                <Button mode="outlined" textColor="#FFFFFF" style={[styles.actionBtn, { borderColor: 'rgba(255,255,255,0.45)' }]} icon="account-plus" onPress={() => router.push('/(app)/services/provider-portal/profile')}>
+                  {t('Offer a Service')}
+                </Button>
+              )
+            )}
+          </View>
+          <View style={styles.actionsRow}>
+            <Button mode="contained-tonal" icon="calendar-check" style={styles.actionBtn} onPress={() => router.push('/(app)/services/my-services')}>
+              {t('My Requests')}
+            </Button>
           </View>
         </View>
 
@@ -149,22 +223,22 @@ export default function ServiceHubHomeScreen() {
                       <MaterialCommunityIcons name={iconName} size={26} color={palette.fg}/>
                     </View>
                     <View style={styles.catTextWrap}>
-                      <Text variant="titleMedium" style={styles.catName}>{t(`services_hub.cat_${cat.slug}_name`, cat.name)}</Text>
-                      {cat.isDomesticHelp ? (<Chip compact textStyle={{ fontSize: 10, fontWeight: '700', color: '#B45309' }} style={styles.externalChip}>
-                          {t('services_hub.external_only', 'External Outsiders Only')}
+                      <Text variant="titleMedium" style={styles.catName}>{translateIfKnown(`services_hub.cat_${cat.slug}_name`, cat.name)}</Text>
+                      {cat.supportsExternal ? (<Chip compact textStyle={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }} style={styles.externalChip}>
+                          {t('External & Resident Providers')}
                         </Chip>) : (<Chip compact textStyle={{ fontSize: 10, fontWeight: '700', color: '#15803D' }} style={styles.neighbourChip}>
-                          {t('services_hub.neighbours_outsiders', 'Neighbours & Outsiders')}
+                          {t('Resident Only')}
                         </Chip>)}
                     </View>
                     <MaterialCommunityIcons name="chevron-right" size={22} color="#94A3B8"/>
                   </View>
                   <Text variant="bodySmall" style={styles.catDesc} numberOfLines={2}>
-                    {t(`services_hub.cat_${cat.slug}_desc`, cat.description)}
+                    {translateIfKnown(`services_hub.cat_${cat.slug}_desc`, cat.description)}
                   </Text>
                 </View>
                 {cat.options && (<View style={styles.optionsWrap}>
                     {cat.options.slice(0, 3).map((opt, idx) => (<Chip key={idx} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optChip}>
-                        {opt.name}
+                        {translateServiceOption(opt.name)}
                       </Chip>))}
                     {cat.options.length > 3 && (<Text variant="labelSmall" style={styles.moreText}>
                         +{cat.options.length - 3} {t('services_hub.more', 'more')}
@@ -175,7 +249,56 @@ export default function ServiceHubHomeScreen() {
         })}
         </View>
       </View>
-    </ScrollView>);
+    </ScrollView>
+    <Modal visible={notifModalVisible} transparent animationType="slide" onRequestClose={() => setNotifModalVisible(false)}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'flex-end' }}>
+        <View style={{ backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, maxHeight: '75%' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <Text variant="titleMedium" style={{ fontWeight: '800', color: '#0F172A' }}>{t('Service Notifications')}</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {unreadNotifCount > 0 && (
+                <Button compact onPress={async () => { await markAllNotificationsRead(); refetchNotifs(); }}>
+                  {t('Mark all read')}
+                </Button>
+              )}
+              <Button compact onPress={() => setNotifModalVisible(false)}>{t('Close')}</Button>
+            </View>
+          </View>
+          <Divider />
+          <ScrollView style={{ marginTop: 10 }}>
+            {notifications.length === 0 ? (
+              <Text style={{ textAlign: 'center', color: '#64748B', paddingVertical: 24 }}>{t('No service notifications yet.')}</Text>
+            ) : (
+              notifications.map((n) => (
+                <TouchableOpacity
+                  key={n.id}
+                  onPress={async () => {
+                    if (!n.isRead) {
+                      await markNotificationRead(n.id);
+                      refetchNotifs();
+                    }
+                    setNotifModalVisible(false);
+                    if (n.type === 'SERVICE_REQUEST_NEW' || n.type === 'SERVICE_REQUEST_CANCELLED') {
+                      router.push('/(app)/services/provider-portal/inbox');
+                    } else if (n.type === 'SERVICE_CHAT_MESSAGE' && n.referenceId) {
+                      router.push(`/(app)/services/chat/${n.referenceId}`);
+                    } else if (n.referenceId) {
+                      router.push(`/(app)/services/request/${n.referenceId}`);
+                    }
+                  }}
+                  style={{ padding: 12, borderRadius: 12, marginBottom: 8, backgroundColor: n.isRead ? '#F8FAFC' : '#EFF6FF', borderWidth: 1, borderColor: n.isRead ? '#E2E8F0' : '#BFDBFE' }}
+                >
+                  <Text style={{ fontWeight: '700', color: '#0F172A' }}>{n.title}</Text>
+                  <Text style={{ color: '#475569', fontSize: 13, marginTop: 2 }}>{n.body}</Text>
+                  <Text style={{ color: '#94A3B8', fontSize: 11, marginTop: 4 }}>{new Date(n.createdAt).toLocaleString()}</Text>
+                </TouchableOpacity>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  </>);
 }
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F1F5F9' },

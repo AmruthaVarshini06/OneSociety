@@ -8,16 +8,12 @@ export default function ServicesLayout() {
     const { from } = useGlobalSearchParams();
     const pathname = usePathname();
     const handleBack = (canGoBack) => {
-        if (from === 'home' && pathname === '/services/my-services') {
-            router.replace('/(app)/home');
-            return;
-        }
-        if (canGoBack) {
+        if (canGoBack || router.canGoBack()) {
             router.back();
             return;
         }
-        if (pathname.startsWith('/services/request/') && pathname !== '/services/request/new') {
-            router.replace('/(app)/services/my-services');
+        if (from === 'home' && pathname === '/services/my-services') {
+            router.replace('/(app)/home');
             return;
         }
         if (pathname !== '/services' && pathname.startsWith('/services/')) {
@@ -48,6 +44,11 @@ export default function ServicesLayout() {
       <Stack.Screen name="provider-portal/earnings" options={{ title: t('Earnings Tracker') }}/>
       <Stack.Screen name="provider-portal/profile" options={{ title: t('Provider Profile') }}/>
       <Stack.Screen name="provider-portal/reviews" options={{ title: t('Customer Reviews') }}/>
-      <Stack.Screen name="admin" options={{ headerShown: false }}/>
+      <Stack.Screen name="admin/index" options={{ title: t('ServiceHub Admin') }}/>
+      <Stack.Screen name="admin/verification-queue" options={{ title: t('Verification Queue') }}/>
+      <Stack.Screen name="admin/providers" options={{ title: t('All Providers') }}/>
+      <Stack.Screen name="admin/create-provider" options={{ title: t('Create External Account') }}/>
+      <Stack.Screen name="admin/complaints" options={{ title: t('Complaints Management') }}/>
+      <Stack.Screen name="admin/reports" options={{ title: t('Reports & Analytics') }}/>
     </Stack>);
 }

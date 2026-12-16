@@ -1,587 +1,330 @@
-import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Alert, TouchableOpacity, TextInput, Modal, Platform } from 'react-native';
-import { Text, ActivityIndicator } from 'react-native-paper';
+import React, { useState, useRef } from 'react';
+import { StyleSheet, ScrollView, View, Alert, Image, Platform, Modal } from 'react-native';
+import { Card, Text, Button, TextInput, SegmentedButtons, Dialog, Portal, Divider } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createExternalAccount } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
 
-const CATEGORY_PRESETS = [
-    { slug: 'domestic-help', label: 'Domestic Help', options: 'Cleaning + Washing Utensils, Cooking' },
-    { slug: 'home-repair', label: 'Home Repair', options: 'Plumbing, Electrical, Carpentry' },
-    { slug: 'electrician-&-appliance-repair', label: 'Electrician', options: 'Wiring, Fan & AC Repair' },
-    { slug: 'plumber-&-drain-cleaning', label: 'Plumber', options: 'Tap Repair, Pipe Leak, Drain Cleaning' },
-    { slug: 'cleaning-&-housekeeping', label: 'Cleaning', options: 'Deep Cleaning, Bathroom Sanitization' },
-];
-
-const generateOneTimePass = () => 'OnePass#' + Math.floor(1000 + Math.random() * 9000);
-
 export default function CreateExternalProviderScreen() {
     const { t } = useTranslation();
     const router = useRouter();
     const queryClient = useQueryClient();
+
+    // Personal Details
     const [name, setName] = useState('');
-    const [username, setUsername] = useState('');
     const [phone, setPhone] = useState('');
-    const [categorySlug, setCategorySlug] = useState('domestic-help');
-    const [optionsStr, setOptionsStr] = useState('');
-    const [accountType, setAccountType] = useState('TEMPORARY');
-    const [expiryDays, setExpiryDays] = useState('');
-    const [oneTimePass, setOneTimePass] = useState('');
+    const [email, setEmail] = useState('');
+    const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
+    const [gender, setGender] = useState('');
+    const [address, setAddress] = useState('');
+    const [emergencyContact, setEmergencyContact] = useState('');
+
+    // Service Details
+    const [serviceCategory, setServiceCategory] = useState('MAID');
+    const [experienceYears, setExperienceYears] = useState('2');
+    const [availableDays, setAvailableDays] = useState('Mon - Sat');
+    const [workingHours, setWorkingHours] = useState('08:00 - 18:00');
+    const [description, setDescription] = useState('');
+    // Maid specific
+    const [householdServices, setHouseholdServices] = useState('Cleaning, Utensils Washing, Cooking');
+    // Tutor specific
+    const [subjectsTaught, setSubjectsTaught] = useState('Mathematics, Science');
+    const [classesHandled, setClassesHandled] = useState('Classes 1 - 10');
+    const [qualifications, setQualifications] = useState('B.Sc / B.Ed');
+    const [sessionDuration, setSessionDuration] = useState('60 mins');
+
+    // Aadhaar Camera Photo
+    const [aadhaarPhotoUri, setAadhaarPhotoUri] = useState(null);
+    const [aadhaarBase64, setAadhaarBase64] = useState(null);
+    const [cameraOpen, setCameraOpen] = useState(false);
+    const [capturing, setCapturing] = useState(false);
+    const cameraRef = useRef(null);
+    const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+
+    // Login Credentials (unlocked)
+    const [username, setUsername] = useState('');
+    const [oneTimePass, setOneTimePass] = useState(() => 'OnePass#' + Math.floor(1000 + Math.random() * 9000));
+    const [errorMsg, setErrorMsg] = useState('');
     const [credentialsDialog, setCredentialsDialog] = useState(false);
     const [issuedCreds, setIssuedCreds] = useState(null);
-    const [copiedCreds, setCopiedCreds] = useState(false);
+
+    const handleOpenCamera = async () => {
+        try {
+            if (!cameraPermission?.granted) {
+                const perm = await requestCameraPermission();
+                if (!perm.granted) {
+                    Alert.alert(t('Permission Needed'), t('Camera permission is required to capture Aadhaar card.'));
+                    return;
+                }
+            }
+            setCameraOpen(true);
+        }
+        catch (err) {
+            Alert.alert(t('Camera Error'), err.message || t('Could not open camera'));
+        }
+    };
+
+    const handleSnapPhoto = async () => {
+        if (!cameraRef.current || capturing)
+            return;
+        try {
+            setCapturing(true);
+            const photo = await cameraRef.current.takePictureAsync({
+                base64: true,
+                quality: 0.75,
+            });
+            if (photo?.uri) {
+                setAadhaarPhotoUri(photo.uri);
+                setAadhaarBase64(photo.base64 ? `data:image/jpeg;base64,${photo.base64}` : photo.uri);
+                setCameraOpen(false);
+            }
+        }
+        catch (err) {
+            Alert.alert(t('Capture Failed'), err.message || t('Could not take photo'));
+        }
+        finally {
+            setCapturing(false);
+        }
+    };
+
+    const handlePickFromGallery = async () => {
+        try {
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                allowsEditing: true,
+                quality: 0.75,
+                base64: true,
+            });
+            if (result.canceled || !result.assets?.[0])
+                return;
+            const asset = result.assets[0];
+            setAadhaarPhotoUri(asset.uri);
+            setAadhaarBase64(asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri);
+        }
+        catch (err) {
+            Alert.alert(t('Upload Error'), err.message || t('Could not select photo'));
+        }
+    };
 
     const createMutation = useMutation({
         mutationFn: async () => {
-            const accessExpiresAt =
-                accountType === 'TEMPORARY'
-                    ? new Date(Date.now() + (parseInt(expiryDays, 10) || 30) * 86400000)
-                    : undefined;
-            const optionsOffered = optionsStr
-                .split(',')
-                .map((s) => s.trim())
-                .filter(Boolean);
+            setErrorMsg('');
+            if (!name.trim() || !phone.trim() || !username.trim() || !oneTimePass.trim()) {
+                throw new Error(t('Full name, phone number, username, and password are required.'));
+            }
+            if (username.trim().length < 3) {
+                throw new Error(t('Username must be at least 3 characters.'));
+            }
+            if (oneTimePass.trim().length < 6) {
+                throw new Error(t('Password must be at least 6 characters.'));
+            }
+            const serviceDetails = serviceCategory === 'MAID'
+                ? { householdServices, availableDays, workingHours, description }
+                : { subjectsTaught, classesHandled, qualifications, sessionDuration, availableDays, workingHours };
+
+            const documents = aadhaarPhotoUri
+                ? [{ docType: 'AADHAAR_PHOTO', title: 'Aadhaar Card Photo', fileUrl: aadhaarBase64 || aadhaarPhotoUri }]
+                : [];
+
             const res = await createExternalAccount({
                 name: name.trim(),
-                username: username.toLowerCase().trim(),
-                oneTimePassword: oneTimePass,
                 phone: phone.trim(),
-                categorySlug: categorySlug.trim(),
-                optionsOffered,
-                accountType,
-                accessExpiresAt,
+                email: email.trim() || undefined,
+                profilePhotoUrl: profilePhotoUrl.trim() || undefined,
+                gender: gender.trim() || undefined,
+                address: address.trim() || undefined,
+                emergencyContact: emergencyContact.trim() || undefined,
+                serviceCategory,
+                experienceYears: parseInt(experienceYears, 10) || 0,
+                availability: availableDays.trim(),
+                workingHours: workingHours.trim(),
+                description: description.trim(),
+                serviceDetails,
+                verificationStatus: 'VERIFIED',
+                documents,
+                username: username.toLowerCase().trim(),
+                oneTimePassword: oneTimePass.trim(),
             });
             return res.data;
         },
-        onSuccess: () => {
+        onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
             setIssuedCreds({
-                name: name.trim(),
-                username: username.toLowerCase().trim(),
-                oneTimePass,
+                username: data?.user?.username || username.toLowerCase().trim(),
+                oneTimePass: data?.initialPassword || oneTimePass,
+                category: serviceCategory,
             });
-            setCopiedCreds(false);
             setCredentialsDialog(true);
         },
         onError: (err) => {
-            Alert.alert(t('Account Creation Failed'), err.response?.data?.message || err.message);
+            const msg = err.response?.data?.message || err.response?.data?.error || err.message || t('Failed to create provider account');
+            setErrorMsg(msg);
+            Alert.alert(t('Creation Failed'), msg);
         },
     });
 
-    const canSubmit = Boolean(name.trim() && username.trim() && phone.trim() && oneTimePass.trim());
-
     return (
-        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-            <View style={styles.innerWrap}>
-                <View style={styles.heroCard}>
-                    <View style={styles.heroTopRow}>
-                        <View style={styles.heroTextCol}>
-                            <Text style={styles.heroEyebrow}>{t('SKILLS MARKETPLACE • ONBOARDING')}</Text>
-                            <Text style={styles.heroTitle}>{t('Create External Provider Account')}</Text>
-                            <Text style={styles.heroSub}>
-                                {t('Issue temporary or permanent portal credentials for external helpers and technicians.')}
-                            </Text>
-                        </View>
-                        <View style={styles.heroIconWrap}>
-                            <MaterialCommunityIcons name="account-plus-outline" size={26} color="#E0F2FE" />
-                        </View>
-                    </View>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.innerWrap}>
+          <Card style={styles.card} mode="elevated">
+            <Card.Title
+              title={t('Add External Service Provider')}
+              subtitle={t('Register a Maid or Tutor with separate provider login')}
+            />
+            <Card.Content style={{ gap: 14 }}>
+              <Text variant="titleSmall" style={styles.sectionHeader}>{t('1. Personal Details')}</Text>
+              <TextInput label={t('Full Name *')} value={name} onChangeText={setName} mode="outlined" placeholder={t('e.g. Lakshmi Devi')}/>
+              <View style={styles.row}>
+                <TextInput label={t('Phone Number *')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" mode="outlined" style={{ flex: 1, minWidth: 160 }}/>
+                <TextInput label={t('Email (Optional)')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" mode="outlined" style={{ flex: 1, minWidth: 160 }}/>
+              </View>
+              <View style={styles.row}>
+                <TextInput label={t('Gender (Optional)')} value={gender} onChangeText={setGender} mode="outlined" placeholder={t('Female / Male / Other')} style={{ flex: 1, minWidth: 140 }}/>
+                <TextInput label={t('Emergency Contact')} value={emergencyContact} onChangeText={setEmergencyContact} keyboardType="phone-pad" mode="outlined" style={{ flex: 1, minWidth: 160 }}/>
+              </View>
+              <TextInput label={t('Address')} value={address} onChangeText={setAddress} mode="outlined" multiline numberOfLines={2}/>
+              <TextInput label={t('Profile Photo URL (Optional)')} value={profilePhotoUrl} onChangeText={setProfilePhotoUrl} mode="outlined" autoCapitalize="none"/>
+
+              <Divider />
+              <Text variant="titleSmall" style={styles.sectionHeader}>{t('2. Service Details')}</Text>
+              <SegmentedButtons
+                value={serviceCategory}
+                onValueChange={(v) => setServiceCategory(v)}
+                buttons={[
+                  { value: 'MAID', label: t('Maid'), icon: 'broom' },
+                  { value: 'TUTOR', label: t('Tutor'), icon: 'school' },
+                ]}
+              />
+
+              {serviceCategory === 'MAID' ? (
+                <>
+                  <TextInput label={t('Household Services Offered')} value={householdServices} onChangeText={setHouseholdServices} mode="outlined"/>
+                  <TextInput label={t('Service Description')} value={description} onChangeText={setDescription} mode="outlined" multiline numberOfLines={2}/>
+                </>
+              ) : (
+                <>
+                  <TextInput label={t('Subjects Taught')} value={subjectsTaught} onChangeText={setSubjectsTaught} mode="outlined"/>
+                  <TextInput label={t('Classes / Grades Handled')} value={classesHandled} onChangeText={setClassesHandled} mode="outlined"/>
+                  <View style={styles.row}>
+                    <TextInput label={t('Qualifications')} value={qualifications} onChangeText={setQualifications} mode="outlined" style={{ flex: 1, minWidth: 150 }}/>
+                    <TextInput label={t('Session Duration')} value={sessionDuration} onChangeText={setSessionDuration} mode="outlined" style={{ flex: 1, minWidth: 140 }}/>
+                  </View>
+                </>
+              )}
+
+              <View style={styles.row}>
+                <TextInput label={t('Experience (Years)')} value={experienceYears} onChangeText={setExperienceYears} keyboardType="numeric" mode="outlined" style={{ flex: 1, minWidth: 130 }}/>
+                <TextInput label={t('Available Days')} value={availableDays} onChangeText={setAvailableDays} mode="outlined" style={{ flex: 1, minWidth: 160 }}/>
+              </View>
+              <TextInput label={t('Available Working Hours')} value={workingHours} onChangeText={setWorkingHours} mode="outlined"/>
+
+              <Divider />
+              <Text variant="titleSmall" style={styles.sectionHeader}>{t('3. Aadhaar Card Photo (Camera)')}</Text>
+              <View style={styles.row}>
+                <Button mode="contained" buttonColor="#0369A1" icon="camera" style={{ flex: 1 }} onPress={handleOpenCamera}>
+                  {t('Take Aadhaar Photo')}
+                </Button>
+                <Button mode="outlined" icon="image" style={{ flex: 1 }} onPress={handlePickFromGallery}>
+                  {t('Upload Photo')}
+                </Button>
+              </View>
+
+              {aadhaarPhotoUri && (
+                <View style={styles.previewWrap}>
+                  <Image source={{ uri: aadhaarPhotoUri }} style={styles.previewImg} resizeMode="contain"/>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <MaterialCommunityIcons name="check-circle" size={18} color="#15803D"/>
+                    <Text style={{ fontWeight: '700', color: '#15803D', fontSize: 13 }}>
+                      {t('Aadhaar photo attached')}
+                    </Text>
+                  </View>
                 </View>
+              )}
 
-                <View style={styles.formCard}>
-                    <View style={styles.sectionHeader}>
-                        <View style={[styles.sectionIcon, { backgroundColor: '#E0F2FE' }]}>
-                            <MaterialCommunityIcons name="card-account-details-outline" size={18} color="#0369A1" />
-                        </View>
-                        <View style={styles.sectionTextCol}>
-                            <Text style={styles.sectionTitle}>{t('Provider Identity & Login Credentials')}</Text>
-                            <Text style={styles.sectionSub}>{t('Required details to generate portal access')}</Text>
-                        </View>
-                    </View>
+              <Divider />
+              <Text variant="titleSmall" style={styles.sectionHeader}>{t('4. Login Credentials (External Provider Login)')}</Text>
+              <TextInput label={t('Username *')} value={username} onChangeText={setUsername} mode="outlined" autoCapitalize="none" placeholder={t('e.g. lakshmi_maid')}/>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                <TextInput label={t('Password *')} value={oneTimePass} onChangeText={setOneTimePass} mode="outlined" style={{ flex: 1 }}/>
+                <Button mode="outlined" onPress={() => setOneTimePass('OnePass#' + Math.floor(1000 + Math.random() * 9000))}>
+                  {t('Generate')}
+                </Button>
+              </View>
+              <Text variant="bodySmall" style={{ color: '#64748B' }}>
+                {t('The Maid or Tutor can log in immediately using this username and password on the external provider login.')}
+              </Text>
 
-                    <View style={styles.formGrid}>
-                        <View style={styles.inputHalf}>
-                            <Text style={styles.inputLabel}>{t('Full Name *')}</Text>
-                            <TextInput
-                                style={styles.textInput}
-                                value={name}
-                                onChangeText={setName}
-                                placeholder={t('e.g. Lakshmi Devi')}
-                                placeholderTextColor="#94A3B8"
-                            />
-                        </View>
-                        <View style={styles.inputHalf}>
-                            <Text style={styles.inputLabel}>{t('Phone Number *')}</Text>
-                            <TextInput
-                                style={styles.textInput}
-                                value={phone}
-                                onChangeText={setPhone}
-                                keyboardType="phone-pad"
-                                placeholder={t('10-digit mobile number')}
-                                placeholderTextColor="#94A3B8"
-                            />
-                        </View>
-                    </View>
-
-                    <View style={styles.formGrid}>
-                        <View style={styles.inputHalf}>
-                            <Text style={styles.inputLabel}>{t('Initial Username *')}</Text>
-                            <TextInput
-                                style={styles.textInput}
-                                value={username}
-                                onChangeText={setUsername}
-                                autoCapitalize="none"
-                                placeholder={t('e.g. lakshmi_maid')}
-                                placeholderTextColor="#94A3B8"
-                            />
-                        </View>
-                        <View style={styles.inputHalf}>
-                            <View style={styles.labelActionRow}>
-                                <Text style={styles.inputLabel}>{t('Initial One-Time Password *')}</Text>
-                                <TouchableOpacity onPress={() => setOneTimePass(generateOneTimePass())}>
-                                    <Text style={styles.regenText}>{t('Generate')}</Text>
-                                </TouchableOpacity>
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={oneTimePass}
-                                onChangeText={setOneTimePass}
-                                placeholder={t('Enter or generate password')}
-                                placeholderTextColor="#94A3B8"
-                            />
-                        </View>
-                    </View>
-
-                    <View style={styles.divider} />
-
-                    <View style={styles.sectionHeader}>
-                        <View style={[styles.sectionIcon, { backgroundColor: '#DCFCE7' }]}>
-                            <MaterialCommunityIcons name="briefcase-outline" size={18} color="#15803D" />
-                        </View>
-                        <View style={styles.sectionTextCol}>
-                            <Text style={styles.sectionTitle}>{t('Service Category & Services Offered')}</Text>
-                            <Text style={styles.sectionSub}>{t('Select a service category and list offered tasks')}</Text>
-                        </View>
-                    </View>
-
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetsRow}>
-                        {CATEGORY_PRESETS.map((preset) => {
-                            const active = categorySlug === preset.slug;
-                            return (
-                                <TouchableOpacity
-                                    key={preset.slug}
-                                    style={[styles.presetPill, active && styles.presetPillActive]}
-                                    onPress={() => {
-                                        setCategorySlug(preset.slug);
-                                    }}
-                                >
-                                    <Text style={[styles.presetText, active && styles.presetTextActive]}>
-                                        {t(preset.label)}
-                                    </Text>
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </ScrollView>
-
-                    <View style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>{t('Services Offered (comma separated)')}</Text>
-                        <TextInput
-                            style={styles.textInput}
-                            value={optionsStr}
-                            onChangeText={setOptionsStr}
-                            placeholder={t('e.g. Cleaning, Washing Utensils, Cooking')}
-                            placeholderTextColor="#94A3B8"
-                        />
-                    </View>
-
-                    <View style={styles.divider} />
-
-                    <View style={styles.sectionHeader}>
-                        <View style={[styles.sectionIcon, { backgroundColor: '#FEF3C7' }]}>
-                            <MaterialCommunityIcons name="shield-key-outline" size={18} color="#B45309" />
-                        </View>
-                        <View style={styles.sectionTextCol}>
-                            <Text style={styles.sectionTitle}>{t('Account Type & Access Duration')}</Text>
-                            <Text style={styles.sectionSub}>{t('Choose temporary pass validity or permanent status')}</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.typeGrid}>
-                        <TouchableOpacity
-                            style={[styles.typeCard, accountType === 'TEMPORARY' && styles.typeCardActive]}
-                            activeOpacity={0.85}
-                            onPress={() => setAccountType('TEMPORARY')}
-                        >
-                            <View style={styles.typeTopRow}>
-                                <MaterialCommunityIcons
-                                    name="clock-outline"
-                                    size={18}
-                                    color={accountType === 'TEMPORARY' ? '#0369A1' : '#64748B'}
-                                />
-                                <Text style={[styles.typeTitle, accountType === 'TEMPORARY' && styles.typeTitleActive]}>
-                                    {t('Temporary (Expiring)')}
-                                </Text>
-                            </View>
-                            <Text style={styles.typeSub}>
-                                {t('Auto-expires after selected days; can be converted to permanent later.')}
-                            </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[styles.typeCard, accountType === 'PERMANENT' && styles.typeCardActive]}
-                            activeOpacity={0.85}
-                            onPress={() => setAccountType('PERMANENT')}
-                        >
-                            <View style={styles.typeTopRow}>
-                                <MaterialCommunityIcons
-                                    name="infinity"
-                                    size={18}
-                                    color={accountType === 'PERMANENT' ? '#0369A1' : '#64748B'}
-                                />
-                                <Text style={[styles.typeTitle, accountType === 'PERMANENT' && styles.typeTitleActive]}>
-                                    {t('Permanent')}
-                                </Text>
-                            </View>
-                            <Text style={styles.typeSub}>
-                                {t('Long-term society access. One-way setting (cannot revert to temporary).')}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    {accountType === 'TEMPORARY' ? (
-                        <View style={styles.validityBox}>
-                            <View style={styles.labelActionRow}>
-                                <Text style={styles.inputLabel}>{t('Access Validity (Days from today)')}</Text>
-                                <View style={styles.daysPillsRow}>
-                                    {['7', '30', '90', '180'].map((d) => (
-                                        <TouchableOpacity
-                                            key={d}
-                                            style={[styles.dayPill, expiryDays === d && styles.dayPillActive]}
-                                            onPress={() => setExpiryDays(d)}
-                                        >
-                                            <Text style={[styles.dayPillText, expiryDays === d && styles.dayPillTextActive]}>
-                                                {d}d
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </View>
-                            </View>
-                            <TextInput
-                                style={styles.textInput}
-                                value={expiryDays}
-                                onChangeText={setExpiryDays}
-                                keyboardType="numeric"
-                                placeholder={t('e.g. 30')}
-                                placeholderTextColor="#94A3B8"
-                            />
-                        </View>
-                    ) : null}
-
-                    <TouchableOpacity
-                        style={[styles.submitBtn, (!canSubmit || createMutation.isPending) && styles.submitBtnDisabled]}
-                        activeOpacity={0.85}
-                        disabled={!canSubmit || createMutation.isPending}
-                        onPress={() => createMutation.mutate()}
-                    >
-                        {createMutation.isPending ? (
-                            <ActivityIndicator size={18} color="#FFFFFF" />
-                        ) : (
-                            <MaterialCommunityIcons name="account-check-outline" size={18} color="#FFFFFF" />
-                        )}
-                        <Text style={styles.submitBtnText}>{t('Create External Account')}</Text>
-                    </TouchableOpacity>
+              {!!errorMsg && (
+                <View style={styles.errorBanner}>
+                  <MaterialCommunityIcons name="alert-circle" size={18} color="#DC2626"/>
+                  <Text style={styles.errorText}>{errorMsg}</Text>
                 </View>
+              )}
 
-                <Modal
-                    visible={credentialsDialog}
-                    transparent
-                    animationType="fade"
-                    onRequestClose={() => setCredentialsDialog(false)}
-                >
-                    <View style={styles.modalOverlay}>
-                        <View style={styles.modalCard}>
-                            <View style={styles.modalIconWrap}>
-                                <MaterialCommunityIcons name="check-decagram" size={34} color="#15803D" />
-                            </View>
-                            <Text style={styles.modalTitle}>{t('Credentials Issued!')}</Text>
-                            <Text style={styles.modalSub}>
-                                {t('Share these initial login details with {{name}}:', {
-                                    name: issuedCreds?.name || t('the provider'),
-                                })}
-                            </Text>
+              <Button
+                mode="contained"
+                buttonColor="#1E3A8A"
+                loading={createMutation.isPending}
+                disabled={createMutation.isPending}
+                onPress={() => createMutation.mutate()}
+                style={{ marginTop: 8 }}
+              >
+                {t('Create External Provider Account')}
+              </Button>
+            </Card.Content>
+          </Card>
+        </View>
 
-                            <View style={styles.credBox}>
-                                <View style={styles.credRow}>
-                                    <Text style={styles.credLabel}>{t('Username')}</Text>
-                                    <Text style={styles.credValue}>{issuedCreds?.username}</Text>
-                                </View>
-                                <View style={styles.credDivider} />
-                                <View style={styles.credRow}>
-                                    <Text style={styles.credLabel}>{t('One-Time Password')}</Text>
-                                    <Text style={styles.credPass}>{issuedCreds?.oneTimePass}</Text>
-                                </View>
-                            </View>
-
-                            <Text style={styles.modalHint}>
-                                {t('The provider will be prompted to change their password on first login.')}
-                            </Text>
-
-                            <TouchableOpacity
-                                style={styles.copyBtn}
-                                activeOpacity={0.85}
-                                onPress={() => {
-                                    const text = `Username: ${issuedCreds?.username}\nPassword: ${issuedCreds?.oneTimePass}`;
-                                    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-                                        navigator.clipboard.writeText(text).catch(() => {});
-                                    }
-                                    setCopiedCreds(true);
-                                }}
-                            >
-                                <MaterialCommunityIcons
-                                    name={copiedCreds ? 'check' : 'content-copy'}
-                                    size={16}
-                                    color={copiedCreds ? '#15803D' : '#0369A1'}
-                                />
-                                <Text style={[styles.copyBtnText, copiedCreds && { color: '#15803D' }]}>
-                                    {copiedCreds ? t('Copied to Clipboard') : t('Copy Credentials')}
-                                </Text>
-                            </TouchableOpacity>
-
-                            <View style={styles.modalActions}>
-                                <TouchableOpacity
-                                    style={styles.modalSecondaryBtn}
-                                    activeOpacity={0.85}
-                                    onPress={() => {
-                                        setCredentialsDialog(false);
-                                        setName('');
-                                        setUsername('');
-                                        setPhone('');
-                                        setOneTimePass('');
-                                        setOptionsStr('');
-                                        setExpiryDays('');
-                                    }}
-                                >
-                                    <Text style={styles.modalSecondaryText}>{t('Create Another')}</Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={styles.modalPrimaryBtn}
-                                    activeOpacity={0.85}
-                                    onPress={() => {
-                                        setCredentialsDialog(false);
-                                        router.replace('/(app)/services/admin/providers');
-                                    }}
-                                >
-                                    <Text style={styles.modalPrimaryText}>{t('View Providers')}</Text>
-                                    <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
-                </Modal>
+        <Modal visible={cameraOpen} animationType="slide" onRequestClose={() => setCameraOpen(false)}>
+          <View style={{ flex: 1, backgroundColor: '#000000' }}>
+            <CameraView ref={cameraRef} style={{ flex: 1 }} facing="back"/>
+            <View style={{ padding: 20, backgroundColor: 'rgba(15,23,42,0.85)', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <Button mode="outlined" textColor="#FFFFFF" style={{ borderColor: '#FFFFFF' }} onPress={() => setCameraOpen(false)}>
+                {t('Cancel')}
+              </Button>
+              <Button mode="contained" buttonColor="#0369A1" icon="camera" loading={capturing} disabled={capturing} onPress={handleSnapPhoto}>
+                {t('Capture')}
+              </Button>
             </View>
-        </ScrollView>
+          </View>
+        </Modal>
+
+        <Portal>
+          <Dialog visible={credentialsDialog} onDismiss={() => setCredentialsDialog(false)}>
+            <Dialog.Title>{t('Provider Account Created')}</Dialog.Title>
+            <Dialog.Content style={{ gap: 8 }}>
+              <Text variant="bodyMedium">
+                {t('Share these credentials securely with the {{cat}}:', { cat: issuedCreds?.category })}
+              </Text>
+              <View style={{ backgroundColor: '#F1F5F9', padding: 12, borderRadius: 10, gap: 4 }}>
+                <Text variant="labelMedium">{t('Username')}: <Text style={{ fontWeight: '800' }}>{issuedCreds?.username}</Text></Text>
+                <Text variant="labelMedium">{t('Password')}: <Text style={{ fontWeight: '800' }}>{issuedCreds?.oneTimePass}</Text></Text>
+              </View>
+            </Dialog.Content>
+            <Dialog.Actions>
+              <Button onPress={() => { setCredentialsDialog(false); router.replace('/(app)/services/admin/providers'); }}>
+                {t('Done')}
+              </Button>
+            </Dialog.Actions>
+          </Dialog>
+        </Portal>
+      </ScrollView>
     );
 }
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F1F5F9' },
-    content: { padding: 16, paddingBottom: 60 },
-    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
-
-    heroCard: {
-        backgroundColor: '#0369A1',
-        borderRadius: 18,
-        padding: 20,
-        shadowColor: '#0C4A6E',
-        shadowOpacity: 0.16,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 3,
-    },
-    heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-    heroTextCol: { flex: 1 },
-    heroEyebrow: { fontSize: 11, fontWeight: '800', color: '#BAE6FD', letterSpacing: 0.8, marginBottom: 4 },
-    heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', marginBottom: 4 },
-    heroSub: { fontSize: 13, color: '#E0F2FE', lineHeight: 19 },
-    heroIconWrap: {
-        width: 46,
-        height: 46,
-        borderRadius: 14,
-        backgroundColor: 'rgba(255,255,255,0.16)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-
-    formCard: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        padding: 18,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        gap: 14,
-    },
-    sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    sectionIcon: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-    sectionTextCol: { flex: 1 },
-    sectionTitle: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-    sectionSub: { fontSize: 12, color: '#64748B' },
-
-    formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    inputHalf: { flex: 1, minWidth: 220, gap: 5 },
-    inputGroup: { gap: 5 },
-    labelActionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-    inputLabel: { fontSize: 12, fontWeight: '700', color: '#334155' },
-    regenText: { fontSize: 11, fontWeight: '700', color: '#0284C7' },
-    textInput: {
-        backgroundColor: '#F8FAFC',
-        borderWidth: 1,
-        borderColor: '#CBD5E1',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        fontSize: 14,
-        color: '#0F172A',
-    },
-    divider: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 2 },
-
-    presetsRow: { gap: 8 },
-    presetPill: {
-        paddingHorizontal: 12,
-        paddingVertical: 7,
-        borderRadius: 999,
-        backgroundColor: '#F1F5F9',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-    },
-    presetPillActive: { backgroundColor: '#E0F2FE', borderColor: '#0284C7' },
-    presetText: { fontSize: 12, fontWeight: '600', color: '#475569' },
-    presetTextActive: { color: '#0369A1', fontWeight: '700' },
-
-    typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-    typeCard: {
-        flex: 1,
-        minWidth: 220,
-        backgroundColor: '#F8FAFC',
-        borderRadius: 12,
-        padding: 13,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        gap: 4,
-    },
-    typeCardActive: { backgroundColor: '#F0F9FF', borderColor: '#0284C7', borderWidth: 1.5 },
-    typeTopRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-    typeTitle: { fontSize: 14, fontWeight: '700', color: '#334155' },
-    typeTitleActive: { color: '#0369A1' },
-    typeSub: { fontSize: 12, color: '#64748B', lineHeight: 17 },
-
-    validityBox: { gap: 6 },
-    daysPillsRow: { flexDirection: 'row', gap: 6 },
-    dayPill: {
-        paddingHorizontal: 9,
-        paddingVertical: 3,
-        borderRadius: 999,
-        backgroundColor: '#F1F5F9',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-    },
-    dayPillActive: { backgroundColor: '#E0F2FE', borderColor: '#0284C7' },
-    dayPillText: { fontSize: 11, fontWeight: '700', color: '#475569' },
-    dayPillTextActive: { color: '#0369A1' },
-
-    submitBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        backgroundColor: '#0284C7',
-        borderRadius: 12,
-        paddingVertical: 13,
-        marginTop: 4,
-    },
-    submitBtnDisabled: { opacity: 0.55 },
-    submitBtnText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
-
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.52)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: 20,
-    },
-    modalCard: {
-        width: '100%',
-        maxWidth: 440,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 20,
-        padding: 24,
-        alignItems: 'center',
-        gap: 12,
-        shadowColor: '#0F172A',
-        shadowOpacity: 0.22,
-        shadowRadius: 20,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 6,
-    },
-    modalIconWrap: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        backgroundColor: '#DCFCE7',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    modalTitle: { fontSize: 19, fontWeight: '800', color: '#0F172A', textAlign: 'center' },
-    modalSub: { fontSize: 13, color: '#475569', textAlign: 'center', lineHeight: 19 },
-    credBox: {
-        width: '100%',
-        backgroundColor: '#F8FAFC',
-        borderRadius: 12,
-        padding: 14,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        gap: 10,
-    },
-    credRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-    credLabel: { fontSize: 12, fontWeight: '600', color: '#64748B' },
-    credValue: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
-    credDivider: { height: 1, backgroundColor: '#E2E8F0' },
-    credPass: { fontSize: 14, fontWeight: '800', color: '#0369A1' },
-    modalHint: { fontSize: 12, color: '#64748B', textAlign: 'center' },
-    copyBtn: {
-        width: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 7,
-        backgroundColor: '#F0F9FF',
-        borderWidth: 1,
-        borderColor: '#BAE6FD',
-        borderRadius: 11,
-        paddingVertical: 10,
-    },
-    copyBtnText: { fontSize: 13, fontWeight: '700', color: '#0369A1' },
-    modalActions: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 4 },
-    modalSecondaryBtn: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 11,
-        borderRadius: 11,
-        backgroundColor: '#F1F5F9',
-    },
-    modalSecondaryText: { fontSize: 13, fontWeight: '700', color: '#334155' },
-    modalPrimaryBtn: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        paddingVertical: 11,
-        borderRadius: 11,
-        backgroundColor: '#0284C7',
-    },
-    modalPrimaryText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+    content: { padding: 16, paddingBottom: 36 },
+    innerWrap: { width: '100%', maxWidth: 760, alignSelf: 'center' },
+    card: { borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
+    sectionHeader: { fontWeight: '800', color: '#1E3A8A', marginTop: 4 },
+    row: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+    previewWrap: { gap: 8, backgroundColor: '#F8FAFC', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0' },
+    previewImg: { width: '100%', height: 180, borderRadius: 8, backgroundColor: '#E2E8F0' },
+    errorBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5' },
+    errorText: { flex: 1, color: '#B91C1C', fontSize: 13, fontWeight: '700' },
 });

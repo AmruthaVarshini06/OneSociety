@@ -43,14 +43,4 @@ function registerSocietyHelpJobs() {
             console.error('[SCHEDULER] Expired pass alert error:', err);
         }
     });
-    agenda_1.agenda.define('society-help-presence-sync', async () => {
-        try {
-            await (0, supabase_1.query)(`UPDATE flats
-         SET is_at_home = true, at_home_updated_at = NOW(), away_until = NULL
-         WHERE is_at_home = false AND away_until IS NOT NULL AND away_until < NOW()`);
-        }
-        catch (err) {
-            console.error('[SCHEDULER] Presence sync job error:', err);
-        }
-    });
 }

@@ -5,6 +5,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProviderReviews, reportReviewAbuse } from '../../../../src/services/service-hub-reviews';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 export default function ProviderReviewsScreen() {
     const { t } = useTranslation();
     const user = useAuthStore((s) => s.user);
@@ -50,11 +52,11 @@ export default function ProviderReviewsScreen() {
                 ★ {r.overallRating} / 5
               </Text>
               <Text variant="labelSmall" style={{ color: '#757575' }}>
-                {new Date(r.createdAt).toLocaleDateString()}
+                {formatLocaleDate(r.createdAt)}
               </Text>
             </View>
 
-            {r.comment ? (<Text variant="bodyMedium" style={{ color: '#212121' }}>{r.comment}</Text>) : null}
+            {r.comment ? (<TranslatedText variant="bodyMedium" style={{ color: '#212121' }}>{r.comment}</TranslatedText>) : null}
 
             <View style={styles.ratingsRow}>
               {r.punctualityRating && (<Text variant="labelSmall" style={styles.subScore}>{t('Punctuality: {{rating}}★', { rating: r.punctualityRating })}</Text>)}

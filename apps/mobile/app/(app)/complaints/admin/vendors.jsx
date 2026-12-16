@@ -166,7 +166,7 @@ export default function LocalVendorsDirectoryScreen() {
             <View style={styles.heroCard}>
               <View style={styles.heroTop}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.heroEyebrow}>{t('PRESIDENT • VENDOR DIRECTORY')}</Text>
+                  <Text style={styles.heroEyebrow}>{t('PRESIDENT â€¢ VENDOR DIRECTORY')}</Text>
                   <Text style={styles.heroTitle}>{t('Vendors & Rates')}</Text>
                   <Text style={styles.heroSub}>
                     {t('Saved vendors can be immediately assigned to common-area repairs when no resident provider is available.')}
@@ -285,7 +285,7 @@ export default function LocalVendorsDirectoryScreen() {
                           <View style={[styles.detailChip, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
                             <MaterialCommunityIcons name="cash" size={14} color="#B45309"/>
                             <Text style={[styles.detailText, { color: '#B45309' }]}>
-                              ₹{Math.round(ratePaise / 100)} {t('visit fee')}
+                              â‚¹{Math.round(ratePaise / 100)} {t('visit fee')}
                             </Text>
                           </View>
                         )}
@@ -298,7 +298,7 @@ export default function LocalVendorsDirectoryScreen() {
                       </View>
 
                       {!!v.notes && (
-                        <Text style={styles.vendorNotes}>“{v.notes}”</Text>
+                        <Text style={styles.vendorNotes}>â€œ{v.notes}â€</Text>
                       )}
                     </View>
                   );
@@ -352,7 +352,7 @@ export default function LocalVendorsDirectoryScreen() {
                 style={styles.dialogInput}
               />
               <TextInput
-                label={t('Base Visit / Inspection Fee (₹)')}
+                label={t('Base Visit / Inspection Fee (â‚¹)')}
                 value={visitRate}
                 onChangeText={(v) => setVisitRate(v.replace(/[^0-9]/g, ''))}
                 keyboardType="numeric"

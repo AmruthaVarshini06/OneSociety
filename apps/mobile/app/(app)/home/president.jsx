@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
 import { getLiveGateDashboard, getMaintenanceAccounts } from '../../../src/services/society-help';
-
+import { formatLocaleNumber } from '../../../src/i18n';
 export default function PresidentHomeScreen() {
     const { t } = useTranslation();
     const user = useAuthStore((s) => s.user);
@@ -99,7 +99,7 @@ export default function PresidentHomeScreen() {
         {
             title: t('Smart Complaints Control'),
             category: t('FACILITY REPAIRS'),
-            subtitle: t('Review AI duplicate issue clusters, assign vendors, and track repair quotes.'),
+            subtitle: t('AI duplicate issue clusters (Lift, Water, Electricity) · Direct vendor quotation & repair tracking'),
             icon: 'alert-decagram',
             iconBg: '#FFFBEB',
             accent: '#D97706',
@@ -115,7 +115,7 @@ export default function PresidentHomeScreen() {
         {
             title: t('ServiceHub Provider Control'),
             category: t('SKILLS MARKETPLACE'),
-            subtitle: t('Verify external maids & tutors, issue gate passes, and resolve service disputes.'),
+            subtitle: t('Verify external domestic help & tutors · Issue temporary & permanent passes · Resolve provider disputes'),
             icon: 'account-wrench',
             iconBg: '#F0F9FF',
             accent: '#0284C7',
@@ -126,6 +126,22 @@ export default function PresidentHomeScreen() {
             secondaryAction: {
                 label: t('Provider Approvals'),
                 onPress: () => router.push('/(app)/services/admin/verification-queue'),
+            },
+        },
+        {
+            title: t('Share & Rent Oversight'),
+            category: t('NEIGHBOURHOOD SHARING'),
+            subtitle: t('Review contested item prices · Monitor safe escrow security deposits · Mediate item damage claims'),
+            icon: 'swap-horizontal-bold',
+            iconBg: '#F0FDF4',
+            accent: '#16A34A',
+            primaryAction: {
+                label: t('Price Appeals Queue'),
+                onPress: () => router.push('/(app)/rentals/admin/reviews'),
+            },
+            secondaryAction: {
+                label: t('Dispute Settlement'),
+                onPress: () => router.push('/(app)/rentals/admin/disputes'),
             },
         },
         {

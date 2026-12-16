@@ -2,11 +2,10 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
 const authStorage = createJSONStorage(() => (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage
     ? window.localStorage
     : AsyncStorage));
-
+import { resetLanguageToDefault } from '../i18n';
 export const useAuthStore = create()(persist((set) => ({
     accessToken: null,
     refreshToken: null,
@@ -15,7 +14,10 @@ export const useAuthStore = create()(persist((set) => ({
     setHasHydrated: (val) => set({ hasHydrated: val }),
     setTokens: (access, refresh) => set({ accessToken: access, refreshToken: refresh }),
     setUser: (user) => set({ user }),
-    clearAuth: () => set({ accessToken: null, refreshToken: null, user: null }),
+    clearAuth: async () => {
+        set({ accessToken: null, refreshToken: null, user: null });
+        await resetLanguageToDefault();
+    },
 }), {
     name: 'auth-storage',
     storage: authStorage,

@@ -1,18 +1,22 @@
 import React from 'react';
-import { StyleSheet, ScrollView, View, RefreshControl } from 'react-native';
+import { StyleSheet, ScrollView, View, RefreshControl, Alert } from 'react-native';
 import { Card, Text, Button, Chip, Divider, ActivityIndicator, Avatar } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
-import { getSeekerRequests } from '../../../src/services/service-hub-requests';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getSeekerRequests, cancelRequest } from '../../../src/services/service-hub-requests';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown, translateServiceCategory, translateServiceOption } from '../../../src/i18n';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#DBEAFE', text: '#1D4ED8' },
     PENDING: { bg: '#FEF3C7', text: '#B45309' },
+    ACCEPTED: { bg: '#DCFCE7', text: '#15803D' },
+    IN_PROGRESS: { bg: '#E0F2FE', text: '#0369A1' },
     UNDER_DISCUSSION: { bg: '#FFEDD5', text: '#C2410C' },
     AGREED: { bg: '#DCFCE7', text: '#15803D' },
     ACTIVE: { bg: '#CCFBF1', text: '#0F766E' },
     COMPLETED: { bg: '#F1F5F9', text: '#334155' },
+    REJECTED: { bg: '#FEE2E2', text: '#B91C1C' },
     DECLINED: { bg: '#FEE2E2', text: '#B91C1C' },
     EXPIRED: { bg: '#F1F5F9', text: '#64748B' },
     CANCELLED: { bg: '#F1F5F9', text: '#64748B' },
@@ -21,6 +25,7 @@ const STATUS_COLORS = {
 export default function MyActiveServicesScreen() {
     const { t } = useTranslation();
     const router = useRouter();
+    const queryClient = useQueryClient();
     const { data: requests = [], isLoading, refetch } = useQuery({
         queryKey: ['my-seeker-requests'],
         queryFn: async () => {
@@ -29,7 +34,14 @@ export default function MyActiveServicesScreen() {
         },
         refetchInterval: 10000,
     });
-    const activeCount = requests.filter((r) => r.status === 'ACTIVE' || r.status === 'AGREED').length;
+    const cancelMutation = useMutation({
+        mutationFn: async (id) => cancelRequest(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['my-seeker-requests'] });
+            Alert.alert(t('Cancelled'), t('Your service request has been cancelled.'));
+        },
+    });
+    const activeCount = requests.filter((r) => ['ACCEPTED', 'IN_PROGRESS', 'ACTIVE', 'AGREED'].includes(r.status)).length;
     const pendingCount = requests.filter((r) => ['PENDING', 'REQUESTED', 'UNDER_DISCUSSION'].includes(r.status)).length;
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
       <View style={styles.innerWrap}>
@@ -79,12 +91,16 @@ export default function MyActiveServicesScreen() {
             const color = STATUS_COLORS[req.status] || { bg: '#F1F5F9', text: '#334155' };
             const providerName = req.provider_name || req.providerProfileId?.name || t('Service Provider');
             const isNeighbour = (req.provider_type || req.providerProfileId?.providerType) === 'INTERNAL';
-            const serviceLabel = req.category || req.optionSlug || '-';
+            const serviceLabel = req.category
+                ? translateServiceCategory(req.category)
+                : req.optionSlug
+                    ? translateServiceOption(req.optionSlug)
+                    : '-';
             const schedule = req.schedule || {};
             const slotText = schedule.time || (req.dailyTimeSlot?.from ? `${req.dailyTimeSlot.from} - ${req.dailyTimeSlot.to}` : '-');
-            const daysText = Array.isArray(schedule.days) && schedule.days.length > 0 ? schedule.days.join(', ') : '';
+            const daysText = Array.isArray(schedule.days) && schedule.days.length > 0 ? schedule.days.map((day) => t(day)).join(', ') : '';
             const rawDate = req.startDate || req.created_at || req.createdAt;
-            const dateText = rawDate && !Number.isNaN(new Date(rawDate).getTime()) ? new Date(rawDate).toLocaleDateString() : '';
+            const dateText = rawDate && !Number.isNaN(new Date(rawDate).getTime()) ? formatLocaleDate(rawDate) : '';
             const rateRs = req.rate_paise ? Math.round(Number(req.rate_paise) / 100) : null;
             const initials = String(providerName).trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'SP';
             return (<Card key={reqId || idx} style={styles.card} mode="elevated">
@@ -128,28 +144,40 @@ export default function MyActiveServicesScreen() {
                       <MaterialCommunityIcons name="currency-inr" size={16} color="#64748B"/>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.detailLabel}>{t('Agreed Rate')}</Text>
-                        <Text style={styles.detailValue}>₹{rateRs.toLocaleString('en-IN')} / {req.frequency || 'MONTHLY'}</Text>
+                        <Text style={styles.detailValue}>₹{formatLocaleNumber(rateRs)} / {translateIfKnown(req.frequency || 'MONTHLY', req.frequency || 'MONTHLY')}</Text>
                       </View>
                     </View>) : null}
 
                   <View style={styles.detailItem}>
                     <MaterialCommunityIcons name="calendar-outline" size={16} color="#64748B"/>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.detailLabel}>{t('Duration:')}</Text>
+                      <Text style={styles.detailLabel}>{t('Preferred Date:')}</Text>
                       <Text style={styles.detailValue}>
-                        {dateText || '-'}{req.endDate ? ` ${t('to')} ${new Date(req.endDate).toLocaleDateString()}` : ` ${t('(Ongoing)')}`}
+                        {req.preferredDate || `${dateText || '-'}${req.endDate ? ` ${t('to')} ${formatLocaleDate(req.endDate)}` : ` ${t('(Ongoing)')}`}`}
                       </Text>
                     </View>
                   </View>
                 </View>
+
+                {!!(req.rejectionReason || req.rejection_reason) && (
+                  <View style={{ backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, borderRadius: 10, padding: 10 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>
+                      {t('Rejection Reason: {{reason}}', { reason: req.rejectionReason || req.rejection_reason })}
+                    </Text>
+                  </View>
+                )}
 
                 <View style={styles.btnRow}>
                   <Button mode="outlined" icon="information-outline" compact onPress={() => router.push(`/(app)/services/request/${reqId}`)}>
                     {t('Details')}
                   </Button>
 
-                  {['UNDER_DISCUSSION', 'AGREED', 'ACTIVE'].includes(req.status) && (<Button mode="contained" icon="chat-outline" compact buttonColor="#1565C0" onPress={() => router.push(`/(app)/services/chat/${reqId}`)}>
-                      {t('Chat')}
+                  {!['REJECTED', 'DECLINED', 'CANCELLED'].includes(req.status) && (<Button mode="contained" icon="chat-outline" compact buttonColor="#1565C0" onPress={() => router.push(`/(app)/services/chat/${reqId}`)}>
+                      {req.unreadChatCount > 0 ? t('Chat ({{count}})', { count: req.unreadChatCount }) : t('Chat')}
+                    </Button>)}
+
+                  {['PENDING', 'REQUESTED'].includes(req.status) && (<Button mode="outlined" textColor="#DC2626" icon="close-circle-outline" compact loading={cancelMutation.isPending} onPress={() => cancelMutation.mutate(reqId)}>
+                      {t('Cancel')}
                     </Button>)}
 
                   {req.agreedAgreementId && (<Button mode="outlined" icon="file-document-outline" compact onPress={() => router.push(`/(app)/services/agreements/${req.agreedAgreementId}`)}>

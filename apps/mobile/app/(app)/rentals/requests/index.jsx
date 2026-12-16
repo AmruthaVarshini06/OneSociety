@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
 import { listItemRequests, getMyItemRequests, dismissItemRequest, cancelItemRequest } from '../../../../src/services/rental-requests';
+import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
 
 const CATEGORY_FILTERS = [
     { key: 'ALL', label: 'All' },
@@ -25,8 +26,7 @@ function isNeededSoon(dateStr) {
 }
 
 function formatNeededFrom(dateStr) {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return formatLocaleDateTime(dateStr, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 function formatRequesterName(raw) {
@@ -80,7 +80,7 @@ function RequestCard({ item, isOwn, onDismiss, onCancel }) {
                   {isOwn ? t('My Request') : t('Flat {{flat}} • {{name}}', { flat: flatNumber, name: requesterName })}
                 </Text>
                 <View style={styles.catBadge}>
-                  <Text style={styles.catBadgeText}>{String(item.category || 'GENERAL').toUpperCase()}</Text>
+                  <Text style={styles.catBadgeText}>{translateIfKnown(`rentalCategory.${String(item.category || 'GENERAL').toUpperCase()}`, String(item.category || 'GENERAL').toUpperCase())}</Text>
                 </View>
               </View>
             </View>

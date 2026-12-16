@@ -7,9 +7,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRequest, respondToRequest, cancelRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown, translateServiceCategory, translateServiceOption } from '../../../../src/i18n';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#DBEAFE', text: '#1D4ED8' },
     PENDING: { bg: '#FEF3C7', text: '#B45309' },
+    ACCEPTED: { bg: '#DCFCE7', text: '#15803D' },
+    IN_PROGRESS: { bg: '#E0F2FE', text: '#0369A1' },
+    REJECTED: { bg: '#FEE2E2', text: '#B91C1C' },
     UNDER_DISCUSSION: { bg: '#FFEDD5', text: '#C2410C' },
     AGREED: { bg: '#DCFCE7', text: '#15803D' },
     ACTIVE: { bg: '#CCFBF1', text: '#0F766E' },
@@ -75,14 +79,19 @@ export default function ServiceRequestDetailScreen() {
     const color = STATUS_COLORS[request.status] || { bg: '#F1F5F9', text: '#334155' };
     const providerName = request.provider_name || request.providerProfileId?.name || t('Service Provider');
     const isNeighbour = (request.provider_type || request.providerProfileId?.providerType) === 'INTERNAL';
-    const categoryLabel = request.category || request.categorySlug || '-';
-    const optionLabel = request.optionSlug || request.category || '-';
-    const durationLabel = request.workType || request.frequency || 'MONTHLY';
+    const rawCat = request.category || request.categorySlug || '-';
+    const categoryLabel = translateServiceCategory(rawCat);
+    const rawOpt = request.optionSlug || request.category || '-';
+    const optionLabel = request.optionSlug
+        ? translateServiceOption(request.optionSlug)
+        : translateServiceCategory(rawOpt);
+    const rawDur = request.workType || request.frequency || 'MONTHLY';
+    const durationLabel = translateIfKnown(rawDur, rawDur);
     const schedule = request.schedule || {};
     const slotText = schedule.time || (request.dailyTimeSlot?.from ? `${request.dailyTimeSlot.from} - ${request.dailyTimeSlot.to}` : '-');
-    const daysText = Array.isArray(schedule.days) && schedule.days.length > 0 ? schedule.days.join(', ') : '';
+    const daysText = Array.isArray(schedule.days) && schedule.days.length > 0 ? schedule.days.map((day) => t(day)).join(', ') : '';
     const rawDate = request.startDate || request.created_at || request.createdAt;
-    const dateText = rawDate && !Number.isNaN(new Date(rawDate).getTime()) ? new Date(rawDate).toDateString() : '-';
+    const dateText = rawDate && !Number.isNaN(new Date(rawDate).getTime()) ? formatLocaleDate(rawDate) : '-';
     const flatLabel = request.flat_code || request.flatNumber || request.seekerFlatCode || '-';
     const ratePaise = request.rate_paise || request.proposedBudgetPaise;
     const rateRs = ratePaise ? Math.round(Number(ratePaise) / 100) : null;
@@ -105,11 +114,11 @@ export default function ServiceRequestDetailScreen() {
                 {t('STATUS: {{status}}', { status: t(String(request.status || 'ACTIVE').replace(/_/g, ' ')) })}
               </Chip>
             </View>
-            {request.status === 'REQUESTED' && (<Text variant="bodySmall" style={{ color: color.text }}>
+            {(request.status === 'REQUESTED' || request.status === 'PENDING') && (<Text variant="bodySmall" style={{ color: color.text }}>
                 {t('⏳ Awaiting provider response. Request expires in 24 hours if unaccepted.')}
               </Text>)}
-            {request.declineReason && (<Text variant="bodySmall" style={{ color: '#B91C1C' }}>
-                {t('Reason: {{reason}}', { reason: request.declineReason })}
+            {(request.declineReason || request.rejectionReason) && (<Text variant="bodySmall" style={{ color: '#B91C1C' }}>
+                {t('Reason: {{reason}}', { reason: request.declineReason || request.rejectionReason })}
               </Text>)}
           </Card.Content>
         </Card>
@@ -179,7 +188,7 @@ export default function ServiceRequestDetailScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.detailKey}>{t('Dates:')}</Text>
                   <Text style={styles.detailVal}>
-                    {dateText}{request.endDate ? ` ${t('to')} ${new Date(request.endDate).toDateString()}` : ` ${t('(Ongoing)')}`}
+                    {dateText}{request.endDate ? ` ${t('to')} ${formatLocaleDate(request.endDate)}` : ` ${t('(Ongoing)')}`}
                   </Text>
                 </View>
               </View>
@@ -197,7 +206,7 @@ export default function ServiceRequestDetailScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.detailKey}>{t('Agreed Rate')}</Text>
                     <Text style={[styles.detailVal, { color: '#15803D' }]}>
-                      ₹{rateRs.toLocaleString('en-IN')} / {request.frequency || 'MONTHLY'}
+                      ₹{formatLocaleNumber(rateRs)} / {translateIfKnown(request.frequency || 'MONTHLY', request.frequency || 'MONTHLY')}
                     </Text>
                   </View>
                 </View>) : null}
@@ -213,7 +222,7 @@ export default function ServiceRequestDetailScreen() {
         </Card>
 
         <View style={styles.actionWrap}>
-          {isProvider && request.status === 'REQUESTED' && (<View style={{ gap: 10 }}>
+          {isProvider && (request.status === 'REQUESTED' || request.status === 'PENDING') && (<View style={{ gap: 10 }}>
               <Button mode="contained" buttonColor="#2E7D32" loading={acceptMutation.isPending} onPress={() => acceptMutation.mutate()}>
                 {t('Accept & Start Chat')}
               </Button>
@@ -226,7 +235,7 @@ export default function ServiceRequestDetailScreen() {
               </Button>
             </View>)}
 
-          {['UNDER_DISCUSSION', 'AGREED', 'ACTIVE'].includes(request.status) && (<Button mode="contained" icon="chat" buttonColor="#1565C0" style={styles.primaryAction} onPress={() => router.push(`/(app)/services/chat/${id}`)}>
+          {!['REJECTED', 'DECLINED', 'CANCELLED'].includes(request.status) && (<Button mode="contained" icon="chat" buttonColor="#1565C0" style={styles.primaryAction} onPress={() => router.push(`/(app)/services/chat/${id}`)}>
               {t('Open Negotiation Chat & Offer')}
             </Button>)}
 

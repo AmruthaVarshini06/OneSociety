@@ -17,7 +17,6 @@ import {
     checkVendorClash,
 } from '../../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
-
 const PRIORITY_STYLES = {
     CRITICAL: { color: '#B91C1C', bg: '#FEE2E2' },
     HIGH: { color: '#B45309', bg: '#FEF3C7' },
@@ -38,7 +37,6 @@ const formatDateOffset = (days) => {
     d.setDate(d.getDate() + days);
     return d.toISOString().slice(0, 10);
 };
-
 export default function PresidentIssueActionScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -111,7 +109,6 @@ export default function PresidentIssueActionScreen() {
             setLoading(false);
         }
     }, [id]);
-
     useEffect(() => {
         fetchDetails();
     }, [fetchDetails]);

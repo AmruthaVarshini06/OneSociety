@@ -4,6 +4,7 @@ import { Card, Text, Button, Chip, Divider, ActivityIndicator } from 'react-nati
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getVisits, confirmVisitByProvider } from '../../../../src/services/service-hub-visits';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '../../../../src/i18n';
 export default function ProviderScheduleScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
@@ -51,7 +52,7 @@ export default function ProviderScheduleScreen() {
                     {t('Flat {{flatCode}}', { flatCode: v.flatCode })}
                   </Text>
                   <Text variant="bodySmall" style={{ color: '#616161' }}>
-                    📅 {new Date(v.scheduledDate).toDateString()}
+                    📅 {formatLocaleDate(v.scheduledDate)}
                   </Text>
                 </View>
                 <Chip compact style={{
