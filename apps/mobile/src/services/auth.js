@@ -1,7 +1,10 @@
 import apiClient from '../api/client';
 export const authService = {
-    login: async (username, password) => {
-        const response = await apiClient.post('/api/v1/auth/login', { username, password });
+    login: async (username, password, providerCategory) => {
+        const payload = { username, password };
+        if (providerCategory)
+            payload.providerCategory = providerCategory;
+        const response = await apiClient.post('/api/v1/auth/login', payload);
         return response.data;
     },
     refresh: async (refreshToken) => {

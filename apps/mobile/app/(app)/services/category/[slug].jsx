@@ -10,14 +10,17 @@ export default function CategoryProvidersScreen() {
     const { t } = useTranslation();
     const { slug } = useLocalSearchParams();
     const router = useRouter();
-    const [providerTypeFilter, setProviderTypeFilter] = useState('ALL');
+    const supportsExternal = slug === 'domestic-help' || slug === 'education-tutoring';
+    const [providerTypeFilter, setProviderTypeFilter] = useState(supportsExternal ? 'ALL' : 'INTERNAL');
     const [workTypeFilter, setWorkTypeFilter] = useState('ALL');
     const [minRating, setMinRating] = useState(undefined);
     const { data: providers = [], isLoading, refetch } = useQuery({
         queryKey: ['category-providers', slug, providerTypeFilter, workTypeFilter, minRating],
         queryFn: async () => {
             const params = { categorySlug: slug, onlyVerified: true };
-            if (providerTypeFilter !== 'ALL')
+            if (!supportsExternal)
+                params.providerType = 'INTERNAL';
+            else if (providerTypeFilter !== 'ALL')
                 params.providerType = providerTypeFilter;
             if (workTypeFilter !== 'ALL')
                 params.workType = workTypeFilter;
@@ -55,18 +58,22 @@ export default function CategoryProvidersScreen() {
         </View>
 
         <View style={styles.filterPanel}>
-          <Text variant="labelMedium" style={styles.filterTitle}>{t('Provider Source')}</Text>
-          <View style={styles.pillRow}>
-            {[
-            { value: 'ALL', label: t('All') },
-            { value: 'INTERNAL', label: t('Neighbours Only') },
-            { value: 'EXTERNAL', label: t('External Only') },
-        ].map((item) => (<TouchableOpacity key={item.value} style={[styles.sourcePill, providerTypeFilter === item.value && styles.sourcePillActive]} onPress={() => setProviderTypeFilter(item.value)}>
-                <Text style={[styles.sourcePillText, providerTypeFilter === item.value && styles.sourcePillTextActive]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>))}
-          </View>
+          <Text variant="labelMedium" style={styles.filterTitle}>
+            {supportsExternal ? t('Provider Type') : t('Resident Only Service')}
+          </Text>
+          {supportsExternal && (
+            <View style={styles.pillRow}>
+              {[
+              { value: 'ALL', label: t('All') },
+              { value: 'EXTERNAL', label: t('External Service Provider') },
+              { value: 'INTERNAL', label: t('Resident Only') },
+          ].map((item) => (<TouchableOpacity key={item.value} style={[styles.sourcePill, providerTypeFilter === item.value && styles.sourcePillActive]} onPress={() => setProviderTypeFilter(item.value)}>
+                  <Text style={[styles.sourcePillText, providerTypeFilter === item.value && styles.sourcePillTextActive]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>))}
+            </View>
+          )}
 
           <View style={styles.chipRow}>
             <Chip selected={workTypeFilter === 'ALL'} onPress={() => setWorkTypeFilter('ALL')} style={[styles.filterChip, workTypeFilter === 'ALL' && styles.filterChipActive]}>

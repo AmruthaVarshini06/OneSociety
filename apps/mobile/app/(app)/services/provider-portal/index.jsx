@@ -41,7 +41,10 @@ export default function ProviderPortalHomeScreen() {
             Alert.alert(t('Visit Confirmed'), t('You marked this visit as done. The resident has been notified to confirm.'));
         },
     });
-    const pendingRequestsCount = requests.filter((r) => r.status === 'REQUESTED').length;
+    const pendingRequestsCount = requests.filter((r) => ['PENDING', 'REQUESTED'].includes(r.status)).length;
+    const acceptedRequestsCount = requests.filter((r) => ['ACCEPTED', 'ACTIVE'].includes(r.status)).length;
+    const inProgressCount = requests.filter((r) => r.status === 'IN_PROGRESS').length;
+    const completedCount = requests.filter((r) => r.status === 'COMPLETED').length;
     const todayDateStr = new Date().toLocaleDateString(undefined, {
         weekday: 'long',
         month: 'short',
@@ -76,6 +79,24 @@ export default function ProviderPortalHomeScreen() {
           </Card.Content>
         </Card>
       </View>
+
+      {pendingRequestsCount > 0 && (
+        <Card style={{ borderRadius: 12, backgroundColor: '#FFF8E1', borderWidth: 1, borderColor: '#F59E0B' }} mode="contained" onPress={() => router.push('/(app)/services/provider-portal/inbox')}>
+          <Card.Content style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleSmall" style={{ color: '#B45309', fontWeight: '700' }}>
+                {t('New Service Request Notification')}
+              </Text>
+              <Text variant="bodySmall" style={{ color: '#92400E', marginTop: 2 }}>
+                {t('You have {{count}} pending request(s). Tap to Accept, Decline, or Chat.', { count: pendingRequestsCount })}
+              </Text>
+            </View>
+            <Button mode="contained" buttonColor="#D97706" compact onPress={() => router.push('/(app)/services/provider-portal/inbox')}>
+              {t('View')}
+            </Button>
+          </Card.Content>
+        </Card>
+      )}
 
       
       <Card style={styles.card} mode="elevated">

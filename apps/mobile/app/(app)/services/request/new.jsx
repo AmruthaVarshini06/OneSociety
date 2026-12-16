@@ -223,6 +223,18 @@ export default function NewServiceRequestScreen() {
             const reqId = createdRequest?.id || createdRequest?._id;
             setCreatedRequest(null);
             if (reqId) {
+                router.replace(`/(app)/services/chat/${reqId}`);
+            }
+            else {
+                router.replace('/(app)/services/my-services');
+            }
+        }}>
+              {t('Chat with Provider')}
+            </Button>
+            <Button mode="outlined" style={{ width: '100%', marginTop: 8 }} onPress={() => {
+            const reqId = createdRequest?.id || createdRequest?._id;
+            setCreatedRequest(null);
+            if (reqId) {
                 router.replace(`/(app)/services/request/${reqId}`);
             }
             else {

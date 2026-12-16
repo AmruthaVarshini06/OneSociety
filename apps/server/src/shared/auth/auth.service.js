@@ -39,7 +39,7 @@ function signRefreshToken(payload) {
         expiresIn: (process.env.JWT_REFRESH_EXPIRES_IN ?? '7d'),
     });
 }
-async function login(username, password, societyId) {
+async function login(username, password, societyId, expectedProviderCategory) {
     let sql = 'SELECT * FROM users WHERE LOWER(username) = LOWER($1) AND is_active = TRUE';
     const params = [username.trim()];
     if (societyId) {
@@ -55,6 +55,22 @@ async function login(username, password, societyId) {
     if (!passwordValid) {
         throw createHttpError(401, 'Invalid credentials');
     }
+    let providerCategory = null;
+    if (user.role === 'provider_external' || expectedProviderCategory) {
+        if (expectedProviderCategory && user.role !== 'provider_external') {
+            throw createHttpError(403, 'This login is only for external Maid or Tutor accounts');
+        }
+        const spRes = await (0, supabase_1.query)(`SELECT category, is_active, is_removed FROM service_providers WHERE user_id = $1 AND COALESCE(is_removed, false) = false LIMIT 1`, [user.id]);
+        const sp = spRes.rows[0];
+        if (!sp || sp.is_active === false) {
+            throw createHttpError(403, 'Provider account is inactive or removed');
+        }
+        const catUpper = String(sp.category || '').toUpperCase();
+        providerCategory = catUpper.includes('TUTOR') || catUpper.includes('EDUCATION') ? 'TUTOR' : 'MAID';
+        if (expectedProviderCategory && providerCategory !== expectedProviderCategory) {
+            throw createHttpError(403, `This account is registered as a ${providerCategory}, not a ${expectedProviderCategory}`);
+        }
+    }
     const accessToken = signAccessToken({
         userId: user.id,
         role: user.role,
@@ -66,6 +82,7 @@ async function login(username, password, societyId) {
         refreshToken,
         mustChangePassword: user.must_change_password || false,
         role: user.role,
+        providerCategory,
         user,
     };
 }
