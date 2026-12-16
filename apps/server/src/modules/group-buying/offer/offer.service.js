@@ -108,9 +108,12 @@ async function selectOffer(orderId, offerId, societyId, presidentId, data) {
     if (winningOffer.status !== 'PENDING') {
         throw httpError(409, `Offer is already ${winningOffer.status}`);
     }
+    const tiersJson = typeof winningOffer.tiers === 'string'
+        ? winningOffer.tiers
+        : JSON.stringify(winningOffer.tiers || []);
     await (0, supabase_1.query)(`UPDATE group_orders
-     SET status = 'SUPPLIER_SELECTED', selected_supplier_id = $1, pricing_tiers = $2
-     WHERE id = $3`, [winningOffer.supplier_id, winningOffer.tiers, orderId]);
+     SET status = 'SUPPLIER_SELECTED', selected_supplier_id = $1, pricing_tiers = $2::jsonb
+     WHERE id = $3`, [winningOffer.supplier_id, tiersJson, orderId]);
     await (0, supabase_1.query)(`UPDATE supplier_offers SET status = 'ACCEPTED' WHERE id = $1`, [offerId]);
     await (0, supabase_1.query)(`UPDATE supplier_offers SET status = 'REJECTED' WHERE group_order_id = $1 AND id != $2`, [orderId, offerId]);
     (0, audit_service_1.log)(presidentId, societyId, 'offer.select', offerId, 'SupplierOffer', {

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,7 +11,7 @@ export default function AppLayout() {
     const { t } = useTranslation();
     const router = useRouter();
     const queryClient = useQueryClient();
-    const { accessToken, user } = useAuthStore();
+    const { accessToken, user, hasHydrated } = useAuthStore();
     const { data: notifData } = useQuery({
         queryKey: ['notifications-badge'],
         queryFn: () => getNotifications({ limit: 1 }),
@@ -18,6 +19,8 @@ export default function AppLayout() {
     });
     const unreadCount = notifData?.unreadCount ?? 0;
     useEffect(() => {
+        if (!hasHydrated)
+            return;
         if (!accessToken) {
             router.replace('/(auth)/login');
             return;
@@ -25,43 +28,87 @@ export default function AppLayout() {
         if (user?.mustChangePassword) {
             router.replace('/(auth)/change-password');
         }
-    }, [accessToken, user?.mustChangePassword]);
+    }, [hasHydrated, accessToken, user?.mustChangePassword]);
     useEffect(() => {
         if (!accessToken)
             return;
         registerForPushNotificationsAsync();
         return setupNotificationListeners(router, queryClient);
     }, [accessToken]);
+    if (!hasHydrated) {
+        return (<View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' }}>
+            <ActivityIndicator size="large" color="#1E3A8A"/>
+          </View>);
+    }
     if (!accessToken)
         return null;
     return (<Tabs screenOptions={{
             headerShown: false,
-            tabBarActiveTintColor: '#1565C0',
-            tabBarInactiveTintColor: '#757575',
+            tabBarActiveTintColor: '#1E40AF',
+            tabBarInactiveTintColor: '#64748B',
             tabBarStyle: {
-                backgroundColor: '#ffffff',
+                backgroundColor: '#FFFFFF',
                 borderTopWidth: 1,
-                borderTopColor: '#e0e0e0',
-                paddingBottom: 4,
-                height: 60,
+                borderTopColor: '#E2E8F0',
+                paddingTop: 6,
+                paddingBottom: 6,
+                height: 68,
+                shadowColor: '#0F172A',
+                shadowOpacity: 0.06,
+                shadowRadius: 10,
+                elevation: 8,
             },
             tabBarLabelStyle: {
                 fontSize: 12,
-                marginBottom: 2,
+                fontWeight: '700',
+                marginTop: 2,
+            },
+            tabBarBadgeStyle: {
+                backgroundColor: '#DC2626',
+                color: '#FFFFFF',
+                fontSize: 10,
+                fontWeight: '800',
             },
         }}>
       <Tabs.Screen name="home" options={{
             title: t('Home'),
-            tabBarIcon: ({ color, size, focused }) => (<Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color}/>),
+            tabBarIcon: ({ color, size, focused }) => (
+              <View style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: focused ? '#EFF6FF' : 'transparent',
+              }}>
+                <Ionicons name={focused ? 'home' : 'home-outline'} size={20} color={color}/>
+              </View>
+            ),
         }}/>
       <Tabs.Screen name="notifications" options={{
             title: t('notifications.title'),
-            tabBarIcon: ({ color, size, focused }) => (<Ionicons name={focused ? 'notifications' : 'notifications-outline'} size={size} color={color}/>),
+            tabBarIcon: ({ color, size, focused }) => (
+              <View style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: focused ? '#EFF6FF' : 'transparent',
+              }}>
+                <Ionicons name={focused ? 'notifications' : 'notifications-outline'} size={20} color={color}/>
+              </View>
+            ),
             tabBarBadge: unreadCount > 0 ? unreadCount : undefined,
         }}/>
       <Tabs.Screen name="profile" options={{
             title: t('My Profile'),
-            tabBarIcon: ({ color, size, focused }) => (<Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color}/>),
+            tabBarIcon: ({ color, size, focused }) => (
+              <View style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: focused ? '#EFF6FF' : 'transparent',
+              }}>
+                <Ionicons name={focused ? 'person' : 'person-outline'} size={20} color={color}/>
+              </View>
+            ),
         }}/>
       <Tabs.Screen name="complaints" options={{ href: '/complaints', title: t('Complaints'), tabBarItemStyle: { display: 'none' } }}/>
       <Tabs.Screen name="group-orders" options={{ href: '/group-orders', title: t('Bulk Orders'), tabBarItemStyle: { display: 'none' } }}/>

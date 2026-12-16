@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, ScrollView, View, Alert } from 'react-native';
+import { StyleSheet, ScrollView, View, Alert, Platform } from 'react-native';
 import { Card, Text, Button, Divider, ActivityIndicator } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProviderReviews, reportReviewAbuse } from '../../../../src/services/service-hub-reviews';
@@ -66,6 +66,13 @@ export default function ProviderReviewsScreen() {
 
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
               <Button mode="text" textColor="#D32F2F" compact onPress={() => {
+                if (Platform.OS === 'web') {
+                    reportAbuseMutation.mutate({
+                        reviewId: r._id,
+                        reason: 'Abusive or defamatory comment reported by provider',
+                    });
+                    return;
+                }
                 Alert.alert(t('Report Abusive Review'), t('Report this review to the Society President for review manipulation or abusive language?'), [
                     { text: t('Cancel') },
                     {

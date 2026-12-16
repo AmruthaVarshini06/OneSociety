@@ -27,6 +27,7 @@ export default function MyActiveServicesScreen() {
             const res = await getSeekerRequests();
             return Array.isArray(res.data) ? res.data : [];
         },
+        refetchInterval: 10000,
     });
     const activeCount = requests.filter((r) => r.status === 'ACTIVE' || r.status === 'AGREED').length;
     const pendingCount = requests.filter((r) => ['PENDING', 'REQUESTED', 'UNDER_DISCUSSION'].includes(r.status)).length;

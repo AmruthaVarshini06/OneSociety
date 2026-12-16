@@ -106,6 +106,7 @@ router.post('/:id/documents', auth_1.authenticate, async (req, res) => {
     if (profile.userId.toString() !== userId)
         return res.status(403).json({ message: 'Forbidden' });
     const doc = await svc.uploadProviderDocument({
+        providerId: profile.id,
         userId,
         societyId: req.user.societyId,
         ...req.body,

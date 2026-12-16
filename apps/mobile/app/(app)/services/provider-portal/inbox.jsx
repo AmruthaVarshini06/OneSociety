@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, ScrollView, View, Alert, RefreshControl } from 'react-native';
+import { StyleSheet, ScrollView, View, Alert, RefreshControl, Platform } from 'react-native';
 import { Card, Text, Button, Chip, Divider, ActivityIndicator } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +15,7 @@ export default function ProviderInboxScreen() {
             const res = await getProviderRequests();
             return Array.isArray(res.data) ? res.data : [];
         },
+        refetchInterval: 10000,
     });
     const acceptMutation = useMutation({
         mutationFn: async (requestId) => {
@@ -102,6 +103,10 @@ export default function ProviderInboxScreen() {
                       {t('Accept & Chat')}
                     </Button>
                     <Button mode="outlined" textColor="#D32F2F" compact onPress={() => {
+                        if (Platform.OS === 'web') {
+                            declineMutation.mutate({ requestId: r._id, reason: 'Time slot unavailable' });
+                            return;
+                        }
                         Alert.alert(t('Decline Request'), t('Select or confirm decline reason:'), [
                             { text: t('Cancel') },
                             { text: t('Slot Unavailable'), onPress: () => declineMutation.mutate({ requestId: r._id, reason: 'Time slot unavailable' }) },

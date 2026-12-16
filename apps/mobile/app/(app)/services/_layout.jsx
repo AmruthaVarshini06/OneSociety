@@ -12,8 +12,12 @@ export default function ServicesLayout() {
             router.replace('/(app)/home');
             return;
         }
-        if (canGoBack || router.canGoBack()) {
+        if (canGoBack) {
             router.back();
+            return;
+        }
+        if (pathname.startsWith('/services/request/') && pathname !== '/services/request/new') {
+            router.replace('/(app)/services/my-services');
             return;
         }
         if (pathname !== '/services' && pathname.startsWith('/services/')) {
@@ -44,11 +48,6 @@ export default function ServicesLayout() {
       <Stack.Screen name="provider-portal/earnings" options={{ title: t('Earnings Tracker') }}/>
       <Stack.Screen name="provider-portal/profile" options={{ title: t('Provider Profile') }}/>
       <Stack.Screen name="provider-portal/reviews" options={{ title: t('Customer Reviews') }}/>
-      <Stack.Screen name="admin/index" options={{ title: t('ServiceHub Admin') }}/>
-      <Stack.Screen name="admin/verification-queue" options={{ title: t('Verification Queue') }}/>
-      <Stack.Screen name="admin/providers" options={{ title: t('All Providers') }}/>
-      <Stack.Screen name="admin/create-provider" options={{ title: t('Create External Account') }}/>
-      <Stack.Screen name="admin/complaints" options={{ title: t('Complaints Management') }}/>
-      <Stack.Screen name="admin/reports" options={{ title: t('Reports & Analytics') }}/>
+      <Stack.Screen name="admin" options={{ headerShown: false }}/>
     </Stack>);
 }

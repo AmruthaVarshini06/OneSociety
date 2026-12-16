@@ -7,7 +7,7 @@ export default function RentalsLayout() {
     const { t } = useTranslation();
     const pathname = usePathname();
     const handleBack = (canGoBack) => {
-        if (canGoBack || router.canGoBack()) {
+        if (canGoBack) {
             router.back();
             return;
         }
@@ -29,7 +29,5 @@ export default function RentalsLayout() {
       <Stack.Screen name="requests" options={{ headerShown: false }}/>
       <Stack.Screen name="book" options={{ title: t('Book Item') }}/>
       <Stack.Screen name="bookings" options={{ headerShown: false }}/>
-      <Stack.Screen name="admin/reviews" options={{ title: t('Price Reviews') }}/>
-      <Stack.Screen name="admin/disputes" options={{ title: t('Dispute Queue') }}/>
     </Stack>);
 }

@@ -114,8 +114,8 @@ function categoryPatterns(cat) {
         return ['%fire%'];
     if (c.includes('structur'))
         return ['%structur%'];
-    if (c.includes('clubhouse') || c.includes('gym') || c.includes('pool'))
-        return ['%clubhouse%', '%gym%', '%pool%'];
+    if (c.includes('clubhouse') || c.includes('gym') || c.includes('pool') || c.includes('play'))
+        return ['%clubhouse%', '%gym%', '%pool%', '%play%'];
     return [`%${c}%`];
 }
 
@@ -145,11 +145,12 @@ async function getComplaintsFeed(societyId, filters) {
         sql += ` AND (${clauses.join(' OR ')})`;
     }
     if (filters.block && filters.block !== 'ALL') {
-        params.push(`%Block ${filters.block}%`);
+        const b = String(filters.block).trim();
+        params.push(`%Block ${b}%`);
         const bIdx = params.length;
-        params.push(`${filters.block}-%`);
-        const fIdx = params.length;
-        sql += ` AND (ic.location ILIKE $${bIdx} OR ic.title ILIKE $${bIdx} OR EXISTS (SELECT 1 FROM complaints comp WHERE comp.cluster_id = ic.id AND comp.flat_code ILIKE $${fIdx}))`;
+        params.push(`%(${b})%`);
+        const pIdx = params.length;
+        sql += ` AND (ic.location ILIKE $${bIdx} OR ic.title ILIKE $${bIdx} OR ic.location ILIKE $${pIdx} OR ic.title ILIKE $${pIdx})`;
     }
     if (filters.myComplaintsOnly && filters.residentId) {
         params.push(filters.residentId);
@@ -160,7 +161,13 @@ async function getComplaintsFeed(societyId, filters) {
         const sIdx = params.length;
         sql += ` AND (ic.title ILIKE $${sIdx} OR ic.location ILIKE $${sIdx} OR ic.category ILIKE $${sIdx})`;
     }
-    sql += ' ORDER BY ic.created_at DESC';
+    sql += ` ORDER BY CASE UPPER(COALESCE(ic.priority, 'MEDIUM'))
+        WHEN 'CRITICAL' THEN 1
+        WHEN 'HIGH' THEN 2
+        WHEN 'MEDIUM' THEN 3
+        WHEN 'LOW' THEN 4
+        ELSE 5
+    END ASC, ic.created_at DESC`;
     const res = await (0, supabase_1.query)(sql, params);
     return res.rows.map(c => ({
         _id: c.id,

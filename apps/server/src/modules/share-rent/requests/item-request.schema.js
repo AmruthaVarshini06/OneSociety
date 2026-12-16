@@ -22,8 +22,8 @@ exports.createItemOfferSchema = zod_1.z
     safeDepositPaise: zod_1.z.number().int().min(0, 'Deposit must be non-negative'),
     message: zod_1.z.string().max(500).optional(),
 })
-    .refine((data) => (data.chargeHourlyPaise && data.chargeHourlyPaise > 0) ||
-    (data.chargeDailyPaise && data.chargeDailyPaise > 0), { message: 'At least one rate (hourly or daily) must be specified' });
+    .refine((data) => (data.chargeHourlyPaise !== undefined && data.chargeHourlyPaise >= 0) ||
+    (data.chargeDailyPaise !== undefined && data.chargeDailyPaise >= 0), { message: 'At least one rate (hourly or daily) must be specified' });
 exports.listItemRequestsQuerySchema = zod_1.z.object({
     category: zod_1.z.string().optional(),
     status: zod_1.z.enum(['OPEN', 'FULFILLED', 'CANCELLED', 'EXPIRED']).optional(),

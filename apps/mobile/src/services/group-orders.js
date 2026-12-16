@@ -11,6 +11,10 @@ export async function createGroupOrder(payload) {
     const res = await apiClient.post('/api/v1/group-buying/orders', payload);
     return res.data;
 }
+export async function suggestGroupOrder(payload) {
+    const res = await apiClient.post('/api/v1/group-buying/orders/suggest', payload);
+    return res.data;
+}
 export async function cancelGroupOrder(id, reason) {
     const res = await apiClient.patch(`/api/v1/group-buying/orders/${id}/cancel`, { reason });
     return res.data;

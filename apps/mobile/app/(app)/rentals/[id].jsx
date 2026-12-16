@@ -1,30 +1,43 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Alert, Image, } from 'react-native';
-import { Text, Card, Chip, Button, ActivityIndicator, Divider, Switch, TextInput, Dialog, Portal, } from 'react-native-paper';
+import { View, ScrollView, StyleSheet, Alert, Image, TouchableOpacity, Platform } from 'react-native';
+import { Text, Card, ActivityIndicator, Switch } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
-import { getRentalItem, toggleItemAvailability, deleteRentalItem, escalateRentalItem, } from '../../../src/services/rentals';
+import { getRentalItem, toggleItemAvailability, deleteRentalItem } from '../../../src/services/rentals';
 import { getRatingsForItem } from '../../../src/services/rental-ratings';
+import apiClient from '../../../src/api/client';
+
+function resolvePhotoUri(uri) {
+    if (!uri)
+        return null;
+    if (uri.startsWith('http') || uri.startsWith('data:'))
+        return uri;
+    const base = (apiClient.defaults.baseURL || 'http://localhost:3000').replace(/\/$/, '');
+    return `${base}${uri.startsWith('/') ? '' : '/'}${uri}`;
+}
+
 export default function RentalItemDetailScreen() {
     const { t } = useTranslation();
     const { id } = useLocalSearchParams();
     const user = useAuthStore((s) => s.user);
     const queryClient = useQueryClient();
-    const [escalateDialogVisible, setEscalateDialogVisible] = useState(false);
-    const [escalateReason, setEscalateReason] = useState('');
-    const { data: item, isLoading, refetch } = useQuery({
+
+    const { data: item, isLoading } = useQuery({
         queryKey: ['rental-item', id],
         queryFn: () => getRentalItem(id),
         enabled: !!id,
     });
+
     const { data: reviews = [] } = useQuery({
         queryKey: ['item-reviews', id],
         queryFn: () => getRatingsForItem(id),
         enabled: !!id,
     });
+
     const toggleMutation = useMutation({
         mutationFn: (newAvail) => toggleItemAvailability(id, newAvail),
         onSuccess: () => {
@@ -33,6 +46,7 @@ export default function RentalItemDetailScreen() {
             queryClient.invalidateQueries({ queryKey: ['my-rentals'] });
         },
     });
+
     const deleteMutation = useMutation({
         mutationFn: () => deleteRentalItem(id),
         onSuccess: () => {
@@ -42,370 +56,352 @@ export default function RentalItemDetailScreen() {
             router.replace('/(app)/rentals');
         },
     });
-    const escalateMutation = useMutation({
-        mutationFn: (reason) => escalateRentalItem(id, reason),
-        onSuccess: () => {
-            setEscalateDialogVisible(false);
-            setEscalateReason('');
-            queryClient.invalidateQueries({ queryKey: ['rental-item', id] });
-            Alert.alert(t('Escalated'), t('Your item has been submitted to the Society President for review.'));
-        },
-    });
+
     if (isLoading || !item) {
-        return (<View style={styles.center}>
-        <ActivityIndicator size="large"/>
-      </View>);
+        return (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color="#16A34A"/>
+          </View>
+        );
     }
+
     const ownerId = typeof item.ownerId === 'object' ? item.ownerId?._id : item.ownerId;
     const isOwner = user?.userId === ownerId;
     const flatNumber = typeof item.flatId === 'object' && item.flatId ? item.flatId.number : item.pickupLocation;
-    return (<SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        
-        {item.photos && item.photos.length > 0 ? (<Image source={{ uri: item.photos[0] }} style={styles.heroImage} resizeMode="cover"/>) : (<View style={[styles.heroImage, styles.placeholderImage]}>
-            <Text variant="titleMedium" style={{ color: '#9E9E9E' }}>
-              {t('No photo uploaded')}
-            </Text>
-          </View>)}
+    const photoUri = resolvePhotoUri(item.photos?.[0]);
 
-        
-        <Card style={styles.card} mode="outlined">
-          <Card.Content>
-            <View style={styles.titleRow}>
-              <View style={{ flex: 1 }}>
-                <Text variant="headlineSmall" style={styles.title}>
-                  {item.name}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                  <Text variant="bodySmall" style={styles.categorySub}>
-                    {item.category.toUpperCase()} • {t('Flat')} {flatNumber}
-                  </Text>
-                  {item.ratingCount && item.ratingCount > 0 ? (<Chip compact icon="star" style={{ backgroundColor: '#FFF8E1' }}>
-                      {item.averageRating} ({item.ratingCount})
-                    </Chip>) : null}
+    return (
+      <SafeAreaView style={styles.container} edges={['bottom']}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.innerWrap}>
+            <Card style={styles.heroCard} mode="elevated">
+              {photoUri ? (
+                <Image source={{ uri: photoUri }} style={styles.heroImage} resizeMode="contain"/>
+              ) : (
+                <View style={[styles.heroImage, styles.placeholderImage]}>
+                  <MaterialCommunityIcons name="image-off-outline" size={36} color="#94A3B8"/>
+                  <Text style={{ color: '#64748B', marginTop: 6 }}>{t('No photo uploaded')}</Text>
                 </View>
-              </View>
+              )}
 
-              <Chip style={[
-            styles.statusChip,
-            item.isAvailable ? styles.availableChip : styles.unavailableChip,
-        ]}>
-                {item.isAvailable ? t('Available') : t('Paused / Unavailable')}
-              </Chip>
-            </View>
+              <Card.Content style={{ gap: 12, paddingTop: 14 }}>
+                <View style={styles.titleRow}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text variant="headlineSmall" style={styles.title}>{item.name}</Text>
+                    <View style={styles.metaRowInline}>
+                      <MaterialCommunityIcons name="home-outline" size={14} color="#64748B"/>
+                      <Text style={styles.categorySub}>
+                        {(item.category || 'GENERAL').toUpperCase()} • {t('Flat')} {flatNumber || '—'}
+                      </Text>
+                      {item.ratingCount && item.ratingCount > 0 ? (
+                        <View style={styles.ratingBadge}>
+                          <MaterialCommunityIcons name="star" size={13} color="#D97706"/>
+                          <Text style={styles.ratingText}>{item.averageRating} ({item.ratingCount})</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
 
-            {item.aiPriceVerification && (<View style={styles.aiVerificationBox}>
-                <View style={styles.aiBadgeRow}>
-                  <Chip icon="check-decagram" compact style={styles.aiBadge}>
-                    {t('Price Verified by AI:')} {item.aiPriceVerification.verdict}
-                  </Chip>
-                </View>
-                <Text variant="bodySmall" style={styles.aiReason}>
-                  {item.aiPriceVerification.reason}
-                </Text>
-              </View>)}
-
-            <Divider style={{ marginVertical: 12 }}/>
-
-            
-            <Text variant="titleSmall" style={styles.sectionHeading}>
-              {t('Rental Rates & Escrow Deposit')}
-            </Text>
-            <View style={styles.ratesContainer}>
-              {item.chargeHourlyPaise ? (<View style={styles.rateBox}>
-                  <Text variant="headlineSmall" style={styles.rateValue}>
-                    ₹{(item.chargeHourlyPaise / 100).toFixed(0)}
-                  </Text>
-                  <Text variant="bodySmall" style={styles.rateUnit}>
-                    {t('per hour')}
-                  </Text>
-                </View>) : null}
-
-              {item.chargeDailyPaise ? (<View style={styles.rateBox}>
-                  <Text variant="headlineSmall" style={styles.rateValue}>
-                    ₹{(item.chargeDailyPaise / 100).toFixed(0)}
-                  </Text>
-                  <Text variant="bodySmall" style={styles.rateUnit}>
-                    {t('per day')}
-                  </Text>
-                </View>) : null}
-
-              <View style={[styles.rateBox, styles.depositBox]}>
-                <Text variant="headlineSmall" style={[styles.rateValue, { color: '#2E7D32' }]}>
-                  ₹{(item.safeDepositPaise / 100).toFixed(0)}
-                </Text>
-                <Text variant="bodySmall" style={styles.rateUnit}>
-                  {t('refundable deposit')}
-                </Text>
-              </View>
-            </View>
-          </Card.Content>
-        </Card>
-
-        
-        <Card style={styles.card} mode="outlined">
-          <Card.Content style={{ gap: 8 }}>
-            <Text variant="titleSmall" style={styles.sectionHeading}>
-              {t('Item Condition & Specs')}
-            </Text>
-            <View style={styles.metaRow}>
-              <Text variant="bodyMedium" style={styles.metaLabel}>
-                {t('Condition:')}
-              </Text>
-              <Chip compact>{item.condition.replace('_', ' ')}</Chip>
-            </View>
-
-            <View style={styles.metaRow}>
-              <Text variant="bodyMedium" style={styles.metaLabel}>
-                {t('Approx Age:')}
-              </Text>
-              <Text variant="bodyMedium">{t('{{years}} year(s)', { years: item.ageYears })}</Text>
-            </View>
-
-            <View style={styles.metaRow}>
-              <Text variant="bodyMedium" style={styles.metaLabel}>
-                {t('Pickup At:')}
-              </Text>
-              <Text variant="bodyMedium">{item.pickupLocation}</Text>
-            </View>
-
-            <Divider style={{ marginVertical: 6 }}/>
-
-            <Text variant="titleSmall" style={styles.sectionHeading}>
-              {t('Description')}
-            </Text>
-            <Text variant="bodyMedium" style={styles.descText}>
-              {item.description}
-            </Text>
-
-            {item.usageRules && item.usageRules.length > 0 && (<>
-                <Divider style={{ marginVertical: 6 }}/>
-                <Text variant="titleSmall" style={styles.sectionHeading}>
-                  {t('Usage Rules')}
-                </Text>
-                {item.usageRules.map((rule, idx) => (<Text key={idx} variant="bodySmall" style={styles.ruleItem}>
-                    • {rule}
-                  </Text>))}
-              </>)}
-          </Card.Content>
-        </Card>
-
-        
-        {reviews.length > 0 && (<Card style={styles.card} mode="outlined">
-            <Card.Content style={{ gap: 8 }}>
-              <View style={styles.titleRow}>
-                <Text variant="titleSmall" style={styles.sectionHeading}>
-                  {t('Neighbour Reviews ({{count}})', { count: reviews.length })}
-                </Text>
-                {item.averageRating ? (<Chip compact icon="star" style={{ backgroundColor: '#FFF8E1' }}>
-                    {item.averageRating} / 5
-                  </Chip>) : null}
-              </View>
-              {reviews.map((r, idx) => (<View key={idx} style={{ backgroundColor: '#F9F9F9', padding: 8, borderRadius: 6, marginVertical: 2 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text variant="bodySmall" style={{ fontWeight: '700' }}>
-                      {typeof r.raterId === 'object' ? r.raterId.username : t('Neighbour')}
-                    </Text>
-                    <Text style={{ color: '#F57F17', fontWeight: '800' }}>
-                      {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}
+                  <View style={[styles.statusBadge, item.isAvailable ? styles.availableBadge : styles.unavailableBadge]}>
+                    <Text style={[styles.statusText, { color: item.isAvailable ? '#15803D' : '#B91C1C' }]}>
+                      {item.isAvailable ? t('Available') : t('Paused')}
                     </Text>
                   </View>
-                  {r.comment ? (<Text variant="bodySmall" style={{ color: '#616161', marginTop: 2 }}>
-                      "{r.comment}"
-                    </Text>) : null}
-                </View>))}
-            </Card.Content>
-          </Card>)}
-
-        
-        {isOwner ? (<Card style={[styles.card, styles.ownerCard]} mode="elevated">
-            <Card.Content style={{ gap: 10 }}>
-              <Text variant="titleMedium" style={styles.ownerTitle}>
-                {t('Owner Settings')}
-              </Text>
-
-              <View style={styles.toggleRow}>
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyMedium" style={{ fontWeight: '600' }}>
-                    {t('Available for Sharing')}
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: '#757575' }}>
-                    {t('Toggle off to pause bookings without deleting the listing.')}
-                  </Text>
                 </View>
-                <Switch value={item.isAvailable} onValueChange={(val) => toggleMutation.mutate(val)}/>
-              </View>
 
-              {item.status === 'DRAFT' && (<Button mode="contained-tonal" icon="shield-alert" onPress={() => setEscalateDialogVisible(true)} style={{ marginTop: 4 }}>
-                  {t('Disagree with AI? Escalate to President')}
-                </Button>)}
+                {item.aiPriceVerification && (
+                  <View style={styles.aiBox}>
+                    <MaterialCommunityIcons name="check-decagram" size={16} color="#15803D"/>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.aiTitle}>
+                        {t('Price Verified by AI')}: {item.aiPriceVerification.verdict}
+                      </Text>
+                      {item.aiPriceVerification.reason ? (
+                        <Text style={styles.aiReason}>{item.aiPriceVerification.reason}</Text>
+                      ) : null}
+                    </View>
+                  </View>
+                )}
 
-              <Button mode="outlined" textColor="#D32F2F" icon="delete-outline" onPress={() => {
-                Alert.alert(t('Delete Item'), t('Are you sure you want to remove this item listing?'), [
-                    { text: t('Cancel'), style: 'cancel' },
-                    { text: t('Delete'), style: 'destructive', onPress: () => deleteMutation.mutate() },
-                ]);
-            }}>
-                {t('Delete Listing')}
-              </Button>
-            </Card.Content>
-          </Card>) : (<Card style={styles.card} mode="outlined">
-            <Card.Content>
-              <Text variant="titleMedium" style={{ fontWeight: '600', marginBottom: 4 }}>
-                {t('Ready to Borrow?')}
-              </Text>
-              <Text variant="bodySmall" style={{ color: '#757575', marginBottom: 12 }}>
-                {t('Booking request, calendar slot selection, escrow safe deposit, and photo proof handover start here.')}
-              </Text>
-              <Button mode="contained" icon="calendar-clock" disabled={!item.isAvailable} onPress={() => {
-                router.push(`/(app)/rentals/book?id=${item._id}`);
-            }}>
-                {item.isAvailable ? t('Request to Rent') : t('Item Currently Unavailable')}
-              </Button>
-            </Card.Content>
-          </Card>)}
-      </ScrollView>
+                <View style={styles.ratesContainer}>
+                  {item.chargeHourlyPaise ? (
+                    <View style={styles.rateBox}>
+                      <Text style={styles.rateValue}>₹{(item.chargeHourlyPaise / 100).toFixed(0)}</Text>
+                      <Text style={styles.rateUnit}>{t('per hour')}</Text>
+                    </View>
+                  ) : null}
+                  {item.chargeDailyPaise ? (
+                    <View style={styles.rateBox}>
+                      <Text style={styles.rateValue}>₹{(item.chargeDailyPaise / 100).toFixed(0)}</Text>
+                      <Text style={styles.rateUnit}>{t('per day')}</Text>
+                    </View>
+                  ) : null}
+                  <View style={[styles.rateBox, styles.depositBox]}>
+                    <Text style={[styles.rateValue, { color: '#15803D' }]}>
+                      ₹{(Number(item.safeDepositPaise || 0) / 100).toFixed(0)}
+                    </Text>
+                    <Text style={[styles.rateUnit, { color: '#15803D' }]}>{t('refundable deposit')}</Text>
+                  </View>
+                </View>
+              </Card.Content>
+            </Card>
 
-      
-      <Portal>
-        <Dialog visible={escalateDialogVisible} onDismiss={() => setEscalateDialogVisible(false)}>
-          <Dialog.Title>{t('Escalate to President')}</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodySmall" style={{ marginBottom: 10 }}>
-              {t('Explain why you believe your requested price or deposit is fair for this item.')}
-            </Text>
-            <TextInput label={t('Reason for President Review')} value={escalateReason} onChangeText={setEscalateReason} multiline numberOfLines={3} mode="outlined"/>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setEscalateDialogVisible(false)}>{t('Cancel')}</Button>
-            <Button mode="contained" loading={escalateMutation.isPending} disabled={!escalateReason.trim() || escalateMutation.isPending} onPress={() => escalateMutation.mutate(escalateReason.trim())}>
-              {t('Submit Review')}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-    </SafeAreaView>);
+            <Card style={styles.card} mode="elevated">
+              <Card.Content style={{ gap: 12 }}>
+                <Text style={styles.sectionHeading}>{t('Item Condition & Details')}</Text>
+
+                <View style={styles.specsGrid}>
+                  <View style={styles.specTile}>
+                    <Text style={styles.specLabel}>{t('Condition')}</Text>
+                    <Text style={styles.specValue}>{(item.condition || 'GOOD').replace('_', ' ')}</Text>
+                  </View>
+                  <View style={styles.specTile}>
+                    <Text style={styles.specLabel}>{t('Approx Age')}</Text>
+                    <Text style={styles.specValue}>{t('{{years}} year(s)', { years: item.ageYears || 0 })}</Text>
+                  </View>
+                  <View style={styles.specTile}>
+                    <Text style={styles.specLabel}>{t('Pickup At')}</Text>
+                    <Text style={styles.specValue}>{item.pickupLocation || `${t('Flat')} ${flatNumber}`}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.descBox}>
+                  <Text style={styles.descLabel}>{t('Description')}</Text>
+                  <Text style={styles.descText}>{item.description}</Text>
+                </View>
+
+                {item.usageRules && item.usageRules.length > 0 && (
+                  <View style={{ gap: 6 }}>
+                    <Text style={styles.descLabel}>{t('Usage Rules')}</Text>
+                    {item.usageRules.map((rule, idx) => (
+                      <View key={idx} style={styles.ruleRow}>
+                        <MaterialCommunityIcons name="check-circle-outline" size={15} color="#16A34A"/>
+                        <Text style={styles.ruleItem}>{rule}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </Card.Content>
+            </Card>
+
+            {reviews.length > 0 && (
+              <Card style={styles.card} mode="elevated">
+                <Card.Content style={{ gap: 10 }}>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.sectionHeading}>{t('Neighbour Reviews ({{count}})', { count: reviews.length })}</Text>
+                    {item.averageRating ? (
+                      <View style={styles.ratingBadge}>
+                        <MaterialCommunityIcons name="star" size={13} color="#D97706"/>
+                        <Text style={styles.ratingText}>{item.averageRating} / 5</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  {reviews.map((r, idx) => (
+                    <View key={idx} style={styles.reviewItem}>
+                      <View style={styles.reviewTop}>
+                        <Text style={styles.reviewAuthor}>
+                          {typeof r.raterId === 'object' ? r.raterId.username : t('Neighbour')}
+                        </Text>
+                        <Text style={styles.reviewStars}>
+                          {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}
+                        </Text>
+                      </View>
+                      {r.comment ? <Text style={styles.reviewComment}>"{r.comment}"</Text> : null}
+                    </View>
+                  ))}
+                </Card.Content>
+              </Card>
+            )}
+
+            {isOwner ? (
+              <Card style={[styles.card, styles.ownerCard]} mode="elevated">
+                <Card.Content style={{ gap: 12 }}>
+                  <Text style={styles.sectionHeading}>{t('Owner Settings')}</Text>
+                  <View style={styles.toggleRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontWeight: '700', color: '#0F172A' }}>{t('Available for Sharing')}</Text>
+                      <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                        {t('Toggle off to pause bookings without deleting the listing.')}
+                      </Text>
+                    </View>
+                    <Switch value={item.isAvailable} color="#16A34A" onValueChange={(val) => toggleMutation.mutate(val)}/>
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.deleteBtn}
+                    onPress={() => {
+                        if (Platform.OS === 'web') {
+                            deleteMutation.mutate();
+                        } else {
+                            Alert.alert(t('Delete Item'), t('Are you sure you want to remove this item listing?'), [
+                                { text: t('Cancel'), style: 'cancel' },
+                                { text: t('Delete'), style: 'destructive', onPress: () => deleteMutation.mutate() },
+                            ]);
+                        }
+                    }}
+                  >
+                    <MaterialCommunityIcons name="delete-outline" size={16} color="#DC2626"/>
+                    <Text style={styles.deleteBtnText}>{t('Delete Listing')}</Text>
+                  </TouchableOpacity>
+                </Card.Content>
+              </Card>
+            ) : (
+              <Card style={styles.ctaCard} mode="elevated">
+                <Card.Content style={{ gap: 12 }}>
+                  <View>
+                    <Text style={styles.ctaTitle}>{t('Ready to Borrow?')}</Text>
+                    <Text style={styles.ctaSub}>
+                      {t('Choose your rental dates, lock refundable deposit in escrow, and coordinate handover.')}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    disabled={!item.isAvailable}
+                    style={[styles.rentBtn, !item.isAvailable && { opacity: 0.5 }]}
+                    onPress={() => router.push(`/(app)/rentals/book?id=${item._id}`)}
+                  >
+                    <MaterialCommunityIcons name="calendar-clock" size={18} color="#FFFFFF"/>
+                    <Text style={styles.rentBtnText}>
+                      {item.isAvailable ? t('Request to Rent') : t('Item Currently Unavailable')}
+                    </Text>
+                  </TouchableOpacity>
+                </Card.Content>
+              </Card>
+            )}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
 }
+
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8F9FA' },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    scroll: { paddingBottom: 32 },
-    heroImage: {
-        width: '100%',
-        height: 220,
-        backgroundColor: '#EEEEEE',
-    },
-    placeholderImage: {
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    card: {
-        marginHorizontal: 16,
-        marginTop: 12,
-        borderRadius: 12,
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' },
+    scroll: { padding: 16, paddingBottom: 36 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
+    heroCard: {
+        borderRadius: 18,
         backgroundColor: '#FFFFFF',
-    },
-    titleRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        gap: 8,
-    },
-    title: {
-        fontWeight: '700',
-        color: '#212121',
-    },
-    categorySub: {
-        color: '#757575',
-        marginTop: 2,
-        fontWeight: '500',
-    },
-    statusChip: {
-        alignSelf: 'flex-start',
-    },
-    availableChip: {
-        backgroundColor: '#E8F5E9',
-    },
-    unavailableChip: {
-        backgroundColor: '#FFEBEE',
-    },
-    aiVerificationBox: {
-        backgroundColor: '#F1F8E9',
-        borderRadius: 8,
-        padding: 10,
-        marginTop: 10,
         borderWidth: 1,
-        borderColor: '#C5E1A5',
+        borderColor: '#E2E8F0',
+        overflow: 'hidden',
     },
-    aiBadgeRow: {
+    heroImage: { width: '100%', height: 220, backgroundColor: '#F8FAFC' },
+    placeholderImage: { justifyContent: 'center', alignItems: 'center' },
+    titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
+    title: { fontWeight: '900', color: '#0F172A' },
+    metaRowInline: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+    categorySub: { fontSize: 12, color: '#64748B', fontWeight: '700' },
+    ratingBadge: {
         flexDirection: 'row',
-        marginBottom: 4,
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#FEF3C7',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 8,
     },
-    aiBadge: {
-        backgroundColor: '#DCEDC8',
-    },
-    aiReason: {
-        color: '#33691E',
-        fontWeight: '500',
-    },
-    sectionHeading: {
-        fontWeight: '700',
-        color: '#424242',
-        marginBottom: 6,
-    },
-    ratesContainer: {
+    ratingText: { fontSize: 11, fontWeight: '800', color: '#B45309' },
+    statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+    availableBadge: { backgroundColor: '#DCFCE7' },
+    unavailableBadge: { backgroundColor: '#FEE2E2' },
+    statusText: { fontSize: 11, fontWeight: '800' },
+    aiBox: {
         flexDirection: 'row',
-        gap: 10,
-        marginTop: 6,
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        borderRadius: 10,
+        padding: 10,
     },
+    aiTitle: { fontSize: 12, fontWeight: '800', color: '#15803D' },
+    aiReason: { fontSize: 12, color: '#166534', marginTop: 2 },
+    ratesContainer: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
     rateBox: {
         flex: 1,
-        backgroundColor: '#F5F5F5',
-        padding: 10,
-        borderRadius: 8,
-        alignItems: 'center',
-    },
-    depositBox: {
-        backgroundColor: '#E8F5E9',
-    },
-    rateValue: {
-        fontWeight: '700',
-        color: '#1565C0',
-    },
-    rateUnit: {
-        color: '#616161',
-        marginTop: 2,
-        textAlign: 'center',
-    },
-    metaRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    metaLabel: {
-        fontWeight: '500',
-        color: '#616161',
-    },
-    descText: {
-        color: '#424242',
-        lineHeight: 20,
-    },
-    ruleItem: {
-        color: '#616161',
-        marginVertical: 2,
-    },
-    ownerCard: {
-        borderColor: '#90CAF9',
+        minWidth: 120,
+        backgroundColor: '#F0F9FF',
         borderWidth: 1,
-    },
-    ownerTitle: {
-        fontWeight: '700',
-        color: '#1565C0',
-    },
-    toggleRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
+        borderColor: '#BAE6FD',
+        padding: 12,
+        borderRadius: 12,
         alignItems: 'center',
-        paddingVertical: 4,
     },
+    depositBox: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+    rateValue: { fontSize: 20, fontWeight: '900', color: '#0369A1' },
+    rateUnit: { fontSize: 11, fontWeight: '700', color: '#0369A1', marginTop: 2 },
+    card: {
+        borderRadius: 16,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    sectionHeading: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+    specsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    specTile: {
+        flex: 1,
+        minWidth: 150,
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 10,
+        padding: 10,
+        gap: 2,
+    },
+    specLabel: { fontSize: 11, fontWeight: '700', color: '#64748B' },
+    specValue: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
+    descBox: { backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, gap: 4 },
+    descLabel: { fontSize: 12, fontWeight: '800', color: '#475569' },
+    descText: { fontSize: 13, color: '#334155', lineHeight: 20 },
+    ruleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    ruleItem: { fontSize: 13, color: '#334155' },
+    reviewItem: { backgroundColor: '#F8FAFC', padding: 10, borderRadius: 10, gap: 4 },
+    reviewTop: { flexDirection: 'row', justifyContent: 'space-between' },
+    reviewAuthor: { fontSize: 12, fontWeight: '800', color: '#0F172A' },
+    reviewStars: { color: '#D97706', fontWeight: '800' },
+    reviewComment: { fontSize: 12, color: '#475569' },
+    ownerCard: { borderLeftWidth: 4, borderLeftColor: '#16A34A' },
+    toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    escalateBtn: {
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#EEF2FF',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    escalateBtnText: { fontSize: 13, fontWeight: '700', color: '#1E3A8A' },
+    deleteBtn: {
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    deleteBtnText: { fontSize: 13, fontWeight: '700', color: '#DC2626' },
+    ctaCard: {
+        borderRadius: 16,
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+    },
+    ctaTitle: { fontSize: 16, fontWeight: '800', color: '#14532D' },
+    ctaSub: { fontSize: 12, color: '#15803D', marginTop: 2 },
+    rentBtn: {
+        height: 46,
+        borderRadius: 12,
+        backgroundColor: '#16A34A',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+    },
+    rentBtnText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
 });

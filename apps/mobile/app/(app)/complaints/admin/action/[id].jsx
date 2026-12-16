@@ -1,9 +1,44 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
-import { Text, Card, TextInput, Button, Chip, SegmentedButtons, ActivityIndicator, Divider, RadioButton, Switch, } from 'react-native-paper';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, StyleSheet, ScrollView, Alert, TouchableOpacity, TextInput, Image, Platform } from 'react-native';
+import { Text, ActivityIndicator, Switch } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { getClusterDetails, getSuggestedVendors, markContacted, startWorkInProgress, markSolved, recordCost, recordPayment, markOutOfScope, overridePriority, checkVendorClash, } from '../../../../../src/services/complaints';
+import {
+    getClusterDetails,
+    getSuggestedVendors,
+    markContacted,
+    startWorkInProgress,
+    markSolved,
+    recordCost,
+    recordPayment,
+    markOutOfScope,
+    overridePriority,
+    checkVendorClash,
+} from '../../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+
+const PRIORITY_STYLES = {
+    CRITICAL: { color: '#B91C1C', bg: '#FEE2E2' },
+    HIGH: { color: '#B45309', bg: '#FEF3C7' },
+    MEDIUM: { color: '#1D4ED8', bg: '#DBEAFE' },
+    LOW: { color: '#475569', bg: '#F1F5F9' },
+};
+
+const STATUS_STYLES = {
+    NEW: { color: '#4338CA', bg: '#EEF2FF' },
+    REOPENED: { color: '#B91C1C', bg: '#FEE2E2' },
+    CONTACTED: { color: '#0369A1', bg: '#E0F2FE' },
+    IN_PROGRESS: { color: '#B45309', bg: '#FEF3C7' },
+    SOLVED: { color: '#15803D', bg: '#DCFCE7' },
+};
+
+const formatDateOffset = (days) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+};
+
 export default function PresidentIssueActionScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -17,36 +52,44 @@ export default function PresidentIssueActionScreen() {
     const [vendorName, setVendorName] = useState('');
     const [vendorPhone, setVendorPhone] = useState('');
     const [vendorTrade, setVendorTrade] = useState('');
-    const [visitDate, setVisitDate] = useState('2026-11-25');
-    const [expectedCompletion, setExpectedCompletion] = useState('2026-11-26');
+    const [visitDate, setVisitDate] = useState(() => formatDateOffset(0));
+    const [expectedCompletion, setExpectedCompletion] = useState(() => formatDateOffset(1));
     const [contactNotes, setContactNotes] = useState('');
     const [allowAdditionalVendor, setAllowAdditionalVendor] = useState(false);
     const [clashWarning, setClashWarning] = useState(null);
-    const [wipNote, setWipNote] = useState('Technician arrived on site with spare parts. Disassembled panel.');
-    const [wipPhotos, setWipPhotos] = useState([
-        'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=500',
-    ]);
-    const [solvedPhotos, setSolvedPhotos] = useState([
-        'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f8?w=500',
-    ]);
-    const [solvedNote, setSolvedNote] = useState('Wiring and breaker replaced. Tested under load, all working.');
-    const [serviceChargeRs, setServiceChargeRs] = useState('1200');
-    const [partsChargeRs, setPartsChargeRs] = useState('650');
-    const [otherChargeRs, setOtherChargeRs] = useState('0');
+    const [wipNote, setWipNote] = useState('');
+    const [wipPhotos, setWipPhotos] = useState([]);
+    const [wipPhotoUrl, setWipPhotoUrl] = useState('');
+    const [solvedPhotos, setSolvedPhotos] = useState([]);
+    const [solvedPhotoUrl, setSolvedPhotoUrl] = useState('');
+    const [solvedNote, setSolvedNote] = useState('');
+    const [serviceChargeRs, setServiceChargeRs] = useState('');
+    const [partsChargeRs, setPartsChargeRs] = useState('');
+    const [otherChargeRs, setOtherChargeRs] = useState('');
     const [paymentMode, setPaymentMode] = useState('UPI');
-    const [paymentRef, setPaymentRef] = useState('UPI-REF-984321');
+    const [paymentRef, setPaymentRef] = useState('');
     const [costWarning, setCostWarning] = useState(null);
     const [overrideLevel, setOverrideLevel] = useState('HIGH');
     const [overrideScore, setOverrideScore] = useState('75');
     const [overrideReason, setOverrideReason] = useState('');
     const [outOfScopeReason, setOutOfScopeReason] = useState('');
     const [saving, setSaving] = useState(false);
+    const initializedTabRef = useRef(false);
+
     const fetchDetails = useCallback(async () => {
         try {
             const res = await getClusterDetails(id);
             const data = res.data;
             setIssue(data);
-            if (data.assignedVendors?.length > 0) {
+            if (!initializedTabRef.current) {
+                initializedTabRef.current = true;
+                if (data.status === 'CONTACTED') setActiveTab('wip');
+                else if (data.status === 'IN_PROGRESS') setActiveTab('solve');
+                else if (data.status === 'SOLVED') setActiveTab('cost');
+                else setActiveTab('contact');
+            }
+            const hasAssigned = data.assignedVendors?.length > 0;
+            if (hasAssigned) {
                 const v = data.assignedVendors[0];
                 setVendorName(v.vendorName || '');
                 setVendorPhone(v.vendorPhone || '');
@@ -54,7 +97,7 @@ export default function PresidentIssueActionScreen() {
             }
             const vRes = await getSuggestedVendors(data.category);
             setSuggestedVendors(vRes.data.vendors || []);
-            if (vRes.data.vendors?.length > 0) {
+            if (!hasAssigned && vRes.data.vendors?.length > 0) {
                 const first = vRes.data.vendors[0];
                 setVendorType(first.source);
                 setSelectedVendorId(first.id);
@@ -62,35 +105,35 @@ export default function PresidentIssueActionScreen() {
                 setVendorPhone(first.phone);
                 setVendorTrade(first.trade);
             }
-        }
-        catch (err) {
+        } catch (err) {
             Alert.alert(t('Error'), err.response?.data?.error || t('Failed to load issue'));
-        }
-        finally {
+        } finally {
             setLoading(false);
         }
     }, [id]);
+
     useEffect(() => {
         fetchDetails();
     }, [fetchDetails]);
+
     const runClashCheck = async (phone, date) => {
-        if (!phone || !date)
-            return;
+        if (!phone || !date) return;
         try {
             const res = await checkVendorClash(phone, date, id);
             if (res.data.hasClash) {
-                setClashWarning(t('Schedule clash warning: Vendor has other jobs on this date ({{issues}})', {
-                    issues: res.data.clashingIssues.map((i) => i.title).join(', '),
-                }));
-            }
-            else {
+                setClashWarning(
+                    t('Schedule clash warning: Vendor has other jobs on this date ({{issues}})', {
+                        issues: res.data.clashingIssues.map((i) => i.title).join(', '),
+                    })
+                );
+            } else {
                 setClashWarning(null);
             }
-        }
-        catch (err) {
+        } catch (err) {
             console.warn('Clash check failed:', err);
         }
     };
+
     const handleSelectVendor = (v) => {
         setVendorType(v.source);
         setSelectedVendorId(v.id);
@@ -99,6 +142,7 @@ export default function PresidentIssueActionScreen() {
         setVendorTrade(v.trade);
         runClashCheck(v.phone, visitDate);
     };
+
     const handleMarkContacted = async () => {
         if (!vendorName.trim() || !vendorPhone.trim() || !vendorTrade.trim()) {
             Alert.alert(t('Required Fields'), t('Vendor name, phone, and trade are required.'));
@@ -118,23 +162,114 @@ export default function PresidentIssueActionScreen() {
                 allowAdditionalVendor,
                 clientVersion: issue.version,
             });
-            Alert.alert(t('Vendor Contacted'), t('Status updated to CONTACTED. This issue has now left your "Needs Action" list.'), [{ text: t('OK'), onPress: () => fetchDetails() }]);
-        }
-        catch (err) {
+            Alert.alert(
+                t('Vendor Contacted'),
+                t('Status updated to CONTACTED. This issue has now left your "Needs Action" list.'),
+                [{ text: t('OK'), onPress: () => fetchDetails() }]
+            );
+        } catch (err) {
             if (err.response?.status === 409) {
                 Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'), [
                     { text: t('Refresh'), onPress: () => fetchDetails() },
                 ]);
-            }
-            else {
+            } else {
                 Alert.alert(t('Error'), err.response?.data?.error || err.message);
             }
-        }
-        finally {
+        } finally {
             setSaving(false);
         }
     };
+
+    const readCompressedDataUrl = (file) =>
+        new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('Failed to read file'));
+            reader.onload = () => {
+                const img = new window.Image();
+                img.onerror = () => resolve(String(reader.result));
+                img.onload = () => {
+                    const maxDim = 1000;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w >= h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', 0.78));
+                };
+                img.src = String(reader.result);
+            };
+            reader.readAsDataURL(file);
+        });
+
+    const handlePickPhoto = async (target) => {
+        const setter = target === 'wip' ? setWipPhotos : setSolvedPhotos;
+        if (Platform.OS === 'web' && typeof document !== 'undefined') {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = async (e) => {
+                const file = e.target?.files?.[0];
+                if (!file) return;
+                try {
+                    const dataUrl = await readCompressedDataUrl(file);
+                    setter((prev) => [...prev, dataUrl].slice(0, 4));
+                } catch {
+                    Alert.alert(t('Error'), t('Could not read the selected image.'));
+                }
+            };
+            input.click();
+            return;
+        }
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+            Alert.alert(t('Permission Needed'), t('Please allow photo library access.'));
+            return;
+        }
+        const res = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            quality: 0.7,
+            base64: true,
+        });
+        if (!res.canceled && res.assets?.[0]) {
+            const a = res.assets[0];
+            const uri = a.base64 ? `data:image/jpeg;base64,${a.base64}` : a.uri;
+            setter((prev) => [...prev, uri].slice(0, 4));
+        }
+    };
+
+    const handleAddPhotoUrl = (target) => {
+        const raw = (target === 'wip' ? wipPhotoUrl : solvedPhotoUrl).trim();
+        if (!raw) return;
+        if (target === 'wip') {
+            setWipPhotos((prev) => [...prev, raw].slice(0, 4));
+            setWipPhotoUrl('');
+        } else {
+            setSolvedPhotos((prev) => [...prev, raw].slice(0, 4));
+            setSolvedPhotoUrl('');
+        }
+    };
+
+    const handleRemovePhoto = (target, index) => {
+        const setter = target === 'wip' ? setWipPhotos : setSolvedPhotos;
+        setter((prev) => prev.filter((_, idx) => idx !== index));
+    };
+
     const handleStartWip = async () => {
+        if (!wipNote.trim()) {
+            Alert.alert(t('Note Required'), t('Please enter a progress note before updating.'));
+            return;
+        }
         setSaving(true);
         try {
             await startWorkInProgress(id, {
@@ -144,19 +279,17 @@ export default function PresidentIssueActionScreen() {
             });
             Alert.alert(t('Work In Progress'), t('Status updated to IN_PROGRESS. Residents have been notified.'));
             fetchDetails();
-        }
-        catch (err) {
+        } catch (err) {
             if (err.response?.status === 409) {
                 Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'));
-            }
-            else {
+            } else {
                 Alert.alert(t('Error'), err.response?.data?.error || err.message);
             }
-        }
-        finally {
+        } finally {
             setSaving(false);
         }
     };
+
     const handleMarkSolved = async () => {
         if (solvedPhotos.length === 0) {
             Alert.alert(t('Photo Required'), t('At least one after photo is required to mark an issue as solved.'));
@@ -171,19 +304,17 @@ export default function PresidentIssueActionScreen() {
             });
             Alert.alert(t('Issue Solved'), t('Status updated to SOLVED. 7-day resident review window has opened.'));
             fetchDetails();
-        }
-        catch (err) {
+        } catch (err) {
             if (err.response?.status === 409) {
                 Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'));
-            }
-            else {
+            } else {
                 Alert.alert(t('Error'), err.response?.data?.error || err.message);
             }
-        }
-        finally {
+        } finally {
             setSaving(false);
         }
     };
+
     const handleRecordCostAndPayment = async () => {
         const servicePaise = (parseFloat(serviceChargeRs) || 0) * 100;
         const partsPaise = (parseFloat(partsChargeRs) || 0) * 100;
@@ -211,23 +342,21 @@ export default function PresidentIssueActionScreen() {
                 amountPaise: totalPaise,
                 paymentMode,
                 referenceNumber: paymentRef.trim(),
-                clientVersion: costRes.data.cluster?.version || issue.version + 1,
+                clientVersion: costRes.data.cluster?.version || (issue.version || 1) + 1,
             });
             Alert.alert(t('Cost & Payment Recorded'), t('Cost breakdown and payment record saved and visible for audit.'));
             fetchDetails();
-        }
-        catch (err) {
+        } catch (err) {
             if (err.response?.status === 409) {
                 Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'));
-            }
-            else {
+            } else {
                 Alert.alert(t('Error'), err.response?.data?.error || err.message);
             }
-        }
-        finally {
+        } finally {
             setSaving(false);
         }
     };
+
     const handleOverridePriority = async () => {
         if (!overrideReason.trim()) {
             Alert.alert(t('Reason Required'), t('Please provide a clear reason for overriding the AI priority.'));
@@ -243,14 +372,13 @@ export default function PresidentIssueActionScreen() {
             });
             Alert.alert(t('Priority Overridden'), t('Priority updated and logged in the audit trail.'));
             fetchDetails();
-        }
-        catch (err) {
+        } catch (err) {
             Alert.alert(t('Error'), err.response?.data?.error || err.message);
-        }
-        finally {
+        } finally {
             setSaving(false);
         }
     };
+
     const handleMarkOutOfScope = async () => {
         if (!outOfScopeReason.trim()) {
             Alert.alert(t('Reason Required'), t('Please explain why this is out of society scope.'));
@@ -265,259 +393,1089 @@ export default function PresidentIssueActionScreen() {
             });
             Alert.alert(t('Marked Out of Scope'), t('Residents notified with a link to ServiceHub.'));
             router.back();
-        }
-        catch (err) {
+        } catch (err) {
             Alert.alert(t('Error'), err.response?.data?.error || err.message);
-        }
-        finally {
+        } finally {
             setSaving(false);
         }
     };
+
     if (loading || !issue) {
-        return (<View style={styles.centerContainer}>
-        <ActivityIndicator size="large"/>
-      </View>);
+        return (
+            <View style={styles.centerContainer}>
+                <ActivityIndicator size="large" color="#D97706" />
+            </View>
+        );
     }
-    return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      
-      <Card style={styles.summaryCard} mode="contained">
-        <Card.Content>
-          <View style={styles.summaryHeader}>
-            <Text style={styles.summaryId}>#{issue.clusterNumber}</Text>
-            <Chip style={styles.statusChip}>{t(issue.status)}</Chip>
-            <Chip style={styles.prioChip}>{t(issue.priorityLevel)} ({issue.priorityScore})</Chip>
-          </View>
-          <Text style={styles.summaryTitle}>{issue.title}</Text>
-          <Text style={styles.versionTag}>{t('Version: v{{version}} (Optimistic Locking Guard)', { version: issue.version })}</Text>
-        </Card.Content>
-      </Card>
 
-      
-      <SegmentedButtons value={activeTab} onValueChange={v => setActiveTab(v)} buttons={[
-            { value: 'contact', label: t('1. Contact') },
-            { value: 'wip', label: t('2. WIP') },
-            { value: 'solve', label: t('3. Solved') },
-            { value: 'cost', label: t('4. Cost') },
-            { value: 'admin', label: t('Admin') },
-        ]} style={styles.segButtons}/>
+    const prioMeta = PRIORITY_STYLES[issue.priorityLevel] || PRIORITY_STYLES.LOW;
+    const statusMeta = STATUS_STYLES[issue.status] || { color: '#475569', bg: '#F1F5F9' };
+    const totalCostRupees = (parseFloat(serviceChargeRs) || 0) + (parseFloat(partsChargeRs) || 0) + (parseFloat(otherChargeRs) || 0);
 
-      
-      {activeTab === 'contact' && (<Card style={styles.formCard} mode="elevated">
-          <Card.Content>
-            <Text style={styles.formTitle}>{t('📞 Step 3: Contact Vendor')}</Text>
-            <Text style={styles.formSub}>
-              {t('Selecting a vendor and marking CONTACTED removes this issue from your "Needs Action" list.')}
-            </Text>
+    const stepTabs = [
+        { key: 'contact', label: t('1. Contact'), icon: 'phone-outgoing-outline' },
+        { key: 'wip', label: t('2. WIP'), icon: 'hammer-wrench' },
+        { key: 'solve', label: t('3. Solved'), icon: 'check-decagram-outline' },
+        { key: 'cost', label: t('4. Cost'), icon: 'cash-check' },
+        { key: 'admin', label: t('Admin'), icon: 'shield-account-outline' },
+    ];
 
-            
-            <Text style={styles.fieldLabel}>{t('Suggested Vendors ({{category}})', { category: t(issue.category) })}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.vendorScroll}>
-              {suggestedVendors.map((v, i) => (<TouchableOpacity key={i} style={[
-                    styles.vendorCardOption,
-                    selectedVendorId === v.id && styles.vendorCardSelected,
-                ]} onPress={() => handleSelectVendor(v)}>
-                  <Text style={styles.vendorCardName}>{v.name}</Text>
-                  <Text style={styles.vendorCardTrade}>{v.trade} • {v.source === 'SERVICE_HUB' ? t('ServiceHub') : t('Local')}</Text>
-                  <Text style={styles.vendorCardRating}>⭐ {v.rating} ({t('{{count}} jobs', { count: v.jobsCompleted })})</Text>
-                  <Text style={styles.vendorCardPhone}>📞 {v.phone}</Text>
-                </TouchableOpacity>))}
-            </ScrollView>
+    const isStepCompleted = (key) => {
+        const s = issue.status;
+        if (key === 'contact') return ['CONTACTED', 'IN_PROGRESS', 'SOLVED', 'CLOSED'].includes(s);
+        if (key === 'wip') return ['IN_PROGRESS', 'SOLVED', 'CLOSED'].includes(s);
+        if (key === 'solve') return ['SOLVED', 'CLOSED'].includes(s);
+        return false;
+    };
 
-            <Divider style={styles.divider}/>
+    return (
+        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+            <View style={styles.innerWrap}>
+                <View style={styles.heroCard}>
+                    <View style={styles.heroTopRow}>
+                        <View style={styles.heroBadgeRow}>
+                            <Text style={styles.heroEyebrow}>#{issue.clusterNumber}</Text>
+                            <View style={[styles.heroPill, { backgroundColor: statusMeta.bg }]}>
+                                <Text style={[styles.heroPillText, { color: statusMeta.color }]}>{t(issue.status)}</Text>
+                            </View>
+                            <View style={[styles.heroPill, { backgroundColor: prioMeta.bg }]}>
+                                <Text style={[styles.heroPillText, { color: prioMeta.color }]}>
+                                    {t(issue.priorityLevel)} ({issue.priorityScore})
+                                </Text>
+                            </View>
+                        </View>
+                        <View style={styles.versionPill}>
+                            <MaterialCommunityIcons name="lock-check-outline" size={13} color="#FEF3C7" />
+                            <Text style={styles.versionPillText}>v{issue.version ?? 1}</Text>
+                        </View>
+                    </View>
 
-            <TextInput label={t('Vendor Name *')} value={vendorName} onChangeText={setVendorName} mode="outlined" style={styles.input}/>
+                    <Text style={styles.heroTitle}>{issue.title}</Text>
 
-            <TextInput label={t('Vendor Phone Number *')} value={vendorPhone} onChangeText={val => {
-                setVendorPhone(val);
-                runClashCheck(val, visitDate);
-            }} mode="outlined" keyboardType="phone-pad" style={styles.input}/>
+                    <View style={styles.heroMetaRow}>
+                        {issue.location?.specificArea ? (
+                            <View style={styles.heroMetaItem}>
+                                <MaterialCommunityIcons name="map-marker-outline" size={14} color="#FDE68A" />
+                                <Text style={styles.heroMetaText}>{issue.location.specificArea}</Text>
+                            </View>
+                        ) : null}
+                        {issue.category ? (
+                            <View style={styles.heroMetaItem}>
+                                <MaterialCommunityIcons name="tag-outline" size={14} color="#FDE68A" />
+                                <Text style={styles.heroMetaText}>{t(issue.category)}</Text>
+                            </View>
+                        ) : null}
+                        <View style={styles.heroMetaItem}>
+                            <MaterialCommunityIcons name="account-group-outline" size={14} color="#FDE68A" />
+                            <Text style={styles.heroMetaText}>
+                                {t('{{count}} reports', { count: issue.reportCount || 1 })}
+                            </Text>
+                        </View>
+                    </View>
+                </View>
 
-            <TextInput label={t('Trade / Specialty *')} value={vendorTrade} onChangeText={setVendorTrade} mode="outlined" style={styles.input}/>
+                {(issue.description || issue.assignedVendors?.length > 0 || issue.photos?.length > 0) ? (
+                    <View style={styles.contextCard}>
+                        {issue.assignedVendors?.length > 0 ? (
+                            <View style={styles.assignedBanner}>
+                                <MaterialCommunityIcons name="account-hard-hat" size={16} color="#0369A1" />
+                                <Text style={styles.assignedBannerText}>
+                                    {t('Assigned Vendor: {{name}} ({{trade}}) • {{phone}}', {
+                                        name: issue.assignedVendors[0].vendorName,
+                                        trade: issue.assignedVendors[0].trade,
+                                        phone: issue.assignedVendors[0].vendorPhone,
+                                    })}
+                                </Text>
+                            </View>
+                        ) : null}
+                        {issue.description ? (
+                            <Text style={styles.contextDesc}>{issue.description}</Text>
+                        ) : null}
+                        {issue.photos?.length > 0 ? (
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoRow}>
+                                {issue.photos.map((uri, idx) => (
+                                    <Image key={idx} source={{ uri }} style={styles.contextPhoto} />
+                                ))}
+                            </ScrollView>
+                        ) : null}
+                    </View>
+                ) : null}
 
-            <TextInput label={t('Scheduled Visit Date (YYYY-MM-DD)')} value={visitDate} onChangeText={d => {
-                setVisitDate(d);
-                runClashCheck(vendorPhone, d);
-            }} mode="outlined" style={styles.input}/>
+                <View style={styles.stepBar}>
+                    {stepTabs.map((tab) => {
+                        const active = activeTab === tab.key;
+                        const done = isStepCompleted(tab.key);
+                        return (
+                            <TouchableOpacity
+                                key={tab.key}
+                                style={[styles.stepBtn, active && styles.stepBtnActive]}
+                                activeOpacity={0.85}
+                                onPress={() => setActiveTab(tab.key)}
+                            >
+                                <MaterialCommunityIcons
+                                    name={done ? 'check-circle' : tab.icon}
+                                    size={16}
+                                    color={active ? '#FFFFFF' : done ? '#16A34A' : '#475569'}
+                                />
+                                <Text style={[styles.stepLabel, active && styles.stepLabelActive]} numberOfLines={1}>
+                                    {tab.label}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </View>
 
-            <TextInput label={t('Expected Completion Date (YYYY-MM-DD)')} value={expectedCompletion} onChangeText={setExpectedCompletion} mode="outlined" style={styles.input}/>
+                {activeTab === 'contact' && (
+                    <View style={styles.card}>
+                        <View style={styles.cardHeader}>
+                            <View style={styles.cardIconWrap}>
+                                <MaterialCommunityIcons name="phone-outgoing-outline" size={20} color="#B45309" />
+                            </View>
+                            <View style={styles.cardHeaderText}>
+                                <Text style={styles.cardTitle}>{t('Step 1: Contact & Assign Vendor')}</Text>
+                                <Text style={styles.cardSub}>
+                                    {t('Selecting a vendor and marking CONTACTED moves this issue out of "Needs Action".')}
+                                </Text>
+                            </View>
+                        </View>
 
-            <TextInput label={t('Instructions / Notes for Vendor')} value={contactNotes} onChangeText={setContactNotes} mode="outlined" multiline numberOfLines={2} style={styles.input}/>
+                        <View style={styles.vendorSectionHeader}>
+                            <Text style={styles.fieldLabel}>
+                                {t('Suggested Vendors ({{category}})', { category: t(issue.category || 'General') })}
+                            </Text>
+                            <TouchableOpacity
+                                style={styles.manageVendorsLink}
+                                onPress={() => router.push('/(app)/complaints/admin/vendors')}
+                            >
+                                <MaterialCommunityIcons name="plus-circle-outline" size={14} color="#B45309" />
+                                <Text style={styles.manageVendorsLinkText}>{t('Manage Local Vendors')}</Text>
+                            </TouchableOpacity>
+                        </View>
 
-            
-            {clashWarning && (<Card style={styles.warningCard} mode="contained">
-                <Card.Content>
-                  <Text style={styles.warningText}>⚠️ {clashWarning}</Text>
-                </Card.Content>
-              </Card>)}
+                        {suggestedVendors.length === 0 ? (
+                            <View style={styles.emptyVendorBox}>
+                                <MaterialCommunityIcons name="account-search-outline" size={20} color="#64748B" />
+                                <Text style={styles.emptyVendorText}>
+                                    {t('No matching repair vendors found for this trade. Enter vendor details below or add one in Local Vendors.')}
+                                </Text>
+                            </View>
+                        ) : (
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vendorScroll}>
+                                {suggestedVendors.map((v, i) => {
+                                    const selected = selectedVendorId === v.id;
+                                    return (
+                                        <TouchableOpacity
+                                            key={i}
+                                            activeOpacity={0.85}
+                                            style={[styles.vendorCard, selected && styles.vendorCardSelected]}
+                                            onPress={() => handleSelectVendor(v)}
+                                        >
+                                            <View style={styles.vendorCardTop}>
+                                                <Text style={styles.vendorName} numberOfLines={1}>{v.name}</Text>
+                                                {selected ? (
+                                                    <MaterialCommunityIcons name="check-circle" size={16} color="#D97706" />
+                                                ) : null}
+                                            </View>
+                                            <Text style={styles.vendorTrade} numberOfLines={1}>{v.trade}</Text>
+                                            <View style={styles.vendorBadgesRow}>
+                                                <View style={styles.vendorSourceBadge}>
+                                                    <Text style={styles.vendorSourceText}>
+                                                        {v.source === 'SERVICE_HUB' ? t('ServiceHub') : t('Local')}
+                                                    </Text>
+                                                </View>
+                                                <Text style={styles.vendorRating}>★ {v.rating} ({v.jobsCompleted})</Text>
+                                            </View>
+                                            <View style={styles.vendorPhoneRow}>
+                                                <MaterialCommunityIcons name="phone-outline" size={12} color="#0369A1" />
+                                                <Text style={styles.vendorPhone}>{v.phone}</Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+                        )}
 
-            
-            {issue.assignedVendors?.length > 0 && (<View style={styles.switchRow}>
-                <Text style={styles.switchLabel}>{t('Explicitly add another vendor to this job')}</Text>
-                <Switch value={allowAdditionalVendor} onValueChange={setAllowAdditionalVendor}/>
-              </View>)}
+                        <View style={styles.divider} />
 
-            <Button mode="contained" onPress={handleMarkContacted} loading={saving} disabled={saving} style={styles.actionBtn}>
-              {t('Mark Contacted (Move Out of Needs Action)')}
-            </Button>
-          </Card.Content>
-        </Card>)}
+                        <View style={styles.formGrid}>
+                            <View style={styles.inputHalf}>
+                                <Text style={styles.inputLabel}>{t('Vendor Name *')}</Text>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={vendorName}
+                                    onChangeText={setVendorName}
+                                    placeholder={t('Enter vendor name')}
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+                            <View style={styles.inputHalf}>
+                                <Text style={styles.inputLabel}>{t('Vendor Phone Number *')}</Text>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={vendorPhone}
+                                    onChangeText={(val) => {
+                                        setVendorPhone(val);
+                                        runClashCheck(val, visitDate);
+                                    }}
+                                    keyboardType="phone-pad"
+                                    placeholder={t('Phone number')}
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+                        </View>
 
-      
-      {activeTab === 'wip' && (<Card style={styles.formCard} mode="elevated">
-          <Card.Content>
-            <Text style={styles.formTitle}>{t('🔨 Step 4: Work In Progress')}</Text>
-            <Text style={styles.formSub}>{t('Add progress updates, notes, and photos from the site.')}</Text>
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.inputLabel}>{t('Trade / Specialty *')}</Text>
+                            <TextInput
+                                style={styles.textInput}
+                                value={vendorTrade}
+                                onChangeText={setVendorTrade}
+                                placeholder={t('e.g. Electrician, Plumber, Lift Technician')}
+                                placeholderTextColor="#94A3B8"
+                            />
+                        </View>
 
-            <TextInput label={t('Progress Note *')} value={wipNote} onChangeText={setWipNote} multiline numberOfLines={3} mode="outlined" style={styles.input}/>
+                        <View style={styles.formGrid}>
+                            <View style={styles.inputHalf}>
+                                <View style={styles.dateLabelRow}>
+                                    <Text style={styles.inputLabel}>{t('Scheduled Visit Date (YYYY-MM-DD)')}</Text>
+                                    <View style={styles.quickDateRow}>
+                                        <TouchableOpacity
+                                            style={styles.quickDatePill}
+                                            onPress={() => {
+                                                const d = formatDateOffset(0);
+                                                setVisitDate(d);
+                                                runClashCheck(vendorPhone, d);
+                                            }}
+                                        >
+                                            <Text style={styles.quickDateText}>{t('Today')}</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={styles.quickDatePill}
+                                            onPress={() => {
+                                                const d = formatDateOffset(1);
+                                                setVisitDate(d);
+                                                runClashCheck(vendorPhone, d);
+                                            }}
+                                        >
+                                            <Text style={styles.quickDateText}>{t('Tomorrow')}</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={visitDate}
+                                    onChangeText={(d) => {
+                                        setVisitDate(d);
+                                        runClashCheck(vendorPhone, d);
+                                    }}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+                            <View style={styles.inputHalf}>
+                                <View style={styles.dateLabelRow}>
+                                    <Text style={styles.inputLabel}>{t('Expected Completion (YYYY-MM-DD)')}</Text>
+                                    <View style={styles.quickDateRow}>
+                                        <TouchableOpacity
+                                            style={styles.quickDatePill}
+                                            onPress={() => setExpectedCompletion(formatDateOffset(1))}
+                                        >
+                                            <Text style={styles.quickDateText}>{t('Tomorrow')}</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={styles.quickDatePill}
+                                            onPress={() => setExpectedCompletion(formatDateOffset(2))}
+                                        >
+                                            <Text style={styles.quickDateText}>{t('+2 Days')}</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                </View>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={expectedCompletion}
+                                    onChangeText={setExpectedCompletion}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+                        </View>
 
-            <Text style={styles.fieldLabel}>{t('Site Photos: {{count}} attached', { count: wipPhotos.length })}</Text>
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.inputLabel}>{t('Instructions / Notes for Vendor')}</Text>
+                            <TextInput
+                                style={[styles.textInput, styles.textArea]}
+                                value={contactNotes}
+                                onChangeText={setContactNotes}
+                                multiline
+                                numberOfLines={2}
+                                placeholder={t('Access gate details, spare parts hint, or resident contact notes...')}
+                                placeholderTextColor="#94A3B8"
+                            />
+                        </View>
 
-            <Button mode="contained" onPress={handleStartWip} loading={saving} disabled={saving} style={styles.actionBtn}>
-              {t('Update to WORK IN PROGRESS')}
-            </Button>
-          </Card.Content>
-        </Card>)}
+                        {clashWarning ? (
+                            <View style={styles.warningBox}>
+                                <MaterialCommunityIcons name="alert-outline" size={18} color="#B45309" />
+                                <Text style={styles.warningText}>{clashWarning}</Text>
+                            </View>
+                        ) : null}
 
-      
-      {activeTab === 'solve' && (<Card style={styles.formCard} mode="elevated">
-          <Card.Content>
-            <Text style={styles.formTitle}>{t('✅ Step 5: Mark Solved')}</Text>
-            <Text style={styles.formSub}>{t('Upload after photos to prove the repair is complete.')}</Text>
+                        {issue.assignedVendors?.length > 0 ? (
+                            <View style={styles.switchRow}>
+                                <Text style={styles.switchLabel}>{t('Explicitly add another vendor to this job')}</Text>
+                                <Switch value={allowAdditionalVendor} onValueChange={setAllowAdditionalVendor} color="#D97706" />
+                            </View>
+                        ) : null}
 
-            <TextInput label={t('Completion Note')} value={solvedNote} onChangeText={setSolvedNote} multiline numberOfLines={3} mode="outlined" style={styles.input}/>
+                        <TouchableOpacity
+                            style={[styles.primaryBtn, saving && styles.btnDisabled]}
+                            activeOpacity={0.85}
+                            onPress={handleMarkContacted}
+                            disabled={saving}
+                        >
+                            {saving ? (
+                                <ActivityIndicator size={18} color="#FFFFFF" />
+                            ) : (
+                                <MaterialCommunityIcons name="phone-check-outline" size={18} color="#FFFFFF" />
+                            )}
+                            <Text style={styles.primaryBtnText}>{t('Mark Contacted & Assign Vendor')}</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
 
-            <Text style={styles.fieldLabel}>{t('After Photos (Required) *')}</Text>
-            <Chip icon="camera" style={styles.chipUploaded}>
-              {t('{{count}} After photo(s) ready', { count: solvedPhotos.length })}
-            </Chip>
+                {activeTab === 'wip' && (
+                    <View style={styles.card}>
+                        <View style={styles.cardHeader}>
+                            <View style={styles.cardIconWrap}>
+                                <MaterialCommunityIcons name="hammer-wrench" size={20} color="#B45309" />
+                            </View>
+                            <View style={styles.cardHeaderText}>
+                                <Text style={styles.cardTitle}>{t('Step 2: Work In Progress')}</Text>
+                                <Text style={styles.cardSub}>
+                                    {t('Log technician arrival, repair progress notes, and site photos for residents.')}
+                                </Text>
+                            </View>
+                        </View>
 
-            <Button mode="contained" onPress={handleMarkSolved} loading={saving} disabled={saving} style={[styles.actionBtn, { backgroundColor: '#16A34A' }]}>
-              {t('Mark Issue Solved')}
-            </Button>
-          </Card.Content>
-        </Card>)}
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.inputLabel}>{t('Progress Note *')}</Text>
+                            <TextInput
+                                style={[styles.textInput, styles.textAreaLarge]}
+                                value={wipNote}
+                                onChangeText={setWipNote}
+                                multiline
+                                numberOfLines={3}
+                                placeholder={t('e.g. Technician arrived on site with spare parts and started work...')}
+                                placeholderTextColor="#94A3B8"
+                            />
+                        </View>
 
-      
-      {activeTab === 'cost' && (<Card style={styles.formCard} mode="elevated">
-          <Card.Content>
-            <Text style={styles.formTitle}>{t('💰 Step 6: Cost & Payment')}</Text>
-            <Text style={styles.formSub}>{t('Transparent accounting visible to all residents.')}</Text>
+                        <View style={styles.photoPreviewSection}>
+                            <View style={styles.photoHeaderRow}>
+                                <Text style={styles.inputLabel}>
+                                    {t('Site Photos ({{count}}/4)', { count: wipPhotos.length })}
+                                </Text>
+                                <TouchableOpacity
+                                    style={styles.uploadPhotoBtn}
+                                    activeOpacity={0.85}
+                                    onPress={() => handlePickPhoto('wip')}
+                                    disabled={wipPhotos.length >= 4}
+                                >
+                                    <MaterialCommunityIcons name="camera-plus-outline" size={16} color="#B45309" />
+                                    <Text style={styles.uploadPhotoBtnText}>{t('Upload Site Photo')}</Text>
+                                </TouchableOpacity>
+                            </View>
 
-            <TextInput label={t('Vendor Service Charges (Rs.) *')} value={serviceChargeRs} onChangeText={setServiceChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
+                            <View style={styles.urlAddRow}>
+                                <TextInput
+                                    style={[styles.textInput, styles.urlInput]}
+                                    value={wipPhotoUrl}
+                                    onChangeText={setWipPhotoUrl}
+                                    placeholder={t('Or paste a site photo URL (https://...)')}
+                                    placeholderTextColor="#94A3B8"
+                                />
+                                <TouchableOpacity
+                                    style={styles.urlAddBtn}
+                                    activeOpacity={0.85}
+                                    onPress={() => handleAddPhotoUrl('wip')}
+                                >
+                                    <Text style={styles.urlAddBtnText}>{t('Add')}</Text>
+                                </TouchableOpacity>
+                            </View>
 
-            <TextInput label={t('New Goods / Spare Parts (Rs.)')} value={partsChargeRs} onChangeText={setPartsChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
+                            {wipPhotos.length === 0 ? (
+                                <View style={styles.emptyPhotoBox}>
+                                    <MaterialCommunityIcons name="image-plus" size={24} color="#94A3B8" />
+                                    <Text style={styles.emptyPhotoText}>
+                                        {t('No site photos attached yet. Upload a relevant photo from the repair site.')}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <View style={styles.photoRow}>
+                                    {wipPhotos.map((uri, idx) => (
+                                        <View key={idx} style={styles.photoThumbWrap}>
+                                            <Image source={{ uri }} style={styles.photoThumb} />
+                                            <TouchableOpacity
+                                                style={styles.removePhotoBtn}
+                                                onPress={() => handleRemovePhoto('wip', idx)}
+                                            >
+                                                <MaterialCommunityIcons name="close" size={13} color="#FFFFFF" />
+                                            </TouchableOpacity>
+                                        </View>
+                                    ))}
+                                </View>
+                            )}
+                        </View>
 
-            <TextInput label={t('Other Charges (Rs.)')} value={otherChargeRs} onChangeText={setOtherChargeRs} keyboardType="numeric" mode="outlined" style={styles.input}/>
+                        <TouchableOpacity
+                            style={[styles.primaryBtn, saving && styles.btnDisabled]}
+                            activeOpacity={0.85}
+                            onPress={handleStartWip}
+                            disabled={saving}
+                        >
+                            {saving ? (
+                                <ActivityIndicator size={18} color="#FFFFFF" />
+                            ) : (
+                                <MaterialCommunityIcons name="progress-wrench" size={18} color="#FFFFFF" />
+                            )}
+                            <Text style={styles.primaryBtnText}>{t('Update to Work In Progress')}</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
 
-            {costWarning && (<Card style={styles.warningCard} mode="contained">
-                <Card.Content>
-                  <Text style={styles.warningText}>⚠️ {costWarning}</Text>
-                </Card.Content>
-              </Card>)}
+                {activeTab === 'solve' && (
+                    <View style={styles.card}>
+                        <View style={styles.cardHeader}>
+                            <View style={[styles.cardIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                                <MaterialCommunityIcons name="check-decagram-outline" size={20} color="#15803D" />
+                            </View>
+                            <View style={styles.cardHeaderText}>
+                                <Text style={styles.cardTitle}>{t('Step 3: Mark Solved')}</Text>
+                                <Text style={styles.cardSub}>
+                                    {t('Attach after-repair proof photos to open the 7-day resident verification window.')}
+                                </Text>
+                            </View>
+                        </View>
 
-            <Divider style={styles.divider}/>
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.inputLabel}>{t('Completion Note')}</Text>
+                            <TextInput
+                                style={[styles.textInput, styles.textAreaLarge]}
+                                value={solvedNote}
+                                onChangeText={setSolvedNote}
+                                multiline
+                                numberOfLines={3}
+                                placeholder={t('e.g. Replaced faulty breaker and tested under load...')}
+                                placeholderTextColor="#94A3B8"
+                            />
+                        </View>
 
-            <Text style={styles.fieldLabel}>{t('Payment Mode')}</Text>
-            <RadioButton.Group onValueChange={v => setPaymentMode(v)} value={paymentMode}>
-              <View style={styles.radioRow}>
-                <RadioButton value="UPI"/>
-                <Text style={styles.radioText}>{t('UPI')}</Text>
-                <RadioButton value="CASH"/>
-                <Text style={styles.radioText}>{t('Cash')}</Text>
-                <RadioButton value="BANK_TRANSFER"/>
-                <Text style={styles.radioText}>{t('Bank Transfer')}</Text>
-              </View>
-            </RadioButton.Group>
+                        <View style={styles.photoPreviewSection}>
+                            <View style={styles.photoHeaderRow}>
+                                <Text style={styles.inputLabel}>
+                                    {t('After Photos (Required) * ({{count}}/4)', { count: solvedPhotos.length })}
+                                </Text>
+                                <TouchableOpacity
+                                    style={[styles.uploadPhotoBtn, { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }]}
+                                    activeOpacity={0.85}
+                                    onPress={() => handlePickPhoto('solved')}
+                                    disabled={solvedPhotos.length >= 4}
+                                >
+                                    <MaterialCommunityIcons name="camera-plus-outline" size={16} color="#15803D" />
+                                    <Text style={[styles.uploadPhotoBtnText, { color: '#15803D' }]}>
+                                        {t('Upload After Photo')}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
 
-            <TextInput label={t('Payment Reference / Transaction ID')} value={paymentRef} onChangeText={setPaymentRef} mode="outlined" style={styles.input}/>
+                            <View style={styles.urlAddRow}>
+                                <TextInput
+                                    style={[styles.textInput, styles.urlInput]}
+                                    value={solvedPhotoUrl}
+                                    onChangeText={setSolvedPhotoUrl}
+                                    placeholder={t('Or paste an after-repair photo URL (https://...)')}
+                                    placeholderTextColor="#94A3B8"
+                                />
+                                <TouchableOpacity
+                                    style={styles.urlAddBtn}
+                                    activeOpacity={0.85}
+                                    onPress={() => handleAddPhotoUrl('solved')}
+                                >
+                                    <Text style={styles.urlAddBtnText}>{t('Add')}</Text>
+                                </TouchableOpacity>
+                            </View>
 
-            <Button mode="contained" onPress={handleRecordCostAndPayment} loading={saving} disabled={saving} style={[styles.actionBtn, { backgroundColor: '#059669' }]}>
-              {t('Record Cost & Mark Paid')}
-            </Button>
-          </Card.Content>
-        </Card>)}
+                            {solvedPhotos.length === 0 ? (
+                                <View style={styles.emptyPhotoBox}>
+                                    <MaterialCommunityIcons name="camera-outline" size={24} color="#94A3B8" />
+                                    <Text style={styles.emptyPhotoText}>
+                                        {t('Upload at least one relevant after-repair photo to mark this issue solved.')}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <View style={styles.photoRow}>
+                                    {solvedPhotos.map((uri, idx) => (
+                                        <View key={idx} style={styles.photoThumbWrap}>
+                                            <Image source={{ uri }} style={styles.photoThumb} />
+                                            <TouchableOpacity
+                                                style={styles.removePhotoBtn}
+                                                onPress={() => handleRemovePhoto('solved', idx)}
+                                            >
+                                                <MaterialCommunityIcons name="close" size={13} color="#FFFFFF" />
+                                            </TouchableOpacity>
+                                        </View>
+                                    ))}
+                                </View>
+                            )}
+                        </View>
 
-      
-      {activeTab === 'admin' && (<View>
-          
-          <Card style={styles.formCard} mode="elevated">
-            <Card.Content>
-              <Text style={styles.formTitle}>{t('⚡ Override AI Priority')}</Text>
-              <View style={styles.prioRow}>
-                {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map(p => (<Chip key={p} selected={overrideLevel === p} onPress={() => setOverrideLevel(p)} style={styles.prioChipItem}>
-                    {t(p)}
-                  </Chip>))}
-              </View>
+                        <TouchableOpacity
+                            style={[styles.primaryBtn, { backgroundColor: '#16A34A' }, saving && styles.btnDisabled]}
+                            activeOpacity={0.85}
+                            onPress={handleMarkSolved}
+                            disabled={saving}
+                        >
+                            {saving ? (
+                                <ActivityIndicator size={18} color="#FFFFFF" />
+                            ) : (
+                                <MaterialCommunityIcons name="check-circle-outline" size={18} color="#FFFFFF" />
+                            )}
+                            <Text style={styles.primaryBtnText}>{t('Mark Issue Solved')}</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
 
-              <TextInput label={t('Custom Priority Score (0 - 100)')} value={overrideScore} onChangeText={setOverrideScore} keyboardType="numeric" mode="outlined" style={styles.input}/>
+                {activeTab === 'cost' && (
+                    <View style={styles.card}>
+                        <View style={styles.cardHeader}>
+                            <View style={[styles.cardIconWrap, { backgroundColor: '#D1FAE5' }]}>
+                                <MaterialCommunityIcons name="cash-check" size={20} color="#059669" />
+                            </View>
+                            <View style={styles.cardHeaderText}>
+                                <Text style={styles.cardTitle}>{t('Step 4: Cost & Payment Ledger')}</Text>
+                                <Text style={styles.cardSub}>
+                                    {t('Transparent repair accounting visible to all society residents.')}
+                                </Text>
+                            </View>
+                        </View>
 
-              <TextInput label={t('Reason for Override *')} value={overrideReason} onChangeText={setOverrideReason} mode="outlined" style={styles.input}/>
+                        <View style={styles.formGrid}>
+                            <View style={styles.inputThird}>
+                                <Text style={styles.inputLabel}>{t('Service Charges (Rs.) *')}</Text>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={serviceChargeRs}
+                                    onChangeText={setServiceChargeRs}
+                                    keyboardType="numeric"
+                                    placeholder="e.g. 1200"
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+                            <View style={styles.inputThird}>
+                                <Text style={styles.inputLabel}>{t('Spare Parts (Rs.)')}</Text>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={partsChargeRs}
+                                    onChangeText={setPartsChargeRs}
+                                    keyboardType="numeric"
+                                    placeholder="e.g. 500"
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+                            <View style={styles.inputThird}>
+                                <Text style={styles.inputLabel}>{t('Other Charges (Rs.)')}</Text>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={otherChargeRs}
+                                    onChangeText={setOtherChargeRs}
+                                    keyboardType="numeric"
+                                    placeholder="0"
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+                        </View>
 
-              <Button mode="contained" onPress={handleOverridePriority} loading={saving} disabled={saving} style={styles.actionBtn}>
-                {t('Save Priority Override')}
-              </Button>
-            </Card.Content>
-          </Card>
+                        <View style={styles.totalBanner}>
+                            <Text style={styles.totalLabel}>{t('Total Payable Amount')}</Text>
+                            <Text style={styles.totalValue}>Rs. {totalCostRupees.toLocaleString()}</Text>
+                        </View>
 
-          
-          <Card style={[styles.formCard, { marginTop: 12 }]} mode="elevated">
-            <Card.Content>
-              <Text style={styles.formTitle}>{t('🚫 Mark Out of Society Scope')}</Text>
-              <Text style={styles.formSub}>
-                {t('Rejects flat-internal issues and directs residents to ServiceHub providers.')}
-              </Text>
+                        {costWarning ? (
+                            <View style={styles.warningBox}>
+                                <MaterialCommunityIcons name="alert-outline" size={18} color="#B45309" />
+                                <Text style={styles.warningText}>{costWarning}</Text>
+                            </View>
+                        ) : null}
 
-              <TextInput label={t('Reason for marking out of scope *')} value={outOfScopeReason} onChangeText={setOutOfScopeReason} multiline numberOfLines={2} mode="outlined" style={styles.input}/>
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.inputLabel}>{t('Payment Mode')}</Text>
+                            <View style={styles.modeRow}>
+                                {[
+                                    { key: 'UPI', label: t('UPI'), icon: 'cellphone-check' },
+                                    { key: 'CASH', label: t('Cash'), icon: 'cash' },
+                                    { key: 'BANK_TRANSFER', label: t('Bank Transfer'), icon: 'bank-transfer' },
+                                ].map((m) => {
+                                    const selected = paymentMode === m.key;
+                                    return (
+                                        <TouchableOpacity
+                                            key={m.key}
+                                            style={[styles.modePill, selected && styles.modePillActive]}
+                                            activeOpacity={0.85}
+                                            onPress={() => setPaymentMode(m.key)}
+                                        >
+                                            <MaterialCommunityIcons
+                                                name={m.icon}
+                                                size={15}
+                                                color={selected ? '#FFFFFF' : '#475569'}
+                                            />
+                                            <Text style={[styles.modePillText, selected && styles.modePillTextActive]}>
+                                                {m.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        </View>
 
-              <Button mode="contained" onPress={handleMarkOutOfScope} loading={saving} disabled={saving} style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}>
-                {t('Mark Out of Scope')}
-              </Button>
-            </Card.Content>
-          </Card>
-        </View>)}
-    </ScrollView>);
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.inputLabel}>{t('Payment Reference / Transaction ID')}</Text>
+                            <TextInput
+                                style={styles.textInput}
+                                value={paymentRef}
+                                onChangeText={setPaymentRef}
+                                placeholder="UPI-REF-..."
+                                placeholderTextColor="#94A3B8"
+                            />
+                        </View>
+
+                        <TouchableOpacity
+                            style={[styles.primaryBtn, { backgroundColor: '#059669' }, saving && styles.btnDisabled]}
+                            activeOpacity={0.85}
+                            onPress={handleRecordCostAndPayment}
+                            disabled={saving}
+                        >
+                            {saving ? (
+                                <ActivityIndicator size={18} color="#FFFFFF" />
+                            ) : (
+                                <MaterialCommunityIcons name="check-all" size={18} color="#FFFFFF" />
+                            )}
+                            <Text style={styles.primaryBtnText}>{t('Record Cost & Mark Paid')}</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+
+                {activeTab === 'admin' && (
+                    <View style={styles.adminStack}>
+                        <View style={styles.card}>
+                            <View style={styles.cardHeader}>
+                                <View style={styles.cardIconWrap}>
+                                    <MaterialCommunityIcons name="flash-outline" size={20} color="#B45309" />
+                                </View>
+                                <View style={styles.cardHeaderText}>
+                                    <Text style={styles.cardTitle}>{t('Override AI Priority')}</Text>
+                                    <Text style={styles.cardSub}>
+                                        {t('Adjust urgency level and score; changes are logged in the audit trail.')}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.prioRow}>
+                                {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((p) => {
+                                    const selected = overrideLevel === p;
+                                    const meta = PRIORITY_STYLES[p];
+                                    return (
+                                        <TouchableOpacity
+                                            key={p}
+                                            style={[
+                                                styles.prioPill,
+                                                selected && { backgroundColor: meta.bg, borderColor: meta.color },
+                                            ]}
+                                            activeOpacity={0.85}
+                                            onPress={() => setOverrideLevel(p)}
+                                        >
+                                            <Text style={[styles.prioPillText, selected && { color: meta.color }]}>
+                                                {t(p)}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <View style={styles.formGrid}>
+                                <View style={styles.inputHalf}>
+                                    <Text style={styles.inputLabel}>{t('Custom Priority Score (0 - 100)')}</Text>
+                                    <TextInput
+                                        style={styles.textInput}
+                                        value={overrideScore}
+                                        onChangeText={setOverrideScore}
+                                        keyboardType="numeric"
+                                    />
+                                </View>
+                                <View style={styles.inputHalf}>
+                                    <Text style={styles.inputLabel}>{t('Reason for Override *')}</Text>
+                                    <TextInput
+                                        style={styles.textInput}
+                                        value={overrideReason}
+                                        onChangeText={setOverrideReason}
+                                        placeholder={t('e.g. Safety hazard near kids play area')}
+                                        placeholderTextColor="#94A3B8"
+                                    />
+                                </View>
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.primaryBtn, saving && styles.btnDisabled]}
+                                activeOpacity={0.85}
+                                onPress={handleOverridePriority}
+                                disabled={saving}
+                            >
+                                <MaterialCommunityIcons name="shield-edit-outline" size={18} color="#FFFFFF" />
+                                <Text style={styles.primaryBtnText}>{t('Save Priority Override')}</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={[styles.card, styles.dangerCard]}>
+                            <View style={styles.cardHeader}>
+                                <View style={[styles.cardIconWrap, { backgroundColor: '#FEE2E2' }]}>
+                                    <MaterialCommunityIcons name="cancel" size={20} color="#DC2626" />
+                                </View>
+                                <View style={styles.cardHeaderText}>
+                                    <Text style={styles.cardTitle}>{t('Mark Out of Society Scope')}</Text>
+                                    <Text style={styles.cardSub}>
+                                        {t('Closes flat-internal requests and directs residents to ServiceHub providers.')}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <Text style={styles.inputLabel}>{t('Reason for marking out of scope *')}</Text>
+                                <TextInput
+                                    style={[styles.textInput, styles.textArea]}
+                                    value={outOfScopeReason}
+                                    onChangeText={setOutOfScopeReason}
+                                    multiline
+                                    numberOfLines={2}
+                                    placeholder={t('e.g. Internal bathroom tap leak inside flat')}
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.primaryBtn, { backgroundColor: '#DC2626' }, saving && styles.btnDisabled]}
+                                activeOpacity={0.85}
+                                onPress={handleMarkOutOfScope}
+                                disabled={saving}
+                            >
+                                <MaterialCommunityIcons name="close-octagon-outline" size={18} color="#FFFFFF" />
+                                <Text style={styles.primaryBtnText}>{t('Mark Out of Scope')}</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                )}
+            </View>
+        </ScrollView>
+    );
 }
+
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    content: { padding: 14, paddingBottom: 60 },
-    summaryCard: { backgroundColor: '#FFFFFF', borderRadius: 10, marginBottom: 12 },
-    summaryHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-    summaryId: { fontSize: 14, fontWeight: '700', color: '#64748B' },
-    statusChip: { height: 24 },
-    prioChip: { height: 24, backgroundColor: '#EEF2FF' },
-    summaryTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
-    versionTag: { fontSize: 11, color: '#94A3B8', marginTop: 4 },
-    segButtons: { marginBottom: 12 },
-    formCard: { backgroundColor: '#FFFFFF', borderRadius: 12 },
-    formTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginBottom: 2 },
-    formSub: { fontSize: 12, color: '#64748B', marginBottom: 12 },
-    fieldLabel: { fontSize: 13, fontWeight: '600', color: '#1E293B', marginBottom: 6 },
-    vendorScroll: { marginBottom: 10 },
-    vendorCardOption: {
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' },
+    content: { padding: 16, paddingBottom: 60 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
+
+    heroCard: {
+        backgroundColor: '#B45309',
+        borderRadius: 18,
+        padding: 20,
+        gap: 10,
+        shadowColor: '#78350F',
+        shadowOpacity: 0.16,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 3,
+    },
+    heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    heroBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    heroEyebrow: { fontSize: 13, fontWeight: '800', color: '#FDE68A' },
+    heroPill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
+    heroPillText: { fontSize: 11, fontWeight: '800' },
+    versionPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: 'rgba(255,255,255,0.16)',
+        paddingHorizontal: 9,
+        paddingVertical: 4,
+        borderRadius: 999,
+    },
+    versionPillText: { fontSize: 11, fontWeight: '700', color: '#FEF3C7' },
+    heroTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', lineHeight: 26 },
+    heroMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 2 },
+    heroMetaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    heroMetaText: { fontSize: 12, fontWeight: '600', color: '#FEF3C7' },
+
+    contextCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 10,
+    },
+    assignedBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: '#F0F9FF',
+        borderWidth: 1,
+        borderColor: '#BAE6FD',
+        borderRadius: 10,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+    },
+    assignedBannerText: { flex: 1, fontSize: 12, fontWeight: '700', color: '#0369A1' },
+    contextDesc: { fontSize: 13, color: '#334155', lineHeight: 19 },
+    contextPhoto: { width: 88, height: 68, borderRadius: 8, backgroundColor: '#E2E8F0' },
+
+    dateLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+    quickDateRow: { flexDirection: 'row', gap: 6 },
+    quickDatePill: {
+        backgroundColor: '#FEF3C7',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 999,
+    },
+    quickDateText: { fontSize: 11, fontWeight: '700', color: '#B45309' },
+
+    stepBar: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        padding: 4,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 4,
+    },
+    stepBtn: {
+        flex: 1,
+        minWidth: 96,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        paddingVertical: 10,
+        paddingHorizontal: 8,
+        borderRadius: 10,
+    },
+    stepBtnActive: { backgroundColor: '#D97706' },
+    stepLabel: { fontSize: 12, fontWeight: '700', color: '#475569' },
+    stepLabelActive: { color: '#FFFFFF' },
+
+    card: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 18,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 14,
+    },
+    dangerCard: { borderColor: '#FECACA' },
+    cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    cardIconWrap: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#FEF3C7',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    cardHeaderText: { flex: 1, gap: 2 },
+    cardTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+    cardSub: { fontSize: 13, color: '#64748B', lineHeight: 18 },
+
+    fieldLabel: { fontSize: 13, fontWeight: '700', color: '#1E293B' },
+    vendorSectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    manageVendorsLink: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FEF3C7', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+    manageVendorsLinkText: { fontSize: 11, fontWeight: '700', color: '#B45309' },
+    emptyVendorBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
         backgroundColor: '#F8FAFC',
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        borderRadius: 8,
-        padding: 10,
-        marginRight: 8,
-        width: 170,
+        borderRadius: 12,
+        padding: 12,
     },
-    vendorCardSelected: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
-    vendorCardName: { fontSize: 13, fontWeight: '700', color: '#1E293B' },
-    vendorCardTrade: { fontSize: 11, color: '#64748B', marginVertical: 2 },
-    vendorCardRating: { fontSize: 11, color: '#D97706', fontWeight: '600' },
-    vendorCardPhone: { fontSize: 11, color: '#0284C7', marginTop: 2 },
-    divider: { marginVertical: 12 },
-    input: { marginBottom: 10, backgroundColor: '#FFFFFF' },
-    warningCard: { backgroundColor: '#FEF3C7', borderRadius: 8, marginBottom: 10 },
-    warningText: { fontSize: 12, color: '#92400E' },
-    switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 8 },
-    switchLabel: { fontSize: 12, color: '#475569', flex: 1, marginRight: 8 },
-    actionBtn: { marginTop: 8, borderRadius: 8 },
-    chipUploaded: { backgroundColor: '#DCFCE7', alignSelf: 'flex-start', marginBottom: 12 },
-    radioRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-    radioText: { marginRight: 16, fontSize: 13 },
-    prioRow: { flexDirection: 'row', gap: 6, marginBottom: 10 },
-    prioChipItem: { height: 32 },
+    emptyVendorText: { flex: 1, fontSize: 12, color: '#64748B', lineHeight: 17 },
+    vendorScroll: { gap: 10, paddingVertical: 2 },
+    vendorCard: {
+        width: 205,
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 12,
+        gap: 5,
+    },
+    vendorCardSelected: { borderColor: '#D97706', backgroundColor: '#FFFBEB', borderWidth: 1.5 },
+    vendorCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+    vendorName: { fontSize: 14, fontWeight: '700', color: '#0F172A', flex: 1 },
+    vendorTrade: { fontSize: 12, color: '#475569' },
+    vendorBadgesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+    vendorSourceBadge: { backgroundColor: '#E2E8F0', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+    vendorSourceText: { fontSize: 10, fontWeight: '700', color: '#334155' },
+    vendorRating: { fontSize: 11, fontWeight: '700', color: '#B45309' },
+    vendorPhoneRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+    vendorPhone: { fontSize: 12, fontWeight: '600', color: '#0369A1' },
+
+    divider: { height: 1, backgroundColor: '#F1F5F9' },
+    formGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    inputHalf: { flex: 1, minWidth: 220, gap: 5 },
+    inputThird: { flex: 1, minWidth: 160, gap: 5 },
+    inputGroup: { gap: 5 },
+    inputLabel: { fontSize: 12, fontWeight: '700', color: '#334155' },
+    textInput: {
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        fontSize: 14,
+        color: '#0F172A',
+    },
+    textArea: { minHeight: 68, textAlignVertical: 'top' },
+    textAreaLarge: { minHeight: 88, textAlignVertical: 'top' },
+
+    warningBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: '#FEF3C7',
+        borderRadius: 10,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+    },
+    warningText: { flex: 1, fontSize: 12, fontWeight: '600', color: '#92400E' },
+
+    switchRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        backgroundColor: '#F8FAFC',
+        padding: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    switchLabel: { fontSize: 13, fontWeight: '600', color: '#334155', flex: 1, marginRight: 8 },
+
+    primaryBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#D97706',
+        borderRadius: 12,
+        paddingVertical: 13,
+        paddingHorizontal: 16,
+    },
+    btnDisabled: { opacity: 0.65 },
+    primaryBtnText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+
+    photoPreviewSection: { gap: 10 },
+    photoHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    uploadPhotoBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#FEF3C7',
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 10,
+    },
+    uploadPhotoBtnText: { fontSize: 12, fontWeight: '700', color: '#B45309' },
+    urlAddRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+    urlInput: { flex: 1 },
+    urlAddBtn: {
+        backgroundColor: '#0F172A',
+        paddingHorizontal: 14,
+        paddingVertical: 11,
+        borderRadius: 10,
+    },
+    urlAddBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+    emptyPhotoBox: {
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: '#CBD5E1',
+        backgroundColor: '#F8FAFC',
+        borderRadius: 12,
+        padding: 18,
+        alignItems: 'center',
+        gap: 6,
+    },
+    emptyPhotoText: { fontSize: 12, color: '#64748B', textAlign: 'center' },
+    photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    photoThumbWrap: { position: 'relative' },
+    photoThumb: { width: 116, height: 88, borderRadius: 10, backgroundColor: '#E2E8F0' },
+    removePhotoBtn: {
+        position: 'absolute',
+        top: 5,
+        right: 5,
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        backgroundColor: 'rgba(15,23,42,0.78)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+
+    totalBanner: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        backgroundColor: '#ECFDF5',
+        borderRadius: 12,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#A7F3D0',
+    },
+    totalLabel: { fontSize: 13, fontWeight: '700', color: '#065F46' },
+    totalValue: { fontSize: 18, fontWeight: '800', color: '#059669' },
+
+    modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    modePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+        borderRadius: 10,
+        backgroundColor: '#F1F5F9',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+    },
+    modePillActive: { backgroundColor: '#059669', borderColor: '#059669' },
+    modePillText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    modePillTextActive: { color: '#FFFFFF' },
+
+    adminStack: { gap: 14 },
+    prioRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    prioPill: {
+        flex: 1,
+        minWidth: 80,
+        alignItems: 'center',
+        paddingVertical: 9,
+        borderRadius: 10,
+        backgroundColor: '#F1F5F9',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+    },
+    prioPillText: { fontSize: 12, fontWeight: '800', color: '#475569' },
 });

@@ -61,6 +61,9 @@ export default function ServiceChatScreen() {
             setText('');
             refetch();
         },
+        onError: (err) => {
+            Alert.alert(t('Failed to send'), err.response?.data?.message || err.response?.data?.error || err.message || t('Unable to send message.'));
+        },
     });
     const sendOfferMutation = useMutation({
         mutationFn: async () => {
@@ -85,6 +88,9 @@ export default function ServiceChatScreen() {
         onSuccess: () => {
             setOfferDialogVisible(false);
             refetch();
+        },
+        onError: (err) => {
+            Alert.alert(t('Failed to send offer'), err.response?.data?.message || err.response?.data?.error || err.message || t('Unable to send offer.'));
         },
     });
     const respondOfferMutation = useMutation({

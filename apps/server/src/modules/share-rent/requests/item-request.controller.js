@@ -39,6 +39,7 @@ exports.getMyRequests = getMyRequests;
 exports.getRequestById = getRequestById;
 exports.dismissRequest = dismissRequest;
 exports.cancelRequest = cancelRequest;
+exports.updateRequest = updateRequest;
 exports.makeOffer = makeOffer;
 exports.acceptOffer = acceptOffer;
 exports.withdrawOffer = withdrawOffer;
@@ -69,6 +70,10 @@ async function dismissRequest(req, res) {
 async function cancelRequest(req, res) {
     await itemRequestService.cancelRequest(req.params.id, req.user.userId);
     res.json({ success: true, message: 'Request cancelled' });
+}
+async function updateRequest(req, res) {
+    const updated = await itemRequestService.updateRequest(req.params.id, req.user.userId, req.body || {});
+    res.json({ success: true, data: updated });
 }
 async function makeOffer(req, res) {
     const validated = item_request_schema_1.createItemOfferSchema.parse(req.body);

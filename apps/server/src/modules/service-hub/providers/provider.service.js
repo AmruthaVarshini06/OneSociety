@@ -211,7 +211,7 @@ async function registerInternalProvider(data) {
         return res.rows[0];
     }
     const res = await (0, supabase_1.query)(`INSERT INTO service_providers (society_id, user_id, account_type, name, phone, category, status, hourly_rate_paise, daily_rate_paise, monthly_rate_paise, experience_years)
-     VALUES ($1, $2, 'INTERNAL', $3, $4, $5, 'VERIFIED', $6, $7, $8, $9)
+     VALUES ($1, $2, 'INTERNAL', $3, $4, $5, 'PENDING_VERIFICATION', $6, $7, $8, $9)
      RETURNING *`, [data.societyId, data.userId, data.name || 'Resident Provider', data.phone || '', data.category || 'Education & Tutoring', hourlyPaise, dailyPaise, monthlyPaise, expYears]);
     return res.rows[0];
 }
@@ -242,17 +242,53 @@ async function convertToPermanent(providerId, presidentId) {
     const res = await (0, supabase_1.query)(`UPDATE service_providers SET account_type = 'PERMANENT' WHERE id = $1 RETURNING *`, [providerId]);
     return res.rows[0];
 }
+function mapDocument(r) {
+    return {
+        id: r.id,
+        _id: r.id,
+        providerId: r.provider_id,
+        userId: r.user_id,
+        docType: r.doc_type,
+        title: r.title,
+        fileUrl: r.file_url,
+        expiryDate: r.expiry_date,
+        status: r.status || 'PENDING',
+        reviewerNote: r.reviewer_note,
+        reviewerId: r.reviewer_id,
+        createdAt: r.created_at,
+    };
+}
 async function uploadProviderDocument(data) {
-    return { id: 'doc-' + Date.now(), status: 'VERIFIED' };
+    const res = await (0, supabase_1.query)(`INSERT INTO provider_documents (provider_id, user_id, doc_type, title, file_url, expiry_date, status)
+     VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')
+     RETURNING *`, [
+        data.providerId || null,
+        data.userId || null,
+        data.docType || 'GOVERNMENT_ID',
+        data.title || 'Verification Document',
+        data.fileUrl || null,
+        data.expiryDate ? new Date(data.expiryDate).toISOString().slice(0, 10) : null,
+    ]);
+    return mapDocument(res.rows[0]);
 }
 async function getProviderDocuments(providerId, userId, role) {
-    return [];
+    const res = await (0, supabase_1.query)(`SELECT * FROM provider_documents
+     WHERE provider_id = $1 OR user_id = $1 OR ($2::uuid IS NOT NULL AND user_id = $2)
+     ORDER BY created_at DESC`, [providerId, role === 'president' ? null : (userId || null)]);
+    return res.rows.map(mapDocument);
 }
 async function reviewProvider(id, decision, notes, presidentId) {
-    const status = decision === 'APPROVED' ? 'VERIFIED' : decision === 'REJECTED' ? 'REJECTED' : 'SUSPENDED';
+    const status = (decision === 'APPROVE' || decision === 'APPROVED') ? 'VERIFIED' : (decision === 'REJECT' || decision === 'REJECTED') ? 'REJECTED' : 'SUSPENDED';
     const res = await (0, supabase_1.query)(`UPDATE service_providers SET status = $1 WHERE id = $2 RETURNING *`, [status, id]);
     return res.rows[0];
 }
 async function reviewDocument(docId, status, reviewerNote, presidentId) {
-    return { id: docId, status, reviewerNote, reviewerId: presidentId };
+    const normalized = status === 'APPROVE' || status === 'APPROVED' ? 'APPROVED' : 'REJECTED';
+    const res = await (0, supabase_1.query)(`UPDATE provider_documents
+     SET status = $1, reviewer_note = $2, reviewer_id = $3
+     WHERE id = $4
+     RETURNING *`, [normalized, reviewerNote || null, presidentId || null, docId]);
+    if (res.rows.length === 0)
+        throw new Error('Document not found');
+    return mapDocument(res.rows[0]);
 }

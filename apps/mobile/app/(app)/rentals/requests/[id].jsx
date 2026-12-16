@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, Alert, Modal, TouchableOpacity, Platform } from 'react-native';
 import { Text, Card, Button, ActivityIndicator, TextInput, HelperText, Switch } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
-import { getItemRequestById, acceptItemOffer, withdrawItemOffer, makeItemOffer, cancelItemRequest } from '../../../../src/services/rental-requests';
+import { getItemRequestById, acceptItemOffer, withdrawItemOffer, makeItemOffer, cancelItemRequest, updateItemRequest } from '../../../../src/services/rental-requests';
 import { getMyRentalItems } from '../../../../src/services/rentals';
 
 function formatDate(d) {
@@ -143,6 +143,14 @@ export default function RequestDetailScreen() {
     const [offerDeposit, setOfferDeposit] = useState('');
     const [offerMessage, setOfferMessage] = useState('');
     const [isOfferSubmitting, setIsOfferSubmitting] = useState(false);
+    const [offerError, setOfferError] = useState('');
+    const [offerSentBanner, setOfferSentBanner] = useState(false);
+    const [editModalVisible, setEditModalVisible] = useState(false);
+    const [editPurpose, setEditPurpose] = useState('');
+    const [editDurationValue, setEditDurationValue] = useState('1');
+    const [editDurationType, setEditDurationType] = useState('DAYS');
+    const [editBudgetRs, setEditBudgetRs] = useState('');
+    const [editSaving, setEditSaving] = useState(false);
 
     const { data, isLoading } = useQuery({
         queryKey: ['request-detail', id],
@@ -161,21 +169,26 @@ export default function RequestDetailScreen() {
             queryClient.invalidateQueries({ queryKey: ['request-detail', id] });
             queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
             queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
-            Alert.alert(t('Offer Accepted!'), t("Great! The lender has been notified. They'll contact you to arrange the handover."));
         },
         onError: (err) => {
-            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to accept offer'));
+            const msg = err?.response?.data?.error || err?.message || t('Failed to accept offer');
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert(t('Error'), msg);
         },
     });
 
     const withdrawMutation = useMutation({
         mutationFn: (offerId) => withdrawItemOffer(id, offerId),
         onSuccess: () => {
+            setOfferSentBanner(false);
             queryClient.invalidateQueries({ queryKey: ['request-detail', id] });
-            Alert.alert(t('Withdrawn'), t('Your offer has been withdrawn.'));
+            queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
+            queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
         },
         onError: (err) => {
-            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to withdraw offer'));
+            const msg = err?.response?.data?.error || err?.message || t('Failed to withdraw offer');
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert(t('Error'), msg);
         },
     });
 
@@ -183,20 +196,62 @@ export default function RequestDetailScreen() {
         mutationFn: () => cancelItemRequest(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
+            queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
             router.replace('/(app)/rentals/requests');
+        },
+        onError: (err) => {
+            const msg = err?.response?.data?.error || err?.message || t('Failed to cancel request');
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert(t('Error'), msg);
         },
     });
 
+    const openEditModal = () => {
+        setEditPurpose(request.purpose || '');
+        setEditDurationValue(String(request.durationValue || 1));
+        setEditDurationType(request.durationType || 'DAYS');
+        setEditBudgetRs(request.budgetPaise ? String(Math.round(request.budgetPaise / 100)) : '');
+        setEditModalVisible(true);
+    };
+
+    const handleSaveEdit = async () => {
+        const dur = parseInt(editDurationValue, 10);
+        if (!dur || dur < 1) {
+            Alert.alert(t('Required'), t('Duration must be at least 1.'));
+            return;
+        }
+        try {
+            setEditSaving(true);
+            await updateItemRequest(id, {
+                purpose: editPurpose.trim(),
+                durationValue: dur,
+                durationType: editDurationType,
+                budgetPaise: editBudgetRs.trim() ? Math.round(parseFloat(editBudgetRs) * 100) : null,
+            });
+            setEditModalVisible(false);
+            queryClient.invalidateQueries({ queryKey: ['request-detail', id] });
+            queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
+            queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
+        }
+        catch (err) {
+            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to update request'));
+        }
+        finally {
+            setEditSaving(false);
+        }
+    };
+
     const handleMakeOffer = async () => {
+        setOfferError('');
         if (!offerItemName.trim()) {
-            Alert.alert(t('Required'), t('Please enter the item name.'));
+            setOfferError(t('Please enter the item name.'));
             return;
         }
         const hourly = offerFree ? 0 : (offerHourly ? Math.round(parseFloat(offerHourly) * 100) : undefined);
         const daily = offerFree ? 0 : (offerDaily ? Math.round(parseFloat(offerDaily) * 100) : undefined);
         const deposit = offerDeposit ? Math.round(parseFloat(offerDeposit) * 100) : 0;
         if (!offerFree && !hourly && !daily) {
-            Alert.alert(t('Required'), t('Please enter at least an hourly or daily rate, or toggle Lend for Free.'));
+            setOfferError(t('Please enter at least an hourly or daily rate, or toggle Lend for Free.'));
             return;
         }
         const payload = {
@@ -212,11 +267,14 @@ export default function RequestDetailScreen() {
             setIsOfferSubmitting(true);
             await makeItemOffer(id, payload);
             setOfferModalVisible(false);
+            setOfferSentBanner(true);
             queryClient.invalidateQueries({ queryKey: ['request-detail', id] });
-            Alert.alert(t('Offer Sent!'), t('Your offer has been submitted. The requester will be notified and can accept your offer.'));
+            queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
+            queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
         }
         catch (err) {
-            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to submit offer'));
+            const msg = err?.response?.data?.error || err?.response?.data?.message || (err instanceof Error ? err.message : t('Failed to submit offer'));
+            setOfferError(msg);
         }
         finally {
             setIsOfferSubmitting(false);
@@ -266,6 +324,14 @@ export default function RequestDetailScreen() {
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.innerWrap}>
+            {offerSentBanner ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#DCFCE7', borderWidth: 1, borderColor: '#86EFAC', borderRadius: 12, padding: 12 }}>
+                <MaterialCommunityIcons name="check-circle" size={18} color="#15803D"/>
+                <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: '#166534' }}>
+                  {t('Your offer has been submitted. The requester will be notified and can accept your offer.')}
+                </Text>
+              </View>
+            ) : null}
             <Card style={styles.card} mode="elevated">
               <Card.Content style={{ gap: 14 }}>
                 <View style={styles.reqHeader}>
@@ -321,20 +387,69 @@ export default function RequestDetailScreen() {
                 </View>
 
                 {isRequester && request.status === 'OPEN' && (
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    style={styles.cancelReqBtn}
-                    onPress={() => Alert.alert(t('Cancel Request'), t('Are you sure you want to cancel this request?'), [
-                        { text: t('No'), style: 'cancel' },
-                        { text: t('Yes, Cancel'), style: 'destructive', onPress: () => cancelMutation.mutate() },
-                    ])}
-                  >
-                    <MaterialCommunityIcons name="close-circle-outline" size={16} color="#DC2626"/>
-                    <Text style={styles.cancelReqText}>{t('Cancel Request')}</Text>
-                  </TouchableOpacity>
+                  <View style={styles.reqActionRow}>
+                    {offers.length === 0 && (
+                      <TouchableOpacity activeOpacity={0.85} style={styles.editReqBtn} onPress={openEditModal}>
+                        <MaterialCommunityIcons name="pencil-outline" size={16} color="#15803D"/>
+                        <Text style={styles.editReqText}>{t('Edit Request')}</Text>
+                      </TouchableOpacity>
+                    )}
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      style={styles.cancelReqBtn}
+                      disabled={cancelMutation.isPending}
+                      onPress={() => cancelMutation.mutate()}
+                    >
+                      <MaterialCommunityIcons name="close-circle-outline" size={16} color="#DC2626"/>
+                      <Text style={styles.cancelReqText}>{t('Cancel Request')}</Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
               </Card.Content>
             </Card>
+
+            {offers.find((o) => o.status === 'ACCEPTED') && (() => {
+                const acc = offers.find((o) => o.status === 'ACCEPTED');
+                const lenderObj = acc.offeredById || acc.ownerId;
+                const lender = typeof lenderObj === 'object' && lenderObj ? (lenderObj.fullName || lenderObj.username) : t('Neighbour');
+                const lenderFlat = typeof acc.flatId === 'object' && acc.flatId ? acc.flatId.number : '—';
+                const rateAmt = Number(acc.chargeDailyPaise || acc.ratePaise || 0);
+                return (
+                  <Card style={styles.handoverCard} mode="elevated">
+                    <Card.Content style={{ gap: 10 }}>
+                      <View style={styles.handoverHeader}>
+                        <View style={styles.handoverIconBox}>
+                          <MaterialCommunityIcons name="check-decagram" size={24} color="#15803D"/>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.handoverTitle}>{t('Offer Accepted — Ready for Handover')}</Text>
+                          <Text style={styles.handoverSub}>
+                            {t('Coordinate pickup with {{name}} (Flat {{flat}})', { name: lender, flat: lenderFlat })}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={styles.handoverMetaRow}>
+                        <View style={styles.handoverPill}>
+                          <Text style={styles.handoverPillText}>
+                            {rateAmt > 0 ? `₹${(rateAmt / 100).toFixed(0)}` : t('Free / Goodwill')}
+                          </Text>
+                        </View>
+                        <View style={styles.handoverPill}>
+                          <Text style={styles.handoverPillText}>
+                            {t('Deposit')}: ₹{(Number(acc.safeDepositPaise || acc.depositPaise || 0) / 100).toFixed(0)}
+                          </Text>
+                        </View>
+                        {acc.ownerPhone ? (
+                          <View style={styles.handoverPill}>
+                            <MaterialCommunityIcons name="phone-outline" size={13} color="#15803D"/>
+                            <Text style={styles.handoverPillText}>{acc.ownerPhone}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </Card.Content>
+                  </Card>
+                );
+            })()}
 
             <View style={styles.offersSection}>
               <Text style={styles.sectionHeader}>
@@ -364,7 +479,12 @@ export default function RequestDetailScreen() {
                     <TouchableOpacity
                       activeOpacity={0.85}
                       style={styles.ctaBtn}
-                      onPress={() => setOfferModalVisible(true)}
+                      onPress={() => {
+                          if (!offerItemName.trim() && request?.itemName) {
+                              setOfferItemName(request.itemName);
+                          }
+                          setOfferModalVisible(true);
+                      }}
                     >
                       <MaterialCommunityIcons name="handshake-outline" size={18} color="#FFFFFF"/>
                       <Text style={styles.ctaBtnText}>{t('I Have It – Make Offer')}</Text>
@@ -378,14 +498,8 @@ export default function RequestDetailScreen() {
                   key={offer._id}
                   offer={offer}
                   isRequester={isRequester}
-                  onAccept={(offerId) => Alert.alert(t('Accept Offer'), t('Accept this offer? The request will close.'), [
-                      { text: t('Cancel'), style: 'cancel' },
-                      { text: t('Accept'), onPress: () => acceptMutation.mutate(offerId) },
-                  ])}
-                  onWithdraw={(offerId) => Alert.alert(t('Withdraw Offer'), t('Withdraw your offer for this request?'), [
-                      { text: t('No'), style: 'cancel' },
-                      { text: t('Withdraw'), style: 'destructive', onPress: () => withdrawMutation.mutate(offerId) },
-                  ])}
+                  onAccept={(offerId) => acceptMutation.mutate(offerId)}
+                  onWithdraw={(offerId) => withdrawMutation.mutate(offerId)}
                 />
               ))}
 
@@ -405,15 +519,100 @@ export default function RequestDetailScreen() {
           </View>
         </ScrollView>
 
-        <Modal visible={offerModalVisible} animationType="slide" onRequestClose={() => setOfferModalVisible(false)}>
+        <Modal visible={editModalVisible} animationType="slide" onRequestClose={() => setEditModalVisible(false)}>
           <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
             <View style={styles.modalHeader}>
               <Text variant="titleLarge" style={{ fontWeight: '800', color: '#0F172A' }}>
-                {t('Your Offer')}
+                {t('Edit Request')}
               </Text>
-              <TouchableOpacity style={styles.closeBtn} onPress={() => setOfferModalVisible(false)}>
+              <TouchableOpacity style={styles.closeBtn} onPress={() => setEditModalVisible(false)}>
                 <MaterialCommunityIcons name="close" size={22} color="#475569"/>
               </TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              <View style={styles.modalWrap}>
+                <TextInput
+                  label={t('Purpose / Note')}
+                  value={editPurpose}
+                  onChangeText={setEditPurpose}
+                  multiline
+                  numberOfLines={2}
+                  mode="outlined"
+                  outlineColor="#CBD5E1"
+                  activeOutlineColor="#16A34A"
+                  style={styles.modalInput}
+                />
+                <View style={styles.row}>
+                  <TextInput
+                    label={t('Duration')}
+                    value={editDurationValue}
+                    onChangeText={setEditDurationValue}
+                    keyboardType="numeric"
+                    mode="outlined"
+                    outlineColor="#CBD5E1"
+                    activeOutlineColor="#16A34A"
+                    style={[styles.modalInput, styles.half]}
+                  />
+                  <TextInput
+                    label={t('Budget (₹)')}
+                    value={editBudgetRs}
+                    onChangeText={setEditBudgetRs}
+                    keyboardType="numeric"
+                    mode="outlined"
+                    outlineColor="#CBD5E1"
+                    activeOutlineColor="#16A34A"
+                    style={[styles.modalInput, styles.half]}
+                  />
+                </View>
+                <Text style={styles.fieldLabel}>{t('Duration Unit')}</Text>
+                <View style={styles.conditionRow}>
+                  {['HOURS', 'DAYS'].map((u) => {
+                      const active = editDurationType === u;
+                      return (
+                        <TouchableOpacity
+                          key={u}
+                          style={[styles.condPill, active && styles.condPillActive]}
+                          onPress={() => setEditDurationType(u)}
+                        >
+                          <Text style={[styles.condPillText, active && styles.condPillTextActive]}>
+                            {t(u === 'HOURS' ? 'Hours' : 'Days')}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                  })}
+                </View>
+                {offerError ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 10, padding: 10 }}>
+                    <MaterialCommunityIcons name="alert-circle" size={18} color="#DC2626"/>
+                    <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: '#B91C1C' }}>{offerError}</Text>
+                  </View>
+                ) : null}
+
+                <Button
+                  mode="contained"
+                  buttonColor="#16A34A"
+                  loading={editSaving}
+                  disabled={editSaving}
+                  onPress={handleSaveEdit}
+                  style={{ marginTop: 8, borderRadius: 12 }}
+                  contentStyle={{ height: 48 }}
+                >
+                  {t('Save Changes')}
+                </Button>
+              </View>
+            </ScrollView>
+          </SafeAreaView>
+        </Modal>
+
+        <Modal visible={offerModalVisible} animationType="slide" onRequestClose={() => setOfferModalVisible(false)}>
+          <SafeAreaView style={styles.modalContainer} edges={['top', 'bottom']}>
+            <View style={[styles.modalHeader, { justifyContent: 'flex-start', gap: 12 }]}>
+              <TouchableOpacity style={styles.closeBtn} onPress={() => setOfferModalVisible(false)}>
+                <MaterialCommunityIcons name="arrow-left" size={22} color="#0F172A"/>
+              </TouchableOpacity>
+              <Text variant="titleLarge" style={{ fontWeight: '800', color: '#0F172A' }}>
+                {t('Your Offer')}
+              </Text>
             </View>
 
             <ScrollView contentContainerStyle={styles.modalContent}>
@@ -545,6 +744,13 @@ export default function RequestDetailScreen() {
                   style={styles.modalInput}
                 />
 
+                {offerError ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA', borderRadius: 10, padding: 10 }}>
+                    <MaterialCommunityIcons name="alert-circle" size={18} color="#DC2626"/>
+                    <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: '#B91C1C' }}>{offerError}</Text>
+                  </View>
+                ) : null}
+
                 <Button
                   mode="contained"
                   buttonColor="#16A34A"
@@ -608,8 +814,23 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     statLabel: { fontSize: 11, fontWeight: '700', color: '#64748B' },
-    statValue: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
+    statValue: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
+    reqActionRow: { flexDirection: 'row', gap: 10 },
+    editReqBtn: {
+        flex: 1,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    editReqText: { fontSize: 13, fontWeight: '700', color: '#15803D' },
     cancelReqBtn: {
+        flex: 1,
         height: 40,
         borderRadius: 10,
         backgroundColor: '#FEF2F2',
@@ -621,6 +842,36 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     cancelReqText: { fontSize: 13, fontWeight: '700', color: '#DC2626' },
+    handoverCard: {
+        borderRadius: 16,
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#86EFAC',
+    },
+    handoverHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    handoverIconBox: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: '#DCFCE7',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    handoverTitle: { fontSize: 15, fontWeight: '800', color: '#14532D' },
+    handoverSub: { fontSize: 13, color: '#15803D', marginTop: 2 },
+    handoverMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    handoverPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
+    },
+    handoverPillText: { fontSize: 12, fontWeight: '700', color: '#15803D' },
     offersSection: { gap: 10 },
     sectionHeader: { fontSize: 13, fontWeight: '800', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.6 },
     ctaCard: {

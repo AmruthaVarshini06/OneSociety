@@ -275,20 +275,20 @@ export default function ProfileScreen() {
     };
     return (<SafeAreaView style={styles.container} edges={['top']}>
       
-      <ModuleHeader title={t('My Profile')} subtitle={t('Account Details, Language & Security')} showBack={true}/>
+      <ModuleHeader title={t('Account & Security')} subtitle={t('Login Password, Language & Contact')} showBack={true}/>
       
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        
+        <View style={styles.innerWrap}>
         <Surface style={styles.profileCard} elevation={2}>
           <View style={styles.avatarRow}>
-            <View style={[styles.avatarBox, { backgroundColor: roleBadgeColor }]}>
-              <MaterialCommunityIcons name={roleIcon} size={42} color="#FFFFFF"/>
+            <View style={styles.avatarBox}>
+              <MaterialCommunityIcons name={roleIcon} size={38} color="#FFFFFF"/>
             </View>
             <View style={{ flex: 1, marginLeft: 16 }}>
               <View style={styles.badgeRow}>
-                <View style={[styles.roleBadge, { backgroundColor: `${roleBadgeColor}18` }]}>
-                  <Text style={[styles.roleBadgeText, { color: roleBadgeColor }]}>
+                <View style={styles.roleBadge}>
+                  <Text style={styles.roleBadgeText}>
                     {roleTitle}
                   </Text>
                 </View>
@@ -304,18 +304,17 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          <Divider style={{ marginVertical: 14 }}/>
-
-          
           <View style={styles.metaGrid}>
             <View style={styles.metaItem}>
               <Text style={styles.metaLabel}>{t('Society')}</Text>
               <Text style={styles.metaValue}>{u?.societyName || societyName || 'Green Valley Apts'}</Text>
             </View>
-            <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>{t('Flat / Unit')}</Text>
-              <Text style={styles.metaValue}>{u?.flatNumber || flatNumber || 'A-102'}</Text>
-            </View>
+            {user?.role !== 'supplier' ? (
+              <View style={styles.metaItem}>
+                <Text style={styles.metaLabel}>{t('Flat / Unit')}</Text>
+                <Text style={styles.metaValue}>{u?.flatNumber || flatNumber || 'A-102'}</Text>
+              </View>
+            ) : null}
             <View style={styles.metaItem}>
               <Text style={styles.metaLabel}>{t('Phone')}</Text>
               <Text style={styles.metaValue}>{u?.phone || phoneNumber || '9876543210'}</Text>
@@ -330,20 +329,26 @@ export default function ProfileScreen() {
               <MaterialCommunityIcons name="card-account-phone" size={24} color="#15803D"/>
             </View>
             <View style={{ marginLeft: 12, flex: 1 }}>
-              <Text style={styles.sectionTitle}>{t('Contact & Flat Number')}</Text>
+              <Text style={styles.sectionTitle}>
+                {user?.role === 'supplier' ? t('Contact Phone') : t('Contact & Flat Number')}
+              </Text>
               <Text style={styles.sectionSub}>
-                {t('Update your phone number and flat or unit assignment.')}
+                {user?.role === 'supplier'
+                  ? t('Update your account contact phone number.')
+                  : t('Update your phone number and flat or unit assignment.')}
               </Text>
             </View>
           </View>
 
           <Divider style={{ marginVertical: 12 }}/>
 
-          <View style={styles.formGroup}>
-            <Text style={styles.inputLabel}>{t('Flat Number / Unit Code')} *</Text>
-            <TextInput mode="outlined" value={flatNumber} onChangeText={setFlatNumber} placeholder="e.g. A-102, B-204" left={<TextInput.Icon icon="home-edit"/>} style={styles.input}/>
-            
-          </View>
+          {user?.role !== 'supplier' ? (
+            <View style={styles.formGroup}>
+              <Text style={styles.inputLabel}>{t('Flat Number / Unit Code')} *</Text>
+              <TextInput mode="outlined" value={flatNumber} onChangeText={setFlatNumber} placeholder="e.g. A-102, B-204" left={<TextInput.Icon icon="home-edit"/>} style={styles.input}/>
+              
+            </View>
+          ) : null}
 
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>{t('Phone Number')} *</Text>
@@ -351,11 +356,11 @@ export default function ProfileScreen() {
             
           </View>
 
-          <Button mode="contained" onPress={handleSaveContactAndFlat} disabled={isUpdatingDetails} buttonColor="#15803D" icon="content-save-check" style={styles.saveBtn} contentStyle={{ paddingVertical: 6 }}>
+          <Button mode="contained" onPress={handleSaveContactAndFlat} disabled={isUpdatingDetails} buttonColor="#1E40AF" icon="content-save-check" style={styles.saveBtn} contentStyle={{ paddingVertical: 6 }}>
             
             {isUpdatingDetails ?
             <ActivityIndicator color="#FFFFFF" size="small"/> :
-            t('Save Flat & Phone Number')}
+            (user?.role === 'supplier' ? t('Save Phone Number') : t('Save Flat & Phone Number'))}
           </Button>
         </Surface>
 
@@ -519,6 +524,7 @@ export default function ProfileScreen() {
             t('Sign Out of Account')}
           </Button>
         </Surface>
+        </View>
       </ScrollView>
 
       
@@ -620,35 +626,32 @@ export default function ProfileScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
-    scroll: { padding: 16, paddingBottom: 60, gap: 14 },
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    scroll: { padding: 16, paddingBottom: 60 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
     profileCard: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#E2E8F0'
+        backgroundColor: '#1E3A8A',
+        borderRadius: 18,
+        padding: 18,
+        gap: 14,
     },
     avatarRow: { flexDirection: 'row', alignItems: 'center' },
     avatarBox: {
-        width: 68,
-        height: 68,
-        borderRadius: 34,
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: 'rgba(255,255,255,0.18)',
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3
     },
     badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
     roleBadge: {
+        backgroundColor: 'rgba(255,255,255,0.18)',
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 6
     },
-    roleBadgeText: { fontSize: 11, fontWeight: '800' },
+    roleBadgeText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
     verifiedBadge: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -659,12 +662,18 @@ const styles = StyleSheet.create({
         borderRadius: 6
     },
     verifiedText: { fontSize: 10, fontWeight: '800', color: '#15803D' },
-    fullName: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
-    locationText: { fontSize: 13, color: '#64748B', marginTop: 2 },
-    metaGrid: { flexDirection: 'row', justifyContent: 'space-between' },
-    metaItem: { flex: 1 },
-    metaLabel: { fontSize: 11, color: '#94A3B8', fontWeight: '700' },
-    metaValue: { fontSize: 13, fontWeight: '800', color: '#1E293B', marginTop: 2 },
+    fullName: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
+    locationText: { fontSize: 13, color: '#DBEAFE', marginTop: 2 },
+    metaGrid: { flexDirection: 'row', gap: 10 },
+    metaItem: {
+        flex: 1,
+        backgroundColor: 'rgba(255,255,255,0.12)',
+        borderRadius: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+    },
+    metaLabel: { fontSize: 11, color: '#BFDBFE', fontWeight: '700' },
+    metaValue: { fontSize: 13, fontWeight: '800', color: '#FFFFFF', marginTop: 2 },
     sectionCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 16,

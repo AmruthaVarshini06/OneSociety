@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, ScrollView, View, TouchableOpacity } from 'react-native';
+import { StyleSheet, ScrollView, View, TouchableOpacity, Image, Platform, Alert } from 'react-native';
 import { Card, Text, Button, TextInput, Chip, Divider, HelperText } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getProvider, registerInternal, uploadDocument, getDocuments } from '../../../../src/services/service-hub-providers';
 import { useAuthStore } from '../../../../src/store/auth';
@@ -26,7 +27,8 @@ export default function ProviderProfileEditScreen() {
     const [experienceYears, setExperienceYears] = useState('2');
     const [docType, setDocType] = useState('GOVERNMENT_ID');
     const [docTitle, setDocTitle] = useState('Aadhaar / National ID');
-    const [docFileUrl, setDocFileUrl] = useState('https://storage.onesociety.in/docs/sample_gov_id.pdf');
+    const [docFileUrl, setDocFileUrl] = useState('');
+    const [docFileName, setDocFileName] = useState('');
     const [docExpiryDate, setDocExpiryDate] = useState('2028-12-31');
     const [statusBanner, setStatusBanner] = useState({ type: '', text: '' });
     const { data: existingProfile } = useQuery({
@@ -106,19 +108,63 @@ export default function ProviderProfileEditScreen() {
             });
         },
     });
+    const pickProofFile = async () => {
+        if (Platform.OS === 'web' && typeof document !== 'undefined') {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*,application/pdf';
+            input.onchange = (e) => {
+                const file = e.target?.files?.[0];
+                if (!file)
+                    return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    setDocFileUrl(String(reader.result || ''));
+                    setDocFileName(file.name);
+                };
+                reader.readAsDataURL(file);
+            };
+            input.click();
+            return;
+        }
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+            Alert.alert(t('Permission Needed'), t('Please allow photo library access to upload ID proof.'));
+            return;
+        }
+        const res = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            quality: 0.7,
+            base64: true,
+        });
+        if (!res.canceled && res.assets?.[0]) {
+            const a = res.assets[0];
+            setDocFileUrl(a.base64 ? `data:image/jpeg;base64,${a.base64}` : a.uri);
+            setDocFileName(a.fileName || 'proof.jpg');
+        }
+    };
+
     const uploadDocMutation = useMutation({
         mutationFn: async () => {
             if (!user)
                 return;
             setStatusBanner({ type: '', text: '' });
+            if (!docTitle.trim()) {
+                throw new Error(t('Please enter a document title.'));
+            }
+            if (!docFileUrl) {
+                throw new Error(t('Please choose an ID/certificate image or PDF first.'));
+            }
             return uploadDocument(existingProfile?.id || user.userId, {
                 docType,
-                title: docTitle,
+                title: docTitle.trim(),
                 fileUrl: docFileUrl,
                 expiryDate: docExpiryDate ? new Date(docExpiryDate) : undefined,
             });
         },
         onSuccess: () => {
+            setDocFileUrl('');
+            setDocFileName('');
             refetchDocs();
             setStatusBanner({
                 type: 'success',
@@ -212,6 +258,17 @@ export default function ProviderProfileEditScreen() {
             <TextInput label={t('Document Type')} value={docType} onChangeText={setDocType} mode="outlined" placeholder="GOVERNMENT_ID, CERTIFICATE, POLICE_VERIFICATION" style={{ backgroundColor: '#FFFFFF' }}/>
             <TextInput label={t('Document Expiry Date (YYYY-MM-DD)')} value={docExpiryDate} onChangeText={setDocExpiryDate} mode="outlined" style={{ backgroundColor: '#FFFFFF' }}/>
 
+            <TouchableOpacity activeOpacity={0.8} style={styles.filePickerBtn} onPress={pickProofFile}>
+              <MaterialCommunityIcons name="paperclip" size={18} color="#1E3A8A"/>
+              <Text style={styles.filePickerText}>
+                {docFileName ? `${t('Attached')}: ${docFileName}` : t('Choose Proof Image / PDF *')}
+              </Text>
+            </TouchableOpacity>
+
+            {docFileUrl && docFileUrl.startsWith('data:image') ? (
+              <Image source={{ uri: docFileUrl }} style={styles.proofPreview}/>
+            ) : null}
+
             <Button mode="contained" buttonColor="#15803D" icon="file-upload" loading={uploadDocMutation.isPending} onPress={() => uploadDocMutation.mutate()}>
               {t('Submit Document for Verification')}
             </Button>
@@ -237,4 +294,19 @@ const styles = StyleSheet.create({
     catPillTextActive: { color: '#FFFFFF' },
     privacyBanner: { backgroundColor: '#E0F2F1', padding: 10, borderRadius: 8 },
     docItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#EEEEEE' },
+    filePickerBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingVertical: 12,
+        paddingHorizontal: 14,
+        borderRadius: 10,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: '#93C5FD',
+        backgroundColor: '#EFF6FF',
+    },
+    filePickerText: { fontSize: 13, fontWeight: '700', color: '#1E3A8A' },
+    proofPreview: { width: '100%', height: 140, borderRadius: 10, resizeMode: 'cover', backgroundColor: '#F1F5F9' },
 });

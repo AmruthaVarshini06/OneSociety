@@ -98,7 +98,9 @@ export default function AdminReportsScreen() {
                   </Chip>
                 </View>
                 <Text variant="bodySmall" style={{ color: '#F57F17', fontWeight: '600' }}>
-                  {t('Average Rating: ★ {{rating}} / 5', { rating: cat.avgRating ? cat.avgRating.toFixed(1) : '5.0' })}
+                  {cat.avgRating
+                      ? t('Average Rating: ★ {{rating}} / 5', { rating: Number(cat.avgRating).toFixed(1) })
+                      : t('Average Rating: No ratings yet')}
                 </Text>
               </Card.Content>
             </Card>))}

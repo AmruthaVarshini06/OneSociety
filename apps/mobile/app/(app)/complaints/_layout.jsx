@@ -12,8 +12,12 @@ export default function ComplaintsLayout() {
             router.replace('/(app)/home');
             return;
         }
-        if (canGoBack || router.canGoBack()) {
+        if (canGoBack) {
             router.back();
+            return;
+        }
+        if (pathname.startsWith('/complaints/admin/action/')) {
+            router.replace('/(app)/complaints/admin');
             return;
         }
         if (pathname !== '/complaints' && pathname.startsWith('/complaints/')) {
@@ -30,9 +34,6 @@ export default function ComplaintsLayout() {
       <Stack.Screen name="index" options={{ title: t('Complaints Feed') }}/>
       <Stack.Screen name="new" options={{ title: t('Report an Issue') }}/>
       <Stack.Screen name="[id]" options={{ title: t('Issue Details') }}/>
-      <Stack.Screen name="admin/index" options={{ title: t('President Dashboard') }}/>
-      <Stack.Screen name="admin/action/[id]" options={{ title: t('Manage Issue') }}/>
-      <Stack.Screen name="admin/vendors" options={{ title: t('Local Vendors Directory') }}/>
-      <Stack.Screen name="admin/reports" options={{ title: t('Complaints Analytics') }}/>
+      <Stack.Screen name="admin" options={{ headerShown: false }}/>
     </Stack>);
 }

@@ -12,7 +12,7 @@ export default function RequestsLayout() {
             router.replace('/(app)/home');
             return;
         }
-        if (canGoBack || router.canGoBack()) {
+        if (canGoBack) {
             router.back();
             return;
         }

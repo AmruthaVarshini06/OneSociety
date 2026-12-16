@@ -21,6 +21,10 @@ export async function dismissItemRequest(id) {
 export async function cancelItemRequest(id) {
     await apiClient.post(`/api/v1/rentals/requests/${id}/cancel`);
 }
+export async function updateItemRequest(id, payload) {
+    const res = await apiClient.patch(`/api/v1/rentals/requests/${id}`, payload);
+    return res.data.data;
+}
 export async function makeItemOffer(requestId, payload) {
     const res = await apiClient.post(`/api/v1/rentals/requests/${requestId}/offers`, payload);
     return res.data.data;

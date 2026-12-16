@@ -39,6 +39,7 @@ exports.getMyRequests = getMyRequests;
 exports.getRequestById = getRequestById;
 exports.dismissRequest = dismissRequest;
 exports.cancelRequest = cancelRequest;
+exports.updateRequest = updateRequest;
 exports.makeOffer = makeOffer;
 exports.acceptOffer = acceptOffer;
 exports.withdrawOffer = withdrawOffer;
@@ -72,9 +73,14 @@ function mapOffer(row) {
         _id: row.id,
         requestId: row.request_id,
         ownerId: row.owner_username ? { id: row.owner_id, _id: row.owner_id, username: row.owner_username } : row.owner_id,
+        offeredById: row.owner_username ? { id: row.owner_id, _id: row.owner_id, username: row.owner_username } : row.owner_id,
+        flatId: row.owner_flat_number ? { number: row.owner_flat_number } : undefined,
+        ownerPhone: row.owner_phone || undefined,
         itemId: row.item_id,
         ratePaise: Number(row.rate_paise || 0),
+        chargeDailyPaise: Number(row.rate_paise || 0),
         depositPaise: Number(row.deposit_paise || 0),
+        safeDepositPaise: Number(row.deposit_paise || 0),
         message: row.message,
         status: row.status,
         createdAt: new Date(row.created_at),
@@ -173,9 +179,10 @@ async function getRequestById(id, userIdOrSocietyId, societyId) {
     if (!res.rows[0])
         return null;
     const reqDoc = mapRequest(res.rows[0]);
-    const offersRes = await (0, supabase_1.query)(`SELECT io.*, u.username as owner_username
+    const offersRes = await (0, supabase_1.query)(`SELECT io.*, u.username as owner_username, u.phone as owner_phone, f.number as owner_flat_number
      FROM item_offers io
      LEFT JOIN users u ON u.id = io.owner_id
+     LEFT JOIN flats f ON f.id = u.flat_id
      WHERE io.request_id = $1
      ORDER BY io.created_at ASC`, [id]);
     return {
@@ -199,6 +206,31 @@ async function cancelRequest(requestId, userId) {
         throw new Error('Not authorized to cancel this request');
     await (0, supabase_1.query)(`UPDATE item_requests SET status = 'CANCELLED' WHERE id = $1`, [requestId]);
     await (0, supabase_1.query)(`UPDATE item_offers SET status = 'REJECTED' WHERE request_id = $1 AND status = 'PENDING'`, [requestId]);
+}
+async function updateRequest(requestId, userId, updates) {
+    const check = await (0, supabase_1.query)('SELECT * FROM item_requests WHERE id = $1', [requestId]);
+    if (!check.rows[0])
+        throw new Error('Request not found');
+    if (check.rows[0].requester_id.toString() !== userId)
+        throw new Error('Not authorized to edit this request');
+    if (check.rows[0].status !== 'OPEN')
+        throw new Error('Only open requests can be edited');
+    const res = await (0, supabase_1.query)(`UPDATE item_requests
+     SET purpose = COALESCE($1, purpose),
+         duration_value = COALESCE($2, duration_value),
+         duration_type = COALESCE($3, duration_type),
+         budget_paise = COALESCE($4, budget_paise),
+         needed_from = COALESCE($5, needed_from)
+     WHERE id = $6
+     RETURNING *`, [
+        updates.purpose !== undefined ? updates.purpose : null,
+        updates.durationValue !== undefined ? updates.durationValue : null,
+        updates.durationType !== undefined ? updates.durationType : null,
+        updates.budgetPaise !== undefined ? updates.budgetPaise : null,
+        updates.neededFrom ? new Date(updates.neededFrom).toISOString() : null,
+        requestId,
+    ]);
+    return mapRequest(res.rows[0]);
 }
 async function makeOffer(requestId, userId, societyId, data) {
     const reqRes = await (0, supabase_1.query)('SELECT * FROM item_requests WHERE id = $1 AND society_id = $2', [requestId, societyId]);

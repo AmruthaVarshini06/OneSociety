@@ -1,51 +1,97 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Alert, } from 'react-native';
-import { Text, TextInput, Button, Card, HelperText, SegmentedButtons, Chip, } from 'react-native-paper';
+import { View, ScrollView, StyleSheet, Alert, TouchableOpacity, Platform } from 'react-native';
+import { Text, TextInput, ActivityIndicator } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { createItemRequest } from '../../../../src/services/rental-requests';
+
+const QUICK_CATEGORIES = [
+    { key: 'HOME', label: 'Home' },
+    { key: 'ELECTRONICS', label: 'Electronics' },
+    { key: 'TOOLS', label: 'Tools' },
+    { key: 'SPORTS', label: 'Sports' },
+    { key: 'OTHER', label: 'Other' },
+];
+
+const POPULAR_REQUESTS = [
+    { name: '10ft Folding Ladder', cat: 'HOME' },
+    { name: 'Impact Drill Kit', cat: 'TOOLS' },
+    { name: 'Full HD Projector', cat: 'ELECTRONICS' },
+    { name: 'Large Travel Suitcase', cat: 'HOME' },
+    { name: 'Badminton Racket Set', cat: 'SPORTS' },
+];
+
+function formatLocalDateTime(date) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function getStartPreset(type) {
+    const now = new Date();
+    if (type === '1H') {
+        return formatLocalDateTime(new Date(now.getTime() + 60 * 60 * 1000));
+    }
+    if (type === '6PM') {
+        const d = new Date(now);
+        d.setHours(18, 0, 0, 0);
+        if (d <= now)
+            d.setDate(d.getDate() + 1);
+        return formatLocalDateTime(d);
+    }
+    if (type === 'TOM_9AM') {
+        const d = new Date(now);
+        d.setDate(d.getDate() + 1);
+        d.setHours(9, 0, 0, 0);
+        return formatLocalDateTime(d);
+    }
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    d.setHours(17, 0, 0, 0);
+    return formatLocalDateTime(d);
+}
+
 export default function CreateItemRequestScreen() {
     const { t } = useTranslation();
+    const queryClient = useQueryClient();
     const params = useLocalSearchParams();
     const [itemName, setItemName] = useState(typeof params.itemName === 'string' ? params.itemName : '');
     const [category, setCategory] = useState(typeof params.category === 'string' ? params.category : '');
     const [purpose, setPurpose] = useState(typeof params.purpose === 'string' ? params.purpose : '');
-    const [neededFrom, setNeededFrom] = useState('');
+    const [neededFrom, setNeededFrom] = useState(() => getStartPreset('1H'));
     const [durationValue, setDurationValue] = useState(typeof params.durationValue === 'string' ? params.durationValue : '4');
     const [durationType, setDurationType] = useState(typeof params.durationType === 'string' ? params.durationType : 'HOURS');
     const [budgetRs, setBudgetRs] = useState(typeof params.budgetRs === 'string' ? params.budgetRs : '');
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const QUICK_CATEGORIES = [
-        'drill', 'ladder', 'suitcase', 'party vessels', 'pressure cooker',
-        'extension board', 'camping gear', 'kids cycles',
-    ];
+    const [formError, setFormError] = useState('');
+
     const handleSubmit = async () => {
+        setFormError('');
         if (!itemName.trim()) {
-            Alert.alert(t('Required'), t('Please enter the item name you are looking for.'));
+            setFormError(t('Please enter the item name you are looking for.'));
             return;
         }
         if (!category.trim()) {
-            Alert.alert(t('Required'), t('Please enter or select a category.'));
+            setFormError(t('Please enter or select a category.'));
             return;
         }
         if (!neededFrom.trim()) {
-            Alert.alert(t('Required'), t('Please enter when you need the item (e.g. 2026-11-25T10:00).'));
+            setFormError(t('Please enter when you need the item (e.g. 2026-12-16T10:00).'));
             return;
         }
         const dur = parseInt(durationValue, 10);
         if (!dur || dur < 1) {
-            Alert.alert(t('Required'), t('Duration must be at least 1.'));
+            setFormError(t('Duration must be at least 1.'));
             return;
         }
         const neededDate = new Date(neededFrom.trim());
         if (isNaN(neededDate.getTime())) {
-            Alert.alert(t('Invalid Date'), t('Please enter a valid date and time (e.g. 2026-11-25T10:00).'));
+            setFormError(t('Please enter a valid date and time (YYYY-MM-DDTHH:MM).'));
             return;
         }
-        const budgetPaise = budgetRs.trim()
-            ? Math.round(parseFloat(budgetRs) * 100)
-            : undefined;
+        const budgetPaise = budgetRs.trim() ? Math.round(parseFloat(budgetRs) * 100) : undefined;
         try {
             setIsSubmitting(true);
             await createItemRequest({
@@ -57,100 +103,334 @@ export default function CreateItemRequestScreen() {
                 durationType,
                 budgetPaise,
             });
-            Alert.alert(t('Request Sent!'), t('Your item request has been posted to the society. Neighbours will be notified and can respond with offers.'), [{ text: t('View Requests'), onPress: () => router.replace('/(app)/rentals/requests') }]);
+            queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
+            queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
+            if (Platform.OS === 'web') {
+                router.replace('/(app)/rentals/requests');
+            } else {
+                Alert.alert(t('Request Sent!'), t('Your item request has been posted to the society. Neighbours will be notified and can respond with offers.'), [
+                    { text: t('View Requests'), onPress: () => router.replace('/(app)/rentals/requests') },
+                ]);
+            }
         }
         catch (err) {
-            const msg = err instanceof Error ? err.message : t('Failed to submit request');
-            Alert.alert(t('Error'), msg);
+            const msg = err?.response?.data?.message || (err instanceof Error ? err.message : t('Failed to submit request'));
+            setFormError(msg);
         }
         finally {
             setIsSubmitting(false);
         }
     };
-    return (<SafeAreaView style={styles.container} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text variant="headlineSmall" style={styles.heading}>
-          {t('Request an Item')}
-        </Text>
-        <Text variant="bodySmall" style={styles.subheading}>
-          {t('Describe what you need. Society neighbours will be notified and can offer to lend it to you.')}
-        </Text>
 
-        <Card style={styles.card} mode="outlined">
-          <Card.Content style={styles.cardContent}>
-            <Text variant="titleMedium" style={styles.sectionHeader}>
-              {t('1. What do you need?')}
-            </Text>
+    return (
+      <SafeAreaView style={styles.container} edges={['bottom']}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={styles.innerWrap}>
+            <View style={styles.heroCard}>
+              <Text style={styles.heroEyebrow}>{t('COMMUNITY WANTED BOARD')}</Text>
+              <Text variant="headlineSmall" style={styles.heroTitle}>{t('Request an Item')}</Text>
+              <Text style={styles.heroSub}>
+                {t('Describe what you need. Society neighbours will be notified and can offer to lend it to you.')}
+              </Text>
+            </View>
 
-            <TextInput label={t('Item Name *')} value={itemName} onChangeText={setItemName} placeholder={t('e.g. Telescopic Ladder 12ft')} mode="outlined" style={styles.input}/>
+            <View style={styles.card}>
+              <View style={styles.stepHeader}>
+                <View style={styles.stepBadge}><Text style={styles.stepBadgeText}>1</Text></View>
+                <Text variant="titleMedium" style={styles.sectionHeader}>{t('What do you need?')}</Text>
+              </View>
 
-            <Text variant="bodyMedium" style={{ marginTop: 8, marginBottom: 6, color: '#616161' }}>
-              {t('Category:')}
-            </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickCats}>
-              {QUICK_CATEGORIES.map((cat) => (<Chip key={cat} selected={category === cat} onPress={() => setCategory(category === cat ? '' : cat)} style={styles.catChip} compact>
-                  {t(cat)}
-                </Chip>))}
-            </ScrollView>
+              <Text style={styles.fieldLabel}>{t('Popular Items')}</Text>
+              <View style={styles.pillRow}>
+                {POPULAR_REQUESTS.map((req) => (
+                  <TouchableOpacity
+                    key={req.name}
+                    style={styles.pill}
+                    onPress={() => {
+                        setItemName(req.name);
+                        setCategory(req.cat);
+                    }}
+                  >
+                    <Text style={styles.pillText}>{req.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
 
-            <TextInput label={t('Custom Category (if not above)')} value={category} onChangeText={setCategory} placeholder={t('e.g. projector, tent, embroidery frame')} mode="outlined" style={styles.input}/>
+              <TextInput
+                label={t('Item Name *')}
+                value={itemName}
+                onChangeText={setItemName}
+                placeholder={t('e.g. Telescopic Ladder 12ft')}
+                mode="outlined"
+                outlineColor="#CBD5E1"
+                activeOutlineColor="#16A34A"
+                style={styles.input}
+              />
 
-            <TextInput label={t('What is it for? (optional)')} value={purpose} onChangeText={setPurpose} placeholder={t('e.g. Painting living room ceiling this weekend')} multiline numberOfLines={2} mode="outlined" style={styles.input}/>
-          </Card.Content>
-        </Card>
+              <Text style={styles.fieldLabel}>{t('Category *')}</Text>
+              <View style={styles.pillRow}>
+                {QUICK_CATEGORIES.map((cat) => {
+                    const active = category.toUpperCase() === cat.key;
+                    return (
+                      <TouchableOpacity
+                        key={cat.key}
+                        style={[styles.pill, active && styles.pillActive]}
+                        onPress={() => setCategory(active ? '' : cat.key)}
+                      >
+                        <Text style={[styles.pillText, active && styles.pillTextActive]}>{t(cat.label)}</Text>
+                      </TouchableOpacity>
+                    );
+                })}
+              </View>
 
-        <Card style={styles.card} mode="outlined">
-          <Card.Content style={styles.cardContent}>
-            <Text variant="titleMedium" style={styles.sectionHeader}>
-              {t('2. When & How Long?')}
-            </Text>
+              <TextInput
+                label={t('Custom Category (if not above)')}
+                value={category}
+                onChangeText={setCategory}
+                placeholder={t('e.g. projector, tent, embroidery frame')}
+                mode="outlined"
+                outlineColor="#CBD5E1"
+                activeOutlineColor="#16A34A"
+                style={styles.input}
+              />
 
-            <TextInput label={t('Needed From (Date & Time) *')} value={neededFrom} onChangeText={setNeededFrom} placeholder={t('e.g. 2026-11-25T10:00')} mode="outlined" style={styles.input}/>
-            <HelperText type="info">{t('Format: YYYY-MM-DDTHH:MM (24h)')}</HelperText>
+              <TextInput
+                label={t('What is it for? (optional)')}
+                value={purpose}
+                onChangeText={setPurpose}
+                placeholder={t('e.g. Painting living room ceiling this weekend')}
+                multiline
+                numberOfLines={2}
+                mode="outlined"
+                outlineColor="#CBD5E1"
+                activeOutlineColor="#16A34A"
+                style={styles.input}
+              />
+            </View>
 
-            <View style={styles.row}>
-              <TextInput label={t('Duration *')} value={durationValue} onChangeText={setDurationValue} keyboardType="numeric" mode="outlined" style={[styles.input, styles.half]}/>
-              <View style={[styles.half, { paddingTop: 6 }]}>
-                <SegmentedButtons value={durationType} onValueChange={(v) => setDurationType(v)} buttons={[
-            { value: 'HOURS', label: t('Hours') },
-            { value: 'DAYS', label: t('Days') },
-        ]}/>
+            <View style={styles.card}>
+              <View style={styles.stepHeader}>
+                <View style={styles.stepBadge}><Text style={styles.stepBadgeText}>2</Text></View>
+                <Text variant="titleMedium" style={styles.sectionHeader}>{t('When & How Long?')}</Text>
+              </View>
+
+              <Text style={styles.fieldLabel}>{t('Quick Start Time')}</Text>
+              <View style={styles.pillRow}>
+                {[
+                  { key: '1H', label: t('In 1 Hour') },
+                  { key: '6PM', label: t('Today 6 PM') },
+                  { key: 'TOM_9AM', label: t('Tomorrow 9 AM') },
+                  { key: 'TOM_5PM', label: t('Tomorrow 5 PM') },
+                ].map((p) => {
+                    const target = getStartPreset(p.key);
+                    const active = neededFrom === target;
+                    return (
+                      <TouchableOpacity
+                        key={p.key}
+                        style={[styles.pill, active && styles.pillActive]}
+                        onPress={() => setNeededFrom(target)}
+                      >
+                        <Text style={[styles.pillText, active && styles.pillTextActive]}>{p.label}</Text>
+                      </TouchableOpacity>
+                    );
+                })}
+              </View>
+
+              <TextInput
+                label={t('Needed From (Date & Time) *')}
+                value={neededFrom}
+                onChangeText={setNeededFrom}
+                placeholder={t('2026-12-16T10:00')}
+                mode="outlined"
+                outlineColor="#CBD5E1"
+                activeOutlineColor="#16A34A"
+                style={styles.input}
+              />
+              <Text style={styles.helperNote}>{t('Format: YYYY-MM-DDTHH:MM (24-hour)')}</Text>
+
+              <View style={styles.row}>
+                <TextInput
+                  label={t('Duration *')}
+                  value={durationValue}
+                  onChangeText={(v) => setDurationValue(v.replace(/[^0-9]/g, ''))}
+                  keyboardType="numeric"
+                  mode="outlined"
+                  outlineColor="#CBD5E1"
+                  activeOutlineColor="#16A34A"
+                  style={[styles.input, styles.half]}
+                />
+                <View style={[styles.half, styles.unitSwitch]}>
+                  {[
+                    { value: 'HOURS', label: t('Hours') },
+                    { value: 'DAYS', label: t('Days') },
+                  ].map((opt) => {
+                      const active = durationType === opt.value;
+                      return (
+                        <TouchableOpacity
+                          key={opt.value}
+                          style={[styles.unitOption, active && styles.unitOptionActive]}
+                          onPress={() => setDurationType(opt.value)}
+                        >
+                          <Text style={[styles.unitOptionText, active && styles.unitOptionTextActive]}>
+                            {opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                  })}
+                </View>
               </View>
             </View>
-          </Card.Content>
-        </Card>
 
-        <Card style={styles.card} mode="outlined">
-          <Card.Content style={styles.cardContent}>
-            <Text variant="titleMedium" style={styles.sectionHeader}>
-              {t('3. Budget (optional)')}
-            </Text>
+            <View style={styles.card}>
+              <View style={styles.stepHeader}>
+                <View style={styles.stepBadge}><Text style={styles.stepBadgeText}>3</Text></View>
+                <Text variant="titleMedium" style={styles.sectionHeader}>{t('Budget (optional)')}</Text>
+              </View>
 
-            <TextInput label={t('Max Willing to Pay (₹)')} value={budgetRs} onChangeText={setBudgetRs} placeholder={t('e.g. 200')} keyboardType="numeric" mode="outlined" style={styles.input}/>
-            <HelperText type="info">
-              {t('Lenders see this as a guide. The actual agreed price comes from their offer.')}
-            </HelperText>
-          </Card.Content>
-        </Card>
+              <View style={styles.pillRow}>
+                {[
+                  { val: '0', label: t('Free / Goodwill') },
+                  { val: '100', label: '₹100' },
+                  { val: '200', label: '₹200' },
+                  { val: '500', label: '₹500' },
+                ].map((b) => {
+                    const active = budgetRs === b.val;
+                    return (
+                      <TouchableOpacity
+                        key={b.val}
+                        style={[styles.pill, active && styles.pillActive]}
+                        onPress={() => setBudgetRs(active ? '' : b.val)}
+                      >
+                        <Text style={[styles.pillText, active && styles.pillTextActive]}>{b.label}</Text>
+                      </TouchableOpacity>
+                    );
+                })}
+              </View>
 
-        <Button mode="contained" icon="send" loading={isSubmitting} disabled={isSubmitting} onPress={handleSubmit} style={styles.submitBtn} contentStyle={{ height: 48 }}>
-          {t('Post Request to Society')}
-        </Button>
-      </ScrollView>
-    </SafeAreaView>);
+              <TextInput
+                label={t('Max Willing to Pay (₹)')}
+                value={budgetRs}
+                onChangeText={(v) => setBudgetRs(v.replace(/[^0-9.]/g, ''))}
+                placeholder={t('e.g. 200')}
+                keyboardType="numeric"
+                mode="outlined"
+                outlineColor="#CBD5E1"
+                activeOutlineColor="#16A34A"
+                style={styles.input}
+              />
+              <Text style={styles.helperNote}>
+                {t('Lenders see this as a guide. The actual agreed price comes from their offer.')}
+              </Text>
+            </View>
+
+            {!!formError && (
+              <View style={styles.errorBanner}>
+                <MaterialCommunityIcons name="alert-circle" size={18} color="#DC2626"/>
+                <Text style={styles.errorText}>{formError}</Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              disabled={isSubmitting}
+              style={[styles.submitBtn, isSubmitting && { opacity: 0.7 }]}
+              onPress={handleSubmit}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator size="small" color="#FFFFFF"/>
+              ) : (
+                <>
+                  <MaterialCommunityIcons name="send-outline" size={18} color="#FFFFFF"/>
+                  <Text style={styles.submitBtnText}>{t('Post Request to Society')}</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
 }
+
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8F9FA' },
-    scroll: { padding: 16, gap: 14, paddingBottom: 40 },
-    heading: { fontWeight: '700', color: '#1565C0' },
-    subheading: { color: '#757575', marginBottom: 4 },
-    card: { borderRadius: 12, backgroundColor: '#FFFFFF' },
-    cardContent: { gap: 8 },
-    sectionHeader: { fontWeight: '600', color: '#212121', marginBottom: 4 },
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    scroll: { padding: 16, paddingBottom: 40 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
+    heroCard: { backgroundColor: '#15803D', borderRadius: 18, padding: 18, gap: 4 },
+    heroEyebrow: { fontSize: 11, fontWeight: '800', color: '#BBF7D0', letterSpacing: 0.6 },
+    heroTitle: { color: '#FFFFFF', fontWeight: '800' },
+    heroSub: { color: '#DCFCE7', fontSize: 13, marginTop: 2 },
+    card: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 10,
+    },
+    stepHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    stepBadge: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        backgroundColor: '#16A34A',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    stepBadgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+    sectionHeader: { fontWeight: '800', color: '#0F172A' },
+    fieldLabel: { fontSize: 12, fontWeight: '700', color: '#475569', marginTop: 2 },
+    pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    pill: {
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 999,
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+    },
+    pillActive: { backgroundColor: '#DCFCE7', borderColor: '#16A34A' },
+    pillText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+    pillTextActive: { color: '#15803D' },
     input: { backgroundColor: '#FFFFFF' },
-    row: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+    helperNote: { fontSize: 11, color: '#64748B', marginTop: -4 },
+    row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
     half: { flex: 1 },
-    quickCats: { gap: 8, paddingBottom: 8 },
-    catChip: { backgroundColor: '#E3F2FD' },
-    submitBtn: { borderRadius: 8, marginTop: 8 },
+    unitSwitch: {
+        flexDirection: 'row',
+        backgroundColor: '#F1F5F9',
+        borderRadius: 12,
+        padding: 4,
+        gap: 6,
+        marginTop: 6,
+    },
+    unitOption: {
+        flex: 1,
+        paddingVertical: 11,
+        borderRadius: 9,
+        alignItems: 'center',
+    },
+    unitOptionActive: { backgroundColor: '#16A34A' },
+    unitOptionText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    unitOptionTextActive: { color: '#FFFFFF' },
+    errorBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        borderRadius: 12,
+        padding: 12,
+    },
+    errorText: { flex: 1, fontSize: 13, fontWeight: '600', color: '#DC2626' },
+    submitBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: '#16A34A',
+        paddingVertical: 15,
+        borderRadius: 12,
+    },
+    submitBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
 });
