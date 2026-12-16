@@ -55,15 +55,6 @@ const QUICK_PERSONAS = [
         color: '#15803D',
         bg: '#DCFCE7',
     },
-    {
-        label: 'Delivery Agent',
-        role: 'Delivery Partner',
-        username: 'delivery.1',
-        pass: 'Delivery@1',
-        icon: 'truck-delivery',
-        color: '#334155',
-        bg: '#F1F5F9',
-    },
 ];
 
 export default function LoginScreen() {
@@ -120,7 +111,6 @@ export default function LoginScreen() {
             case 'supplier': return 'supplier';
             case 'provider_internal':
             case 'provider_external': return 'provider';
-            case 'delivery_partner': return 'delivery';
             default: return 'resident';
         }
     }

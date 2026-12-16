@@ -1,4 +1,4 @@
-import { Stack, Redirect, router } from 'expo-router';
+import { Stack, Redirect, router, useGlobalSearchParams } from 'expo-router';
 import { TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
@@ -6,7 +6,13 @@ import { useTranslation } from 'react-i18next';
 export default function GuardLayout() {
     const { t } = useTranslation();
     const user = useAuthStore((s) => s.user);
+    const { from } = useGlobalSearchParams();
+    const backTarget = Array.isArray(from) ? from[0] : from;
     const handleBack = () => {
+        if (typeof backTarget === 'string' && backTarget.startsWith('/(app)/')) {
+            router.navigate(backTarget);
+            return;
+        }
         if (router.canGoBack())
             router.back();
         else

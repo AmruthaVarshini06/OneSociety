@@ -47,7 +47,6 @@ export default function ChangePasswordScreen() {
             case 'supplier': return 'supplier';
             case 'provider_internal':
             case 'provider_external': return 'provider';
-            case 'delivery_partner': return 'delivery';
             default: return 'resident';
         }
     }

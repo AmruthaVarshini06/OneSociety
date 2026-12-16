@@ -3032,7 +3032,6 @@
   "Patrol Schedule": "Patrol Schedule",
   "Emergency Drill": "Emergency Drill",
   "Visitor Management Briefing": "Visitor Management Briefing",
-  "Shift Handover": "Shift Handover",
   "Incident Reporting Review": "Incident Reporting Review",
   "Fire & Safety Inspection": "Fire & Safety Inspection",
   "Security Residents Meeting": "Security Residents Meeting",
@@ -3048,5 +3047,17 @@
   "PUJA": "Puja",
   "Aarav 5th Birthday Celebration": "Aarav 5th Birthday Celebration",
   "Satyanarayana Swamy Puja": "Satyanarayana Swamy Puja",
-  "Sunday Terrace Yoga & Breakfast": "Sunday Terrace Yoga & Breakfast"
+  "Sunday Terrace Yoga & Breakfast": "Sunday Terrace Yoga & Breakfast",
+  "Credited": "Credited",
+  "Sample Data": "Sample Data",
+  "Sample Salary Preview": "Sample Salary Preview",
+  "President Salary Disbursements": "President Salary Disbursements",
+  "No real salary disbursements recorded by the President yet.": "No real salary disbursements recorded by the President yet.",
+  "Sample monthly watchman salary credit (Ref: NEFT-SAMPLE-202610)": "Sample monthly watchman salary credit (Ref: NEFT-SAMPLE-202610)",
+  "Sample monthly watchman salary credit (Ref: NEFT-SAMPLE-202609)": "Sample monthly watchman salary credit (Ref: NEFT-SAMPLE-202609)",
+  "Select incoming security guard": "Select incoming security guard",
+  "Loading security guards...": "Loading security guards...",
+  "No security guards available": "No security guards available",
+  "Unable to load security guards. Please try again.": "Unable to load security guards. Please try again.",
+  "Clear selection": "Clear selection"
 }

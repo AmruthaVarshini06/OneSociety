@@ -289,7 +289,7 @@ export default function GroupOrderDetailScreen() {
             </Button>)}
 
         
-        {role === 'guard' && (<Button mode="contained" icon="shield-account" onPress={() => router.push('/(app)/guard/deliveries')} style={[styles.cancelBtn, { backgroundColor: '#1565C0' }]}>
+        {role === 'guard' && (<Button mode="contained" icon="shield-account" onPress={() => router.push({ pathname: '/(app)/guard/deliveries', params: { from: `/(app)/group-orders/${order._id}` } })} style={[styles.cancelBtn, { backgroundColor: '#1565C0' }]}>
             {t('Gate Deliveries & Pickups')}
           </Button>)}
         

@@ -2,13 +2,12 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getLiveGateDashboard, } from '../../../src/services/society-help';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleNumber, formatLocaleTime } from '../../../src/i18n/index';
 export default function GateDashboardScreen() {
     const { t, i18n } = useTranslation();
     const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
-    const router = useRouter();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -18,6 +17,7 @@ export default function GateDashboardScreen() {
             setData(res.data);
         }
         catch {
+            setData((prev) => prev);
         }
         finally {
             setLoading(false);
@@ -31,28 +31,6 @@ export default function GateDashboardScreen() {
                 setRefreshing(true);
                 loadData();
             }}/>}>
-      
-      <View style={styles.actionGrid}>
-        <TouchableOpacity style={[styles.actionCard, { backgroundColor: '#1E3A8A' }]} onPress={() => router.push('/(app)/guard/scan')}>
-          <MaterialCommunityIcons name="qrcode-scan" size={28} color="#FFFFFF"/>
-          <Text style={styles.actionCardTitle}>{t('Scan Pass')}</Text>
-          <Text style={styles.actionCardSubtitle}>{t('Verify QR / Code')}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={[styles.actionCard, { backgroundColor: '#0284C7' }]} onPress={() => router.push('/(app)/guard/manual-log')}>
-          <MaterialCommunityIcons name="notebook-edit" size={28} color="#FFFFFF"/>
-          <Text style={styles.actionCardTitle}>{t('Visitor Notepad')}</Text>
-          <Text style={styles.actionCardSubtitle}>{t('Manual & Delivery')}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={[styles.actionCard, { backgroundColor: '#0D9488' }]} onPress={() => router.push('/(app)/guard/currently-inside')}>
-          <MaterialCommunityIcons name="account-group" size={28} color="#FFFFFF"/>
-          <Text style={styles.actionCardTitle}>{t('Currently Inside')}</Text>
-          <Text style={styles.actionCardSubtitle}>{t('1-Tap Mark Exit')}</Text>
-        </TouchableOpacity>
-      </View>
-
-      
       <View style={styles.headcountCard}>
         <View style={styles.headcountHeader}>
           <Text style={styles.headcountTitle}>{t('Live Society Head-Count')}</Text>
@@ -139,21 +117,6 @@ export default function GateDashboardScreen() {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F8FAFC' },
     content: { padding: 16 },
-    actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
-    actionCard: {
-        flexGrow: 1,
-        minWidth: '46%',
-        borderRadius: 14,
-        padding: 14,
-        justifyContent: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 2,
-    },
-    actionCardTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', marginTop: 8, flexShrink: 1 },
-    actionCardSubtitle: { color: 'rgba(255,255,255,0.8)', fontSize: 12, marginTop: 2, flexShrink: 1 },
     headcountCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 16,

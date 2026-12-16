@@ -14,6 +14,15 @@ export const getLiveGateDashboard = () => apiClient.get('/api/v1/society-help/ga
 export const logManualVisitor = (data) => apiClient.post('/api/v1/society-help/gate/manual-visitor', data);
 export const markManualVisitorExit = (logId) => apiClient.post(`/api/v1/society-help/gate/manual-visitor/${logId}/exit`, {});
 export const getCurrentlyInside = () => apiClient.get('/api/v1/society-help/gate/inside');
+// Shared society-help service: fetch active security guards for shift handover selection
+export const getSecurityGuards = async () => {
+    const res = await apiClient.get('/api/v1/society/members');
+    const members = Array.isArray(res.data) ? res.data : [];
+    return {
+        ...res,
+        data: members.filter((m) => m.role === 'guard'),
+    };
+};
 export const recordHandover = (data) => apiClient.post('/api/v1/society-help/gate/handover', data);
 export const getMaintenancePlan = () => apiClient.get('/api/v1/society-help/maintenance/plan');
 export const getMaintenanceAccounts = () => apiClient.get('/api/v1/society-help/maintenance/accounts');

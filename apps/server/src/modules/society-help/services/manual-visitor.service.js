@@ -120,10 +120,14 @@ async function recordShiftHandover(societyId, fromGuardId, dto) {
     const guardRes = await (0, supabase_1.query)('SELECT username, full_name FROM users WHERE id = $1', [fromGuardId]);
     const guard = guardRes.rows[0];
     const fromGuardName = guard?.full_name || guard?.username || 'Security Guard';
+    let toGuardId = null;
     let toGuardName = 'Next Shift Guard';
-    if (dto.toGuardId) {
-        const toGRes = await (0, supabase_1.query)('SELECT username, full_name FROM users WHERE id = $1', [dto.toGuardId]);
+    if (dto.toGuardId &&
+        typeof dto.toGuardId === 'string' &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dto.toGuardId)) {
+        const toGRes = await (0, supabase_1.query)("SELECT id, username, full_name FROM users WHERE id = $1 AND society_id = $2 AND role = 'guard' AND is_active = true", [dto.toGuardId, societyId]);
         if (toGRes.rows[0]) {
+            toGuardId = toGRes.rows[0].id;
             toGuardName = toGRes.rows[0].full_name || toGRes.rows[0].username;
         }
     }
@@ -134,7 +138,7 @@ async function recordShiftHandover(societyId, fromGuardId, dto) {
         societyId,
         fromGuardId,
         fromGuardName,
-        toGuardId: dto.toGuardId,
+        toGuardId,
         toGuardName,
         handoverTime: new Date(),
         notes: dto.notes,

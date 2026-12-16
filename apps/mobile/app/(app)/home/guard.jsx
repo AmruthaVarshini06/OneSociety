@@ -44,6 +44,7 @@ export default function GuardHomeScreen() {
         setRefreshing(true);
         loadGateSummary();
     };
+    const openGuardRoute = (pathname) => router.push({ pathname, params: { from: '/(app)/home/guard' } });
 
     const secondaryQuickActions = [
         {
@@ -145,7 +146,7 @@ export default function GuardHomeScreen() {
               <Text style={styles.sectionTitle}>{t('QUICK SECURITY ACTIONS')}</Text>
 
               <Pressable
-                onPress={() => router.push('/(app)/guard/scan')}
+                onPress={() => openGuardRoute('/(app)/guard/scan')}
                 onHoverIn={() => setHoveredId('scan')}
                 onHoverOut={() => setHoveredId((c) => (c === 'scan' ? null : c))}
                 style={({ pressed }) => [
@@ -170,7 +171,7 @@ export default function GuardHomeScreen() {
                     return (
                       <Pressable
                         key={item.id}
-                        onPress={() => router.push(item.route)}
+                        onPress={() => openGuardRoute(item.route)}
                         onHoverIn={() => setHoveredId(item.id)}
                         onHoverOut={() => setHoveredId((c) => (c === item.id ? null : c))}
                         style={({ pressed }) => [
@@ -209,7 +210,7 @@ export default function GuardHomeScreen() {
                 {t('View continuous gate events, smart direction suggestion, and live society headcount statistics.')}
               </Text>
               <Pressable
-                onPress={() => router.push('/(app)/guard/gate-dashboard')}
+                onPress={() => openGuardRoute('/(app)/guard/gate-dashboard')}
                 onHoverIn={() => setHoveredId('gate-dash')}
                 onHoverOut={() => setHoveredId((c) => (c === 'gate-dash' ? null : c))}
                 style={({ pressed }) => [
@@ -243,7 +244,7 @@ export default function GuardHomeScreen() {
 
               <View style={styles.twoColRow}>
                 <Pressable
-                  onPress={() => router.push('/(app)/guard/events')}
+                  onPress={() => openGuardRoute('/(app)/guard/events')}
                   onHoverIn={() => setHoveredId('events')}
                   onHoverOut={() => setHoveredId((c) => (c === 'events' ? null : c))}
                   style={({ pressed }) => [
@@ -257,7 +258,7 @@ export default function GuardHomeScreen() {
                 </Pressable>
 
                 <Pressable
-                  onPress={() => router.push('/(app)/guard/handover')}
+                  onPress={() => openGuardRoute('/(app)/guard/handover')}
                   onHoverIn={() => setHoveredId('handover')}
                   onHoverOut={() => setHoveredId((c) => (c === 'handover' ? null : c))}
                   style={({ pressed }) => [
@@ -272,7 +273,7 @@ export default function GuardHomeScreen() {
               </View>
 
               <Pressable
-                onPress={() => router.push('/(app)/guard/salary')}
+                onPress={() => openGuardRoute('/(app)/guard/salary')}
                 onHoverIn={() => setHoveredId('salary')}
                 onHoverOut={() => setHoveredId((c) => (c === 'salary' ? null : c))}
                 style={({ pressed }) => [
@@ -301,7 +302,7 @@ export default function GuardHomeScreen() {
                 </View>
               </View>
               <Pressable
-                onPress={() => router.push('/(app)/guard/deliveries')}
+                onPress={() => openGuardRoute('/(app)/guard/deliveries')}
                 onHoverIn={() => setHoveredId('deliveries')}
                 onHoverOut={() => setHoveredId((c) => (c === 'deliveries' ? null : c))}
                 style={({ pressed }) => [
