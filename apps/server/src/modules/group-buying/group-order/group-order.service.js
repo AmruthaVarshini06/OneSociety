@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.assertGroupOrderTransition = assertGroupOrderTransition;
 exports.createGroupOrder = createGroupOrder;
 exports.suggestGroupOrder = suggestGroupOrder;
+exports.listSuggestions = listSuggestions;
+exports.dismissSuggestion = dismissSuggestion;
 exports.listGroupOrders = listGroupOrders;
 exports.getGroupOrderById = getGroupOrderById;
 exports.cancelGroupOrder = cancelGroupOrder;
@@ -97,13 +99,70 @@ async function createGroupOrder(data, presidentId, societyId) {
 async function suggestGroupOrder(data, userId, societyId) {
     const title = `Deal Suggestion: ${data.productName}`;
     const body = `${data.productCategory}${data.note ? ` — ${data.note}` : ''}`;
-    await (0, notification_service_1.sendSocietyNotification)(societyId, title, body, 'grouporder.suggestion');
-    (0, audit_service_1.log)(userId, societyId, 'grouporder.suggest', societyId, 'GroupOrderSuggestion', {
+    const userRes = await (0, supabase_1.query)('SELECT username, flat_code FROM users WHERE id = $1', [userId]);
+    const resident = userRes.rows[0] || {};
+    const payloadData = {
         productName: data.productName,
         productCategory: data.productCategory,
         note: data.note || '',
-    });
+        suggestedByUserId: userId,
+        suggestedByName: resident.username || 'Resident',
+        suggestedByFlat: resident.flat_code || '',
+    };
+    const presRes = await (0, supabase_1.query)(`SELECT id FROM users WHERE society_id = $1 AND role = 'president' AND is_active = true`, [societyId]);
+    for (const p of presRes.rows) {
+        if (String(p.id) !== String(userId)) {
+            await (0, supabase_1.query)(`UPDATE notifications SET is_read = true WHERE user_id = $1 AND society_id = $2 AND type = 'grouporder.suggestion' AND is_read = false AND LOWER(title) = LOWER($3)`, [p.id, societyId, title]);
+            await (0, notification_service_1.sendNotification)(p.id, title, body, 'grouporder.suggestion', null, payloadData);
+        }
+    }
+    (0, audit_service_1.log)(userId, societyId, 'grouporder.suggest', societyId, 'GroupOrderSuggestion', payloadData);
     return { message: 'Suggestion sent to Society President' };
+}
+async function listSuggestions(userId, societyId) {
+    const res = await (0, supabase_1.query)(`SELECT id, title, body, data, created_at
+     FROM notifications
+     WHERE user_id = $1 AND society_id = $2 AND type = 'grouporder.suggestion' AND is_read = false
+     ORDER BY created_at DESC
+     LIMIT 30`, [userId, societyId]);
+    const seen = new Set();
+    const out = [];
+    for (const row of res.rows) {
+        const d = row.data && typeof row.data === 'object' ? row.data : {};
+        const fallbackTitle = String(row.title || '').replace(/^Deal Suggestion:\s*/i, '');
+        const bodyParts = String(row.body || '').split(' — ');
+        const productName = d.productName || fallbackTitle || 'Suggested Deal';
+        const productCategory = d.productCategory || bodyParts[0] || 'GROCERY';
+        const dedupKey = `${String(productName).trim().toLowerCase()}|${String(productCategory).trim().toUpperCase()}`;
+        if (seen.has(dedupKey))
+            continue;
+        seen.add(dedupKey);
+        out.push({
+            id: row.id,
+            productName,
+            productCategory,
+            note: d.note !== undefined ? d.note : (bodyParts.slice(1).join(' — ') || ''),
+            suggestedByName: d.suggestedByName || 'Resident',
+            suggestedByFlat: d.suggestedByFlat || '',
+            createdAt: row.created_at,
+        });
+    }
+    return out;
+}
+async function dismissSuggestion(suggestionId, userId, societyId) {
+    const rowRes = await (0, supabase_1.query)(`SELECT title FROM notifications WHERE id = $1 AND user_id = $2 AND society_id = $3 AND type = 'grouporder.suggestion'`, [suggestionId, userId, societyId]);
+    const title = rowRes.rows[0]?.title;
+    if (title) {
+        await (0, supabase_1.query)(`UPDATE notifications
+         SET is_read = true
+         WHERE user_id = $1 AND society_id = $2 AND type = 'grouporder.suggestion' AND LOWER(title) = LOWER($3)`, [userId, societyId, title]);
+    }
+    else {
+        await (0, supabase_1.query)(`UPDATE notifications
+         SET is_read = true
+         WHERE id = $1 AND user_id = $2 AND society_id = $3 AND type = 'grouporder.suggestion'`, [suggestionId, userId, societyId]);
+    }
+    return { message: 'Suggestion dismissed' };
 }
 async function listGroupOrders(societyId, filterQuery, userId) {
     let whereClauses = [`society_id = $1`];
@@ -166,7 +225,7 @@ async function cancelGroupOrder(orderId, presidentId, societyId, data) {
     assertGroupOrderTransition(order.status, 'CANCELLED');
     const res = await (0, supabase_1.query)(`UPDATE group_orders SET status = 'CANCELLED' WHERE id = $1 RETURNING *`, [orderId]);
     const updated = mapOrder(res.rows[0]);
-    await (0, notification_service_1.sendSocietyNotification)(societyId, `Group Buy Cancelled: ${updated.productName}`, `Reason: ${data.reason}`, 'grouporder.cancelled');
+    await (0, notification_service_1.sendSocietyNotification)(societyId, `Group Buy Cancelled: ${updated.productName}`, `Reason: ${data.reason}`, 'grouporder.cancelled', orderId, null, { roles: ['resident', 'president', 'supplier'] });
     (0, audit_service_1.log)(presidentId, societyId, 'grouporder.cancel', orderId, 'GroupOrder', {
         reason: data.reason,
         previousStatus: order.status,
@@ -179,7 +238,7 @@ async function closeDemandWindow(orderId) {
     if (!order)
         return;
     const productName = order.title || order.product_name;
-    await (0, notification_service_1.sendSocietyNotification)(order.society_id.toString(), `Demand Window Closed: ${productName}`, `Total demand: ${order.total_demanded_quantity} ${order.unit_name}. Waiting for supplier offers.`, 'grouporder.offers_open');
+    await (0, notification_service_1.sendSocietyNotification)(order.society_id.toString(), `Demand Window Closed: ${productName}`, `Total demand: ${order.total_demanded_quantity} ${order.unit_name}. Waiting for supplier offers.`, 'grouporder.offers_open', orderId, null, { roles: ['resident', 'president', 'supplier'] });
     socket_1.io?.to(`society:${order.society_id}`).emit('grouporder:status_changed', {
         groupOrderId: orderId,
         newStatus: 'OFFERS_OPEN',

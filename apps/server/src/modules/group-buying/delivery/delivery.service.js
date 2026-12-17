@@ -108,7 +108,7 @@ async function dispatchOrder(orderId, userId, societyId, data) {
             status: 'DISPATCHED',
         });
     }
-    (0, notification_service_1.sendSocietyNotification)(societyId, `Delivery Dispatched: ${productName}`, `Delivery expected by ${new Date(data.promisedDeliveryDate).toLocaleDateString()}. Storage: ${data.storageLocation}`, 'group-buy').catch((err) => console.error('[NOTIFICATION] dispatchOrder failed:', err));
+    (0, notification_service_1.sendSocietyNotification)(societyId, `Delivery Dispatched: ${productName}`, `Delivery expected by ${new Date(data.promisedDeliveryDate).toLocaleDateString()}. Storage: ${data.storageLocation}`, 'group-buy', orderId, null, { roles: ['resident', 'president', 'guard'] }).catch((err) => console.error('[NOTIFICATION] dispatchOrder failed:', err));
     return {
         manifest: {
             id: manifest.id,

@@ -89,6 +89,19 @@ export default function MaintenanceAccountsScreen() {
         }
         return str;
     };
+    const parseMonthTimestamp = (raw) => {
+        if (!raw)
+            return 0;
+        const str = String(raw).trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})/);
+        if (isoMatch)
+            return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, 1).getTime();
+        const parsed = Date.parse(`1 ${str}`);
+        return Number.isNaN(parsed) ? 0 : parsed;
+    };
+    const sortedMonthlyChartData = [...(data?.monthlyChartData || [])].sort(
+        (a, b) => parseMonthTimestamp(a.month) - parseMonthTimestamp(b.month)
+    );
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
                 setRefreshing(true);
                 loadData();
@@ -127,7 +140,7 @@ export default function MaintenanceAccountsScreen() {
       </View>
 
       
-      {data?.monthlyChartData && data.monthlyChartData.length > 0 ? (<View style={styles.chartCard}>
+      {sortedMonthlyChartData.length > 0 ? (<View style={styles.chartCard}>
           <View style={styles.chartHeaderRow}>
             <Text style={styles.chartTitle}>{t('Monthly Collections vs Expenses')}</Text>
             <View style={styles.chartLegend}>
@@ -142,7 +155,7 @@ export default function MaintenanceAccountsScreen() {
             </View>
           </View>
           <View style={styles.chartRow}>
-            {data.monthlyChartData.map((m) => {
+            {sortedMonthlyChartData.map((m) => {
                 const maxVal = Math.max(m.incomeRs, m.expenseRs, 10000);
                 const incHeight = Math.max(16, (m.incomeRs / maxVal) * 84);
                 const expHeight = Math.max(16, (m.expenseRs / maxVal) * 84);

@@ -4,11 +4,11 @@ import { Text, TextInput, HelperText, ActivityIndicator } from 'react-native-pap
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { createGroupOrder } from '../../../src/services/group-orders';
 
-const CATEGORIES = ['GROCERY', 'FRUITS', 'DAIRY', 'HOUSEHOLD', 'ELECTRONICS'];
+const CATEGORIES = ['GROCERY', 'FRUITS', 'DAIRY', 'HOUSEHOLD'];
 
 function validate(f, t) {
     const e = {};
@@ -33,11 +33,15 @@ function validate(f, t) {
 
 export default function CreateGroupOrderScreen() {
     const { t } = useTranslation();
+    const params = useLocalSearchParams();
     const queryClient = useQueryClient();
+    const initialCat = CATEGORIES.includes(String(params?.productCategory || '').toUpperCase())
+        ? String(params.productCategory).toUpperCase()
+        : 'GROCERY';
     const [form, setForm] = useState({
-        productName: '',
-        productCategory: 'GROCERY',
-        description: '',
+        productName: params?.productName ? String(params.productName) : '',
+        productCategory: initialCat,
+        description: params?.description ? String(params.description) : '',
         unit: 'kg',
         minimumQuantity: '10',
         demandCloseDays: '7',

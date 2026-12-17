@@ -56,31 +56,30 @@ async function sendNotification(userId, title, body, type, referenceId, data) {
         return null;
     }
 }
-async function sendSocietyNotification(societyId, title, body, type, referenceId, data) {
+async function sendSocietyNotification(societyId, title, body, type, referenceId, data, options) {
     try {
         const socId = societyId ? societyId.toString() : '';
         const refId = referenceId ? referenceId.toString() : null;
-        const usersRes = await (0, supabase_1.query)('SELECT id, username FROM users WHERE society_id = $1 AND is_active = true', [socId]);
-        for (const u of usersRes.rows) {
-            await (0, supabase_1.query)(`INSERT INTO notifications (user_id, society_id, title, body, type, reference_id, data, is_read)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, false)`, [u.id, socId, title, body, type, refId, JSON.stringify(data || {})]);
-        }
-        if (socket_1.io) {
-            socket_1.io.to(`society:${socId}`).emit('notification:society', {
-                title,
-                body,
-                type,
-                referenceId: refId,
-                data,
-            });
-        }
-        (0, whatsapp_mock_1.sendWhatsApp)(`Society Group (${socId})`, `[OneSociety Broadcast] ${title}: ${body}`);
+        const targetRoles = Array.isArray(options?.roles) && options.roles.length > 0
+            ? options.roles
+            : ['resident', 'president'];
+        const excludeUserId = options?.excludeUserId ? options.excludeUserId.toString() : null;
+        const usersRes = await (0, supabase_1.query)('SELECT id, username, role FROM users WHERE society_id = $1 AND is_active = true AND role = ANY($2::text[])', [socId, targetRoles]);
         const tokens = [];
         for (const u of usersRes.rows) {
+            if (excludeUserId && u.id.toString() === excludeUserId)
+                continue;
+            const insertRes = await (0, supabase_1.query)(`INSERT INTO notifications (user_id, society_id, title, body, type, reference_id, data, is_read)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, false)
+         RETURNING *`, [u.id, socId, title, body, type, refId, JSON.stringify(data || {})]);
+            if (socket_1.io && insertRes.rows[0]) {
+                socket_1.io.to(`user:${u.id}`).emit('notification:new', mapRow(insertRes.rows[0]));
+            }
             const t = await (0, auth_service_1.getUserPushToken)(u.id);
             if (t)
                 tokens.push(t);
         }
+        (0, whatsapp_mock_1.sendWhatsApp)(`Society Group (${socId})`, `[OneSociety Broadcast] ${title}: ${body}`);
         if (tokens.length > 0) {
             await (0, expo_push_1.sendExpoPush)(tokens, title, body, { type, referenceId: refId, ...(data || {}) });
         }
@@ -89,12 +88,33 @@ async function sendSocietyNotification(societyId, title, body, type, referenceId
         console.error('[NOTIFICATION] Failed to broadcast society notification:', err);
     }
 }
+const ROLE_EXCLUDED_TYPES = {
+    guard: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
+    supplier: ['grouporder.suggestion'],
+    provider_internal: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
+    provider_external: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
+};
 async function getUserNotifications(userId, options) {
     const page = options?.page ?? 1;
     const limit = options?.limit ?? 30;
     const offset = (page - 1) * limit;
-    let queryText = 'SELECT * FROM notifications WHERE user_id = $1';
-    const queryParams = [userId];
+    const uRes = await (0, supabase_1.query)('SELECT role FROM users WHERE id = $1', [userId]);
+    const userRole = uRes.rows[0]?.role;
+    const excluded = ROLE_EXCLUDED_TYPES[userRole] || [];
+    let filterSql = 'user_id = $1';
+    const baseParams = [userId];
+    if (excluded.length > 0) {
+        baseParams.push(excluded);
+        filterSql += ` AND NOT (type = ANY($${baseParams.length}::text[]))`;
+    }
+    if (userRole === 'guard' || userRole === 'supplier') {
+        filterSql += ` AND type NOT LIKE 'SERVICE_%' AND type NOT LIKE 'RENTAL_%'`;
+    }
+    if (userRole === 'provider_external') {
+        filterSql += ` AND type NOT LIKE 'RENTAL_%' AND type NOT LIKE 'ISSUE_%'`;
+    }
+    let queryText = `SELECT * FROM notifications WHERE ${filterSql}`;
+    const queryParams = [...baseParams];
     if (options?.isRead !== undefined) {
         queryParams.push(options.isRead);
         queryText += ` AND is_read = $${queryParams.length}`;
@@ -103,8 +123,8 @@ async function getUserNotifications(userId, options) {
     queryParams.push(limit, offset);
     const [itemsRes, totalRes, unreadRes] = await Promise.all([
         (0, supabase_1.query)(queryText, queryParams),
-        (0, supabase_1.query)('SELECT COUNT(*) as count FROM notifications WHERE user_id = $1', [userId]),
-        (0, supabase_1.query)('SELECT COUNT(*) as count FROM notifications WHERE user_id = $1 AND is_read = false', [userId]),
+        (0, supabase_1.query)(`SELECT COUNT(*) as count FROM notifications WHERE ${filterSql}`, baseParams),
+        (0, supabase_1.query)(`SELECT COUNT(*) as count FROM notifications WHERE ${filterSql} AND is_read = false`, baseParams),
     ]);
     return {
         notifications: itemsRes.rows.map(mapRow),
