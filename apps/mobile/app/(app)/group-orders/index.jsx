@@ -154,7 +154,7 @@ export default function GroupOrdersListScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     intro: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: '#E8F1FF', borderWidth: 1, borderColor: '#BFDBFE' },
     introTitle: { fontWeight: '800', color: '#1E3A8A', fontSize: 15 },
     introText: { color: '#334155', fontSize: 12, lineHeight: 18, marginTop: 4 },

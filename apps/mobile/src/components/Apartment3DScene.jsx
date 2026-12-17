@@ -37,6 +37,7 @@ uniform vec2 uResolution;
 uniform vec2 uTexSize;
 uniform float uReducedMotion;
 uniform float uIsCompact;
+uniform float uDesktopAnchorX;
 varying vec2 vUv;
 
 float hash21(vec2 p) {
@@ -61,7 +62,7 @@ void main() {
     float portraitAdjust = (uIsCompact > 0.5 && canvasAspect < 1.0)
         ? (targetXSpan / max(0.16, coverScale.x))
         : 0.92;
-    vec2 screenAnchor = uIsCompact > 0.5 ? vec2(0.50, 0.36) : vec2(0.60, 0.50);
+    vec2 screenAnchor = uIsCompact > 0.5 ? vec2(0.50, 0.36) : vec2(uDesktopAnchorX, 0.50);
     vec2 baseUv = (vUv - screenAnchor) * coverScale * portraitAdjust + vec2(0.495, 0.485);
 
     float skyFade = 1.0 - smoothstep(-0.02, 0.09, baseUv.y);
@@ -176,7 +177,7 @@ function getWebAssetUri(assetModule) {
     return null;
 }
 
-function WebApartment3DStage({ reducedMotion, selectedLabel, isActive, asBackground, compact, stageWidth, stageHeight }) {
+function WebApartment3DStage({ reducedMotion, selectedLabel, isActive, asBackground, compact, stageWidth, stageHeight, desktopAnchorX }) {
     const hostRef = useRef(null);
     const pointerRef = useRef({ x: 0, y: 0 });
     const [fallbackMode, setFallbackMode] = useState(false);
@@ -301,6 +302,7 @@ function WebApartment3DStage({ reducedMotion, selectedLabel, isActive, asBackgro
         const uTexSize = gl.getUniformLocation(program, 'uTexSize');
         const uReducedMotion = gl.getUniformLocation(program, 'uReducedMotion');
         const uIsCompact = gl.getUniformLocation(program, 'uIsCompact');
+        const uDesktopAnchorX = gl.getUniformLocation(program, 'uDesktopAnchorX');
 
         const texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -454,6 +456,7 @@ function WebApartment3DStage({ reducedMotion, selectedLabel, isActive, asBackgro
             gl.uniform2f(uTexSize, texWidth, texHeight);
             gl.uniform1f(uReducedMotion, degrade ? 1.0 : 0.0);
             gl.uniform1f(uIsCompact, compact ? 1.0 : 0.0);
+            gl.uniform1f(uDesktopAnchorX, desktopAnchorX);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
             if (!canvasRevealed) {
@@ -570,6 +573,7 @@ function WebApartment3DStage({ reducedMotion, selectedLabel, isActive, asBackgro
             compact={compact}
             stageWidth={stageWidth}
             stageHeight={stageHeight}
+            desktopAnchorX={desktopAnchorX}
           />
         );
     }
@@ -839,6 +843,7 @@ export function Apartment3DScene({
     compact = false,
     stageWidth: propWidth,
     stageHeight: propHeight,
+    desktopAnchorX = 0.60,
 }) {
     const windowDims = useWindowDimensions();
     const stageWidth = Math.max(1, Math.round(propWidth || windowDims.width));
@@ -883,6 +888,7 @@ export function Apartment3DScene({
             compact={compact}
             stageWidth={stageWidth}
             stageHeight={stageHeight}
+            desktopAnchorX={desktopAnchorX}
           />
         );
     }

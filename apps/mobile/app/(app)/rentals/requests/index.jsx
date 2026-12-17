@@ -378,7 +378,7 @@ export default function ItemRequestsScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     listContent: { padding: 16, gap: 12, paddingBottom: 32 },
     headerWrap: { width: '100%', maxWidth: 960, alignSelf: 'center', gap: 12, marginBottom: 4 },
     cardWrap: { width: '100%', maxWidth: 960, alignSelf: 'center' },

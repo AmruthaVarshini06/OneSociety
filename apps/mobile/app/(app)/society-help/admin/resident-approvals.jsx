@@ -238,7 +238,7 @@ export default function ResidentApprovalsScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 32, gap: 12 },
     header: { gap: 4 },
     title: { fontWeight: '800', color: '#0F172A' },

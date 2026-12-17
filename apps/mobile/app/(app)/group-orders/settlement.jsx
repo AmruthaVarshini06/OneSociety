@@ -211,7 +211,7 @@ export default function PresidentSettlementScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F5F5F5' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     scroll: { padding: 16 },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
     card: { backgroundColor: '#FFFFFF', marginBottom: 16 },

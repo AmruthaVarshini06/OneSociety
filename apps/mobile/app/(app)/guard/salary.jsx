@@ -163,7 +163,7 @@ export default function GuardSalaryScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     header: { backgroundColor: '#1E3A8A', padding: 16 },
     title: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
     subtitle: { fontSize: 13, color: '#BFDBFE', marginTop: 4 },

@@ -186,7 +186,7 @@ export default function MaintenanceControlScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16 },
     screenTitle: { fontSize: 20, fontWeight: '800', color: '#1E293B' },
     screenSubtitle: { fontSize: 13, color: '#64748B', marginTop: 4, marginBottom: 16 },

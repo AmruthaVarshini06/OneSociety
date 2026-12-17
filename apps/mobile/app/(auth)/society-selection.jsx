@@ -896,7 +896,7 @@ const styles = StyleSheet.create({
         paddingVertical: 18,
         gap: 28,
     },
-    desktopLeftCol: { width: '43%', maxWidth: 450, gap: 12 },
+    desktopLeftCol: { width: '46%', maxWidth: 510, gap: 14 },
     heroHeadline: {
         color: '#FFFFFF',
         fontSize: 42,
@@ -906,12 +906,12 @@ const styles = StyleSheet.create({
     },
     heroSubheadline: { color: '#E2E8F0', fontSize: 15, lineHeight: 22, marginBottom: 6 },
     desktopGlassCard: {
-        padding: 20,
-        borderRadius: 20,
+        padding: 24,
+        borderRadius: 22,
         backgroundColor: 'rgba(15, 28, 52, 0.64)',
         borderWidth: 1,
         borderColor: 'rgba(148, 163, 184, 0.28)',
-        gap: 14,
+        gap: 16,
     },
     desktopRightCol: { flex: 1, alignSelf: 'stretch', justifyContent: 'center' },
     calloutGrid: {
@@ -1039,7 +1039,7 @@ const styles = StyleSheet.create({
     },
     searchInputDark: { flex: 1, color: '#F8FAFC', fontSize: 13.5, paddingVertical: 6 },
     searchInputLight: { flex: 1, color: '#0F172A', fontSize: 13.5, paddingVertical: 6 },
-    societyList: { maxHeight: 190 },
+    societyList: { maxHeight: 225 },
     societyListContent: { gap: 8 },
     societyCardDark: {
         flexDirection: 'row',
@@ -1102,9 +1102,9 @@ const styles = StyleSheet.create({
     mobileWrap: {
         flex: 1,
         width: '100%',
-        maxWidth: 480,
+        maxWidth: 500,
         alignSelf: 'center',
-        paddingHorizontal: 16,
+        paddingHorizontal: 14,
         paddingTop: 14,
         paddingBottom: 16,
         zIndex: 2,
@@ -1146,12 +1146,12 @@ const styles = StyleSheet.create({
     langMiniTextActive: { color: '#0F172A' },
 
     mobileWhiteCard: {
-        padding: 16,
+        padding: 19,
         borderRadius: 22,
         backgroundColor: 'rgba(255, 255, 255, 0.90)',
         borderWidth: 1,
         borderColor: 'rgba(255, 255, 255, 0.78)',
-        gap: 11,
+        gap: 13,
         shadowColor: '#020617',
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.28,

@@ -403,8 +403,8 @@ export default function LocalVendorsDirectoryScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
+    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 40 },
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
     heroCard: {

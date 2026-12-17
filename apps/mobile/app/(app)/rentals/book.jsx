@@ -598,7 +598,7 @@ export default function BookItemScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' },
     scroll: { padding: 16, paddingBottom: 40 },
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },

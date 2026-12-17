@@ -202,7 +202,7 @@ export default function BookingsDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     list: { padding: 16, paddingBottom: 36 },
     headerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 12, marginBottom: 14 },
     heroCard: {

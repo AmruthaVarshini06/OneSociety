@@ -104,7 +104,7 @@ export default function ProviderAvailabilityScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16 },
     card: { borderRadius: 12, backgroundColor: '#ffffff', elevation: 2 },
     label: { fontWeight: '600', color: '#37474F' },

@@ -120,7 +120,7 @@ export default function SocietyHelpIndexScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16 },
     dueBanner: {
         flexDirection: 'row',

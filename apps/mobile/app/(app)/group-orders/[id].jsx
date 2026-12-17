@@ -316,7 +316,7 @@ export default function GroupOrderDetailScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     scroll: { padding: 16, gap: 12 },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
     loadingText: { marginTop: 12, color: '#757575' },

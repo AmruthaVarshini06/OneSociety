@@ -198,7 +198,7 @@ export default function MyActiveServicesScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
     headerBanner: {

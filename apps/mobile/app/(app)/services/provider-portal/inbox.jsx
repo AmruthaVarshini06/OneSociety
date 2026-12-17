@@ -264,7 +264,7 @@ export default function ProviderInboxScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, gap: 12, paddingBottom: 32 },
     header: { marginBottom: 4 },
     title: { fontWeight: '800', color: '#0F172A' },

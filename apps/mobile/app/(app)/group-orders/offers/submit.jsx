@@ -171,7 +171,7 @@ export default function SubmitOfferScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     scroll: { padding: 20, paddingBottom: 40 },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     heading: { fontWeight: '700', color: '#7B1FA2', marginBottom: 2 },

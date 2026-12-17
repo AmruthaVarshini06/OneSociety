@@ -195,7 +195,7 @@ export default function EventsIndexScreen() {
     </View>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     tabBar: { flexDirection: 'row', backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
     tabItem: { flex: 1, paddingVertical: 12, alignItems: 'center' },
     tabItemActive: { borderBottomWidth: 2, borderBottomColor: '#1E3A8A' },

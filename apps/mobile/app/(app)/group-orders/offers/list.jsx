@@ -163,7 +163,7 @@ export default function OffersListScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     headerBar: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#EEE' },
     headerText: { color: '#757575' },
     list: { padding: 16, gap: 12 },

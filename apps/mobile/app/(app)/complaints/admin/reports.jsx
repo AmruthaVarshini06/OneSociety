@@ -506,8 +506,8 @@ export default function ComplaintsReportsScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9', padding: 16 },
+    container: { flex: 1, backgroundColor: 'transparent' },
+    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', padding: 16 },
     authErrorCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 16,

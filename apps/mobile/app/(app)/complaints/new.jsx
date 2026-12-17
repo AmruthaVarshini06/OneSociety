@@ -640,7 +640,7 @@ export default function NewComplaintScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 40 },
     innerWrap: { width: '100%', maxWidth: 820, alignSelf: 'center', gap: 14 },
     heroCard: {

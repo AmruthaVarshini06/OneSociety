@@ -305,7 +305,7 @@ export default function AdminAllProvidersScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 820, alignSelf: 'center', gap: 12 },
     header: { marginBottom: 2 },

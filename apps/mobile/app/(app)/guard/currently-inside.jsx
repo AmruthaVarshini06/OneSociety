@@ -166,7 +166,7 @@ export default function CurrentlyInsideScreen() {
     </View>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     headerCard: {
         backgroundColor: '#1E3A8A',
         padding: 16,

@@ -322,7 +322,7 @@ export default function GuardHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F4F7FB' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     scroll: { flexGrow: 1, padding: 16, paddingBottom: 32 },
     innerWrap: { width: '100%', maxWidth: 680, alignSelf: 'center' },
     heroCard: {

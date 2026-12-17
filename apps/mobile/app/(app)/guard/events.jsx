@@ -141,7 +141,7 @@ export default function GuardEventsScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16 },
     headerTitle: { fontSize: 20, fontWeight: '800', color: '#1E293B' },
     headerSubtitle: { fontSize: 13, color: '#64748B', marginTop: 4, marginBottom: 16 },

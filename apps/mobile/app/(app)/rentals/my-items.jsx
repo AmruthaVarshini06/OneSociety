@@ -326,7 +326,7 @@ export default function MyRentalItemsScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     listContent: { padding: 16, paddingBottom: 36 },
     headerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', marginBottom: 14 },
     heroCard: {

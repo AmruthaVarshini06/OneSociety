@@ -375,7 +375,7 @@ export default function ServiceChatScreen() {
     </KeyboardAvoidingView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     innerWrap: { flex: 1, width: '100%', maxWidth: 860, alignSelf: 'center', backgroundColor: '#FFFFFF', borderLeftWidth: 1, borderRightWidth: 1, borderColor: '#E2E8F0' },
     lockedBanner: { backgroundColor: '#DCFCE7', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#BBF7D0' },
     topInfo: { paddingHorizontal: 14, paddingVertical: 8, backgroundColor: '#EFF6FF', flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: '#DBEAFE' },

@@ -173,7 +173,7 @@ export default function CategoryProvidersScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 920, alignSelf: 'center', gap: 14 },
     heroCard: { backgroundColor: '#1E3A8A', borderRadius: 20, padding: 20 },

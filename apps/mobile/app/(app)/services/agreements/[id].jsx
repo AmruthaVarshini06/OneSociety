@@ -243,7 +243,7 @@ export default function ServiceAgreementScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, gap: 12 },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     statusCard: { backgroundColor: '#E8EAF6', borderRadius: 12 },
