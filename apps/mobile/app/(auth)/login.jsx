@@ -1,8 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Pressable } from 'react-native';
 import { TextInput, Text, Snackbar, ActivityIndicator, Surface } from 'react-native-paper';
 import { useRouter } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { authService } from '../../src/services/auth';
@@ -61,10 +61,16 @@ export default function LoginScreen() {
     const currentLang = normalizeLocale(i18n.language);
     const router = useRouter();
     const { setTokens, setUser } = useAuthStore();
+    const selectedSociety = useAuthStore((s) => s.selectedSociety);
     const passwordInputRef = useRef(null);
 
-    const [username, setUsername] = useState('suresh.kumar');
-    const [password, setPassword] = useState('Demo@1234');
+    const demoAccountsQuery = useQuery({
+        queryKey: ['login-demo-accounts', selectedSociety?.id],
+        queryFn: () => authService.getDemoAccounts(selectedSociety.id),
+        enabled: !!selectedSociety?.id,
+    });
+    const [username, setUsername] = useState('');
+    const [password, setPassword] = useState('');
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [focusedField, setFocusedField] = useState(null);
     const [hoveredTarget, setHoveredTarget] = useState(null);
@@ -73,10 +79,32 @@ export default function LoginScreen() {
     const [formError, setFormError] = useState('');
     const [snackbarVisible, setSnackbarVisible] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
-    const [selectedRoleKey, setSelectedRoleKey] = useState('suresh.kumar');
+    const [selectedRoleKey, setSelectedRoleKey] = useState(null);
+
+    useEffect(() => {
+        if (!selectedSociety?.id) {
+            router.replace('/(auth)/society-selection');
+            return;
+        }
+        if (!selectedRoleKey) {
+            const firstAvailable = QUICK_PERSONAS.find((persona) => persona.username
+                && demoAccountsQuery.data?.usernames.includes(persona.username));
+            if (firstAvailable) {
+                setSelectedRoleKey(firstAvailable.username);
+                setUsername(firstAvailable.username);
+                setPassword(firstAvailable.pass);
+            }
+        }
+    }, [demoAccountsQuery.data, router, selectedRoleKey, selectedSociety?.id]);
+
+    const availablePersonas = QUICK_PERSONAS.filter((persona) => (
+        persona.id === 'service_provider'
+            ? demoAccountsQuery.data?.hasServiceProviders
+            : demoAccountsQuery.data?.usernames.includes(persona.username)
+    ));
 
     const loginMutation = useMutation({
-        mutationFn: () => authService.login(username, password),
+        mutationFn: () => authService.login(username, password, undefined, selectedSociety?.id),
         onSuccess: (data) => {
             setFormError('');
             setTokens(data.accessToken, data.refreshToken);
@@ -196,7 +224,7 @@ export default function LoginScreen() {
               </View>
               <View style={styles.heroTextWrap}>
                 <Text variant="headlineSmall" style={styles.brandTitle}>OneSociety</Text>
-                <Text style={styles.brandSubtitle}>{t('login.brandSubtitle')}</Text>
+                <Text style={styles.brandSubtitle}>{selectedSociety?.name || t('login.brandSubtitle')}</Text>
               </View>
             </Surface>
 
@@ -323,8 +351,20 @@ export default function LoginScreen() {
                 <MaterialCommunityIcons name="badge-account-outline" size={18} color="#334155"/>
                 <Text style={styles.personaHeader}>{t('QUICK DEMO ACCOUNTS')}</Text>
               </View>
+              {demoAccountsQuery.isLoading ? (
+                <View style={styles.demoLoading}>
+                  <ActivityIndicator size="small" color="#1D4ED8"/>
+                  <Text style={styles.personaRole}>{t('common.loading')}</Text>
+                </View>
+              ) : null}
+              {!demoAccountsQuery.isLoading && demoAccountsQuery.isError ? (
+                <Text style={styles.personaRole}>{t('login.error.network')}</Text>
+              ) : null}
+              {!demoAccountsQuery.isLoading && !demoAccountsQuery.isError && availablePersonas.length === 0 ? (
+                <Text style={styles.personaRole}>{t('societySelection.noDemoAccounts')}</Text>
+              ) : null}
               <View style={styles.personaGrid}>
-                {QUICK_PERSONAS.map((p) => {
+                {availablePersonas.map((p) => {
                     const key = p.username ?? p.id;
                     const isServiceProviderGroup = p.id === 'service_provider';
                     const isSelected = !isServiceProviderGroup && selectedRoleKey === key;

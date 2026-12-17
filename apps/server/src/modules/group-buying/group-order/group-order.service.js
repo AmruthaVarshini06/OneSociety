@@ -164,7 +164,7 @@ async function cancelGroupOrder(orderId, presidentId, societyId, data) {
     if (!order)
         throw httpError(404, 'Group order not found');
     assertGroupOrderTransition(order.status, 'CANCELLED');
-    const res = await (0, supabase_1.query)(`UPDATE group_orders SET status = 'CANCELLED' WHERE id = $1 RETURNING *`, [orderId]);
+    const res = await (0, supabase_1.query)(`UPDATE group_orders SET status = 'CANCELLED' WHERE id = $1 AND society_id = $2 RETURNING *`, [orderId, societyId]);
     const updated = mapOrder(res.rows[0]);
     await (0, notification_service_1.sendSocietyNotification)(societyId, `Group Buy Cancelled: ${updated.productName}`, `Reason: ${data.reason}`, 'grouporder.cancelled');
     (0, audit_service_1.log)(presidentId, societyId, 'grouporder.cancel', orderId, 'GroupOrder', {
@@ -189,10 +189,11 @@ async function closeDemandWindow(orderId) {
 async function getDemandSummary(orderId, societyId) {
     const res = await (0, supabase_1.query)(`SELECT di.*, f.number as flat_number, u.username as user_username
      FROM demand_items di
-     LEFT JOIN flats f ON f.id = di.flat_id
-     LEFT JOIN users u ON u.id = di.user_id
+     JOIN group_orders go ON go.id = di.group_order_id AND go.society_id = $2
+     LEFT JOIN flats f ON f.id = di.flat_id AND f.society_id = go.society_id
+     LEFT JOIN users u ON u.id = di.user_id AND u.society_id = go.society_id
      WHERE di.group_order_id = $1
-     ORDER BY di.quantity DESC`, [orderId]);
+     ORDER BY di.quantity DESC`, [orderId, societyId]);
     const items = res.rows.map((row) => ({
         id: row.id,
         _id: row.id,

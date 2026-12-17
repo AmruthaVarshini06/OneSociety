@@ -10,10 +10,12 @@ export const useAuthStore = create()(persist((set) => ({
     accessToken: null,
     refreshToken: null,
     user: null,
+    selectedSociety: null,
     hasHydrated: Platform.OS === 'web',
     setHasHydrated: (val) => set({ hasHydrated: val }),
     setTokens: (access, refresh) => set({ accessToken: access, refreshToken: refresh }),
     setUser: (user) => set({ user }),
+    setSelectedSociety: (society) => set({ selectedSociety: society }),
     clearAuth: async () => {
         set({ accessToken: null, refreshToken: null, user: null });
         await resetLanguageToDefault();

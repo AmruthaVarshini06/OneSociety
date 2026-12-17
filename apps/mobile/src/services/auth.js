@@ -1,10 +1,14 @@
 import apiClient from '../api/client';
 export const authService = {
-    login: async (username, password, providerCategory) => {
-        const payload = { username, password };
+    login: async (username, password, providerCategory, societyId) => {
+        const payload = { username, password, societyId };
         if (providerCategory)
             payload.providerCategory = providerCategory;
         const response = await apiClient.post('/api/v1/auth/login', payload);
+        return response.data;
+    },
+    getDemoAccounts: async (societyId) => {
+        const response = await apiClient.get('/api/v1/auth/demo-accounts', { params: { societyId } });
         return response.data;
     },
     refresh: async (refreshToken) => {

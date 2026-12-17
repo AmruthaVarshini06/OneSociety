@@ -60,19 +60,19 @@ async function getMyRequests(req, res) {
     res.json({ success: true, data: requests });
 }
 async function getRequestById(req, res) {
-    const result = await itemRequestService.getRequestById(req.params.id, req.user.userId, req.user.societyId);
+    const result = await itemRequestService.getRequestById(req.params.id, req.user.societyId);
     res.json({ success: true, data: result });
 }
 async function dismissRequest(req, res) {
-    await itemRequestService.dismissRequest(req.params.id, req.user.userId);
+    await itemRequestService.dismissRequest(req.params.id, req.user.userId, req.user.societyId);
     res.json({ success: true, message: 'Request dismissed' });
 }
 async function cancelRequest(req, res) {
-    await itemRequestService.cancelRequest(req.params.id, req.user.userId);
+    await itemRequestService.cancelRequest(req.params.id, req.user.userId, req.user.societyId);
     res.json({ success: true, message: 'Request cancelled' });
 }
 async function updateRequest(req, res) {
-    const updated = await itemRequestService.updateRequest(req.params.id, req.user.userId, req.body || {});
+    const updated = await itemRequestService.updateRequest(req.params.id, req.user.userId, req.user.societyId, req.body || {});
     res.json({ success: true, data: updated });
 }
 async function makeOffer(req, res) {

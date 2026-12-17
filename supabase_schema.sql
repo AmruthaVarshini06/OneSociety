@@ -12,9 +12,12 @@ CREATE TABLE IF NOT EXISTS societies (
     name VARCHAR(255) NOT NULL,
     address TEXT,
     city VARCHAR(100),
+    state VARCHAR(100),
     pincode VARCHAR(20),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+ALTER TABLE societies ADD COLUMN IF NOT EXISTS state VARCHAR(100);
 
 -- 2. Blocks
 CREATE TABLE IF NOT EXISTS blocks (

@@ -46,6 +46,15 @@ async function submitComplaint(dto) {
     }
     const locationStr = `${dto.location.specificArea}${dto.location.block ? ` (${dto.location.block})` : ''}`;
     let clusterId = dto.linkToClusterId;
+    if (clusterId) {
+        const cluster = await (0, supabase_1.query)(
+            'SELECT id FROM issue_clusters WHERE id = $1 AND society_id = $2',
+            [clusterId, dto.societyId],
+        );
+        if (cluster.rows.length === 0) {
+            throw new Error('Issue not found');
+        }
+    }
     if (!clusterId) {
         const clusterTitle = `${dto.category} - ${locationStr}`;
         const cRes = await (0, supabase_1.query)(`INSERT INTO issue_clusters (society_id, title, category, location, priority, status)
@@ -66,7 +75,7 @@ async function submitComplaint(dto) {
         JSON.stringify(dto.photos || []),
     ]);
     const comp = compRes.rows[0];
-    const clusterRes = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1', [clusterId]);
+    const clusterRes = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1 AND society_id = $2', [clusterId, dto.societyId]);
     const cluster = clusterRes.rows[0];
     (0, audit_service_1.log)(dto.residentId, dto.societyId, 'COMPLAINT_SUBMITTED', comp.id, 'Complaint', {
         clusterId,

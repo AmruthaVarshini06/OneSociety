@@ -6,6 +6,7 @@ const requireRole_1 = require("../../middleware/requireRole");
 const auth_controller_1 = require("./auth.controller");
 const router = (0, express_1.Router)();
 router.post('/login', auth_controller_1.loginHandler);
+router.get('/demo-accounts', auth_controller_1.demoAccountsHandler);
 router.post('/refresh', auth_controller_1.refreshHandler);
 router.post('/logout', auth_1.authenticate, auth_controller_1.logoutHandler);
 router.post('/change-password', auth_1.authenticate, auth_controller_1.changePasswordHandler);

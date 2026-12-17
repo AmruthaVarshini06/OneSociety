@@ -44,7 +44,7 @@ const auth_schema_1 = require("./auth.schema");
 const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 async function loginHandler(req, res) {
     const body = auth_schema_1.LoginSchema.parse(req.body);
-    const result = await authService.login(body.username, body.password, undefined, body.providerCategory);
+    const result = await authService.login(body.username, body.password, body.societyId, body.providerCategory);
     res.cookie('refreshToken', result.refreshToken, {
         httpOnly: true,
         sameSite: 'strict',
@@ -67,6 +67,12 @@ async function loginHandler(req, res) {
         },
     });
 }
+async function demoAccountsHandler(req, res) {
+    const { societyId } = auth_schema_1.DemoAccountsSchema.parse(req.query);
+    const result = await authService.getDemoAccounts(societyId);
+    res.json(result);
+}
+exports.demoAccountsHandler = demoAccountsHandler;
 async function refreshHandler(req, res) {
     const tokenFromBody = req.body?.refreshToken;
     const tokenFromCookie = req.cookies?.refreshToken;

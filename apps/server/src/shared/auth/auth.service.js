@@ -40,13 +40,10 @@ function signRefreshToken(payload) {
     });
 }
 async function login(username, password, societyId, expectedProviderCategory) {
-    let sql = 'SELECT * FROM users WHERE LOWER(username) = LOWER($1) AND is_active = TRUE';
-    const params = [username.trim()];
-    if (societyId) {
-        sql += ' AND society_id = $2';
-        params.push(societyId);
-    }
-    const { rows } = await (0, supabase_1.query)(sql, params);
+    const { rows } = await (0, supabase_1.query)(
+        'SELECT * FROM users WHERE LOWER(username) = LOWER($1) AND is_active = TRUE AND society_id = $2',
+        [username.trim(), societyId],
+    );
     const user = rows[0];
     if (!user) {
         throw createHttpError(401, 'Invalid credentials');
@@ -60,7 +57,7 @@ async function login(username, password, societyId, expectedProviderCategory) {
         if (expectedProviderCategory && user.role !== 'provider_external') {
             throw createHttpError(403, 'This login is only for external Maid or Tutor accounts');
         }
-        const spRes = await (0, supabase_1.query)(`SELECT category, is_active, is_removed FROM service_providers WHERE user_id = $1 AND COALESCE(is_removed, false) = false LIMIT 1`, [user.id]);
+        const spRes = await (0, supabase_1.query)(`SELECT category, is_active, is_removed FROM service_providers WHERE user_id = $1 AND society_id = $2 AND COALESCE(is_removed, false) = false LIMIT 1`, [user.id, societyId]);
         const sp = spRes.rows[0];
         if (!sp || sp.is_active === false) {
             throw createHttpError(403, 'Provider account is inactive or removed');
@@ -86,6 +83,27 @@ async function login(username, password, societyId, expectedProviderCategory) {
         user,
     };
 }
+async function getDemoAccounts(societyId) {
+    const demoUsernames = ['suresh.kumar', 'ramesh.naidu', 'guard.gate1', 'supplier.fresh'];
+    const [demoUsers, providers] = await Promise.all([
+        (0, supabase_1.query)(
+            'SELECT username FROM users WHERE society_id = $1 AND is_active = TRUE AND username = ANY($2::text[])',
+            [societyId, demoUsernames],
+        ),
+        (0, supabase_1.query)(
+            `SELECT EXISTS (
+               SELECT 1 FROM users
+               WHERE society_id = $1 AND is_active = TRUE AND role = 'provider_external'
+             ) AS available`,
+            [societyId],
+        ),
+    ]);
+    return {
+        usernames: demoUsers.rows.map((row) => row.username),
+        hasServiceProviders: providers.rows[0]?.available === true,
+    };
+}
+exports.getDemoAccounts = getDemoAccounts;
 async function refreshAccessToken(refreshToken) {
     let payload;
     try {

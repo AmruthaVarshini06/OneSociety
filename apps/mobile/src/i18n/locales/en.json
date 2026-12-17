@@ -29,6 +29,30 @@
       "Maid • Tutor": "Maid • Tutor"
     }
   },
+  "societySelection": {
+    "title": "Select your society",
+    "subtitle": "Your community, all in one place",
+    "description": "Choose your location to continue to sign in.",
+    "step1": "State",
+    "step2": "City",
+    "step3": "Apartment",
+    "state": "State",
+    "city": "City",
+    "apartment": "Select an apartment",
+    "chooseState": "Choose a state",
+    "chooseCity": "Choose a city",
+    "loading": "Loading available locations...",
+    "loadingStates": "Loading states...",
+    "loadingCities": "Loading cities...",
+    "loadError": "Could not load locations. Please try again.",
+    "noStates": "No states with registered societies are available.",
+    "noCities": "No registered cities are available for this state.",
+    "noSocieties": "No apartments are registered in this city yet.",
+    "noDemoAccounts": "No demo accounts are available for this society.",
+    "retry": "Retry",
+    "back": "Back",
+    "continue": "Continue to sign in"
+  },
   "changePassword": {
     "title": "Change Your Password",
     "current": "Current Password",

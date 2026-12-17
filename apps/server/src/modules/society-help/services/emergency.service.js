@@ -47,7 +47,7 @@ async function triggerEmergencyAlert(params) {
     };
 }
 async function acknowledgeEmergencyAlert(params) {
-    const alertRes = await (0, supabase_1.query)('SELECT * FROM emergency_alerts WHERE id = $1', [params.alertId]);
+    const alertRes = await (0, supabase_1.query)('SELECT * FROM emergency_alerts WHERE id = $1 AND society_id = $2', [params.alertId, params.societyId]);
     if (alertRes.rows.length === 0) {
         throw new Error('Emergency alert not found');
     }
@@ -57,8 +57,8 @@ async function acknowledgeEmergencyAlert(params) {
     }
     const updateRes = await (0, supabase_1.query)(`UPDATE emergency_alerts
      SET status = 'ACKNOWLEDGED', acknowledged_by_guard_id = $1, acknowledged_by_guard_name = $2, acknowledged_at = NOW(), notes = COALESCE($3, notes)
-     WHERE id = $4
-     RETURNING *`, [params.guardUserId, params.guardName, params.notes || null, params.alertId]);
+     WHERE id = $4 AND society_id = $5
+     RETURNING *`, [params.guardUserId, params.guardName, params.notes || null, params.alertId, params.societyId]);
     const updated = updateRes.rows[0];
     await (0, notification_service_1.sendNotification)(updated.resident_id, '🛡️ Guard is on the way!', `Security guard ${params.guardName} has acknowledged your emergency and is heading to Flat ${updated.flat_code}.`, 'EMERGENCY_ACKNOWLEDGED', updated.id, {
         alertId: updated.id,
@@ -82,7 +82,7 @@ async function acknowledgeEmergencyAlert(params) {
     };
 }
 async function cancelEmergencyAlert(params) {
-    const alertRes = await (0, supabase_1.query)('SELECT * FROM emergency_alerts WHERE id = $1', [params.alertId]);
+    const alertRes = await (0, supabase_1.query)('SELECT * FROM emergency_alerts WHERE id = $1 AND society_id = $2', [params.alertId, params.societyId]);
     if (alertRes.rows.length === 0) {
         throw new Error('Emergency alert not found');
     }
@@ -92,8 +92,8 @@ async function cancelEmergencyAlert(params) {
     }
     const updateRes = await (0, supabase_1.query)(`UPDATE emergency_alerts
      SET status = 'CANCELLED', cancelled_at = NOW(), cancel_reason = $1
-     WHERE id = $2
-     RETURNING *`, [params.reason || 'Resident cancelled alert', params.alertId]);
+     WHERE id = $2 AND society_id = $3
+     RETURNING *`, [params.reason || 'Resident cancelled alert', params.alertId, params.societyId]);
     const updated = updateRes.rows[0];
     if (socket_1.io) {
         socket_1.io.to(`society:${updated.society_id}`).emit('emergency:cancelled', {

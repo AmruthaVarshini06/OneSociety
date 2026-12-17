@@ -166,6 +166,18 @@ cd apps/mobile
 npx expo start
 ```
 
+### Society Selection Demo Data
+
+The app loads states, cities, and apartments from `societies`. Apply the safe, repeatable demo seed to add or update the six sample societies:
+
+```bash
+npm run seed:societies --workspace=apps/server
+```
+
+The seed adds the `state` column when needed, preserves existing society IDs, and does not remove existing records. Login requests must include the selected `societyId`; demo accounts are shown only when their user rows belong to that society.
+
+The inspected Supabase database had no row-level security policies. Protected data access therefore remains server-side and must use the authenticated user's society scope; do not query tenant tables directly from the mobile client until society-aware RLS policies and an appropriate database role are configured.
+
 ---
 
 ## 👥 Demo Logins

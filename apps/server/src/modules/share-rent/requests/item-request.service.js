@@ -161,21 +161,15 @@ async function getMyRequests(userId) {
      ORDER BY ir.created_at DESC`, [userId]);
     return res.rows.map(mapRequest);
 }
-async function getRequestById(id, userIdOrSocietyId, societyId) {
-    const socId = societyId || (userIdOrSocietyId && userIdOrSocietyId.length === 36 ? userIdOrSocietyId : undefined);
-    let sql = `
+async function getRequestById(id, societyId) {
+    const sql = `
     SELECT ir.*, u.username as requester_username, f.number as flat_number
     FROM item_requests ir
     LEFT JOIN users u ON u.id = ir.requester_id
     LEFT JOIN flats f ON f.id = ir.flat_id
-    WHERE ir.id = $1
+    WHERE ir.id = $1 AND ir.society_id = $2
   `;
-    const params = [id];
-    if (socId) {
-        sql += ` AND ir.society_id = $2`;
-        params.push(socId);
-    }
-    const res = await (0, supabase_1.query)(sql, params);
+    const res = await (0, supabase_1.query)(sql, [id, societyId]);
     if (!res.rows[0])
         return null;
     const reqDoc = mapRequest(res.rows[0]);
@@ -190,25 +184,25 @@ async function getRequestById(id, userIdOrSocietyId, societyId) {
         offers: offersRes.rows.map(mapOffer),
     };
 }
-async function dismissRequest(requestId, userId) {
+async function dismissRequest(requestId, userId, societyId) {
     await (0, supabase_1.query)(`UPDATE item_requests
      SET dismissed_by = CASE
        WHEN dismissed_by @> jsonb_build_array($1::text) THEN dismissed_by
        ELSE dismissed_by || jsonb_build_array($1::text)
      END
-     WHERE id = $2`, [userId, requestId]);
+     WHERE id = $2 AND society_id = $3`, [userId, requestId, societyId]);
 }
-async function cancelRequest(requestId, userId) {
-    const check = await (0, supabase_1.query)('SELECT * FROM item_requests WHERE id = $1', [requestId]);
+async function cancelRequest(requestId, userId, societyId) {
+    const check = await (0, supabase_1.query)('SELECT * FROM item_requests WHERE id = $1 AND society_id = $2', [requestId, societyId]);
     if (!check.rows[0])
         throw new Error('Request not found');
     if (check.rows[0].requester_id.toString() !== userId)
         throw new Error('Not authorized to cancel this request');
-    await (0, supabase_1.query)(`UPDATE item_requests SET status = 'CANCELLED' WHERE id = $1`, [requestId]);
+    await (0, supabase_1.query)(`UPDATE item_requests SET status = 'CANCELLED' WHERE id = $1 AND society_id = $2`, [requestId, societyId]);
     await (0, supabase_1.query)(`UPDATE item_offers SET status = 'REJECTED' WHERE request_id = $1 AND status = 'PENDING'`, [requestId]);
 }
-async function updateRequest(requestId, userId, updates) {
-    const check = await (0, supabase_1.query)('SELECT * FROM item_requests WHERE id = $1', [requestId]);
+async function updateRequest(requestId, userId, societyId, updates) {
+    const check = await (0, supabase_1.query)('SELECT * FROM item_requests WHERE id = $1 AND society_id = $2', [requestId, societyId]);
     if (!check.rows[0])
         throw new Error('Request not found');
     if (check.rows[0].requester_id.toString() !== userId)
@@ -221,7 +215,7 @@ async function updateRequest(requestId, userId, updates) {
          duration_type = COALESCE($3, duration_type),
          budget_paise = COALESCE($4, budget_paise),
          needed_from = COALESCE($5, needed_from)
-     WHERE id = $6
+     WHERE id = $6 AND society_id = $7
      RETURNING *`, [
         updates.purpose !== undefined ? updates.purpose : null,
         updates.durationValue !== undefined ? updates.durationValue : null,
@@ -229,6 +223,7 @@ async function updateRequest(requestId, userId, updates) {
         updates.budgetPaise !== undefined ? updates.budgetPaise : null,
         updates.neededFrom ? new Date(updates.neededFrom).toISOString() : null,
         requestId,
+        societyId,
     ]);
     return mapRequest(res.rows[0]);
 }
@@ -254,7 +249,7 @@ async function makeOffer(requestId, userId, societyId, data) {
         data.message || null,
     ]);
     const offer = mapOffer(res.rows[0]);
-    await (0, supabase_1.query)('UPDATE item_requests SET offers_count = offers_count + 1 WHERE id = $1', [requestId]);
+    await (0, supabase_1.query)('UPDATE item_requests SET offers_count = offers_count + 1 WHERE id = $1 AND society_id = $2', [requestId, societyId]);
     await (0, notification_service_1.sendNotification)(reqRow.requester_id.toString(), 'New Offer Received!', `A neighbour offered their item for your request "${reqRow.name}". Tap to review.`, 'ITEM_OFFER_RECEIVED', requestId, { requestId, offerId: offer.id });
     return offer;
 }
@@ -269,7 +264,7 @@ async function acceptOffer(requestId, offerId, userId, societyId) {
     const offerRow = offRes.rows[0];
     if (!offerRow)
         throw new Error('Offer not found');
-    await (0, supabase_1.query)(`UPDATE item_offers SET status = 'ACCEPTED' WHERE id = $1`, [offerId]);
+    await (0, supabase_1.query)(`UPDATE item_offers SET status = 'ACCEPTED' WHERE id = $1 AND request_id = $2`, [offerId, requestId]);
     await (0, supabase_1.query)(`UPDATE item_offers SET status = 'REJECTED' WHERE request_id = $1 AND id != $2`, [requestId, offerId]);
     await (0, supabase_1.query)(`UPDATE item_requests SET status = 'FULFILLED' WHERE id = $1`, [requestId]);
     await (0, notification_service_1.sendNotification)(offerRow.owner_id.toString(), 'Your Offer Was Accepted!', `Your offer for "${reqRow.name}" was accepted! Booking created.`, 'ITEM_OFFER_ACCEPTED', requestId);
