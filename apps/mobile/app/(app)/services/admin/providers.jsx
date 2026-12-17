@@ -269,39 +269,25 @@ export default function AdminAllProvidersScreen() {
                                         </View>
                                     </View>
 
-                                    <View style={styles.metaBox}>
-                                        <View style={styles.metaRow}>
-                                            <View style={styles.metaLabelRow}>
-                                                <MaterialCommunityIcons name="tag-outline" size={14} color="#64748B" />
-                                                <Text style={styles.metaLabel}>{t('Category')}</Text>
-                                            </View>
-                                            <Text style={styles.metaValue} numberOfLines={1}>
+                                    <View style={styles.infoGrid}>
+                                        <View style={styles.infoTile}>
+                                            <Text style={styles.infoLabel}>{t('Category')}</Text>
+                                            <Text style={styles.infoVal} numberOfLines={1}>
                                                 {formatCategorySlug(p.categorySlug)}
                                             </Text>
                                         </View>
-                                        <View style={styles.metaRow}>
-                                            <View style={styles.metaLabelRow}>
-                                                <MaterialCommunityIcons name="star-outline" size={14} color="#D97706" />
-                                                <Text style={styles.metaLabel}>{t('Rating')}</Text>
-                                            </View>
-                                            <Text style={styles.metaRating}>{ratingVal}</Text>
+                                        <View style={styles.infoTile}>
+                                            <Text style={styles.infoLabel}>{t('Rating')}</Text>
+                                            <Text style={styles.infoValAmber}>{ratingVal}</Text>
                                         </View>
-                                        <View style={styles.metaRow}>
-                                            <View style={styles.metaLabelRow}>
-                                                <MaterialCommunityIcons name="shield-check-outline" size={14} color="#15803D" />
-                                                <Text style={styles.metaLabel}>{t('Trust Score')}</Text>
-                                            </View>
-                                            <View style={styles.trustPill}>
-                                                <Text style={styles.trustPillText}>{trustVal}</Text>
-                                            </View>
+                                        <View style={styles.infoTile}>
+                                            <Text style={styles.infoLabel}>{t('Trust Score')}</Text>
+                                            <Text style={styles.infoValGreen}>{trustVal}</Text>
                                         </View>
                                         {p.accessExpiresAt ? (
-                                            <View style={styles.metaRow}>
-                                                <View style={styles.metaLabelRow}>
-                                                    <MaterialCommunityIcons name="calendar-clock" size={14} color="#B45309" />
-                                                    <Text style={styles.metaLabel}>{t('Access Expiry')}</Text>
-                                                </View>
-                                                <Text style={styles.metaExpiry}>
+                                            <View style={styles.infoTile}>
+                                                <Text style={styles.infoLabel}>{t('Access Expiry')}</Text>
+                                                <Text style={styles.infoValAmber}>
                                                     {new Date(p.accessExpiresAt).toLocaleDateString()}
                                                 </Text>
                                             </View>
@@ -356,12 +342,12 @@ const styles = StyleSheet.create({
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
 
     heroCard: {
-        backgroundColor: '#1E3A8A',
+        backgroundColor: '#0369A1',
         borderRadius: 18,
         padding: 20,
         gap: 16,
-        shadowColor: '#0F172A',
-        shadowOpacity: 0.14,
+        shadowColor: '#0C4A6E',
+        shadowOpacity: 0.16,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 4 },
         elevation: 3,
@@ -454,10 +440,8 @@ const styles = StyleSheet.create({
     emptyTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
     emptySub: { fontSize: 13, color: '#64748B', textAlign: 'center' },
 
-    cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    cardsGrid: { gap: 12 },
     providerCard: {
-        flexGrow: 1,
-        flexBasis: 360,
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: 16,
@@ -475,27 +459,21 @@ const styles = StyleSheet.create({
     statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
     statusBadgeText: { fontSize: 11, fontWeight: '800' },
 
-    metaBox: {
+    infoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    infoTile: {
+        flex: 1,
+        minWidth: 160,
         backgroundColor: '#F8FAFC',
-        borderRadius: 12,
-        padding: 11,
+        borderRadius: 10,
+        padding: 10,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        gap: 7,
+        gap: 2,
     },
-    metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-    metaLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    metaLabel: { fontSize: 12, fontWeight: '600', color: '#64748B' },
-    metaValue: { fontSize: 12, fontWeight: '700', color: '#0F172A', flex: 1, textAlign: 'right' },
-    metaRating: { fontSize: 12, fontWeight: '700', color: '#B45309' },
-    trustPill: {
-        backgroundColor: '#DCFCE7',
-        borderRadius: 999,
-        paddingHorizontal: 9,
-        paddingVertical: 2,
-    },
-    trustPillText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
-    metaExpiry: { fontSize: 12, fontWeight: '700', color: '#D97706' },
+    infoLabel: { fontSize: 11, fontWeight: '600', color: '#64748B' },
+    infoVal: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
+    infoValAmber: { fontSize: 13, fontWeight: '700', color: '#B45309' },
+    infoValGreen: { fontSize: 13, fontWeight: '800', color: '#15803D' },
 
     btnRow: {
         flexDirection: 'row',

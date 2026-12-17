@@ -48,37 +48,6 @@ export default function PresidentHomeScreen() {
     const flatLabel = user?.flatNumber || 'A-101';
     const societyLabel = user?.societyName || 'Green Valley Apartments';
 
-    const quickActions = [
-        {
-            label: t('Ledger'),
-            icon: 'wallet-outline',
-            color: '#4F46E5',
-            bg: '#EEF2FF',
-            onPress: () => router.push('/(app)/society-help/admin/maintenance-control'),
-        },
-        {
-            label: t('Complaints'),
-            icon: 'alert-decagram-outline',
-            color: '#D97706',
-            bg: '#FFFBEB',
-            onPress: () => router.push('/(app)/complaints/admin'),
-        },
-        {
-            label: t('Providers'),
-            icon: 'account-check-outline',
-            color: '#0284C7',
-            bg: '#E0F2FE',
-            onPress: () => router.push('/(app)/services/admin/verification-queue'),
-        },
-        {
-            label: t('Open Deal'),
-            icon: 'cart-plus',
-            color: '#1D4ED8',
-            bg: '#EFF6FF',
-            onPress: () => router.push('/(app)/group-orders/create'),
-        },
-    ];
-
     const adminModules = [
         {
             title: t('Society Help & Accounts'),
@@ -195,20 +164,6 @@ export default function PresidentHomeScreen() {
                     <Text style={styles.kpiValue}>₹{balanceRupees.toLocaleString('en-IN')}</Text>
                   </View>
                 </View>
-              </View>
-            </View>
-
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>{t('QUICK ACCESS')}</Text>
-              <View style={styles.quickGrid}>
-                {quickActions.map((qa) => (
-                  <TouchableOpacity key={qa.label} style={styles.quickTile} onPress={qa.onPress}>
-                    <View style={[styles.quickIconBox, { backgroundColor: qa.bg }]}>
-                      <MaterialCommunityIcons name={qa.icon} size={22} color={qa.color}/>
-                    </View>
-                    <Text style={styles.quickLabel} numberOfLines={1}>{qa.label}</Text>
-                  </TouchableOpacity>
-                ))}
               </View>
             </View>
 
