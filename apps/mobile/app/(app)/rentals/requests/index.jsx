@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Alert, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, FlatList, StyleSheet, Alert, RefreshControl, TouchableOpacity, Platform } from 'react-native';
 import { Text, Card, ActivityIndicator, Searchbar } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,7 +16,6 @@ const CATEGORY_FILTERS = [
     { key: 'ELECTRONICS', label: 'Electronics' },
     { key: 'TOOLS', label: 'Tools' },
     { key: 'SPORTS', label: 'Sports' },
-    { key: 'OTHER', label: 'Other' },
 ];
 
 function isNeededSoon(dateStr) {
@@ -207,12 +206,14 @@ export default function ItemRequestsScreen() {
         queryKey: ['item-requests-society'],
         queryFn: () => listItemRequests({ status: 'OPEN' }),
         enabled: viewMode === 'society',
+        refetchInterval: 10000,
     });
 
     const { data: myRequests = [], isLoading: myLoading, refetch: refetchMine, isRefetching: mineRefetching } = useQuery({
         queryKey: ['item-requests-mine'],
         queryFn: getMyItemRequests,
         enabled: viewMode === 'mine',
+        refetchInterval: 10000,
     });
 
     const dismissMutation = useMutation({
@@ -225,6 +226,11 @@ export default function ItemRequestsScreen() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
             queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
+        },
+        onError: (err) => {
+            const msg = err?.response?.data?.error || err?.message || t('Failed to cancel request');
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert(t('Error'), msg);
         },
     });
 
@@ -334,10 +340,7 @@ export default function ItemRequestsScreen() {
                 item={item}
                 isOwn={viewMode === 'mine'}
                 onDismiss={(id) => dismissMutation.mutate(id)}
-                onCancel={(id) => Alert.alert(t('Cancel Request'), t('Cancel your request for "{{name}}"?', { name: item.itemName }), [
-                    { text: t('No'), style: 'cancel' },
-                    { text: t('Yes, Cancel'), style: 'destructive', onPress: () => cancelMutation.mutate(id) },
-                ])}
+                onCancel={(id) => cancelMutation.mutate(id)}
               />
             </View>
           )}

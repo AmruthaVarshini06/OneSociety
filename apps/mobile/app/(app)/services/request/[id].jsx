@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, ScrollView, View, Alert } from 'react-native';
+import { StyleSheet, ScrollView, View, Alert, Platform } from 'react-native';
 import { Card, Text, Button, Divider, ActivityIndicator, Avatar, Chip } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -243,10 +243,16 @@ export default function ServiceRequestDetailScreen() {
               {t('View Locked Agreement')}
             </Button>)}
 
-          {isSeeker && ['REQUESTED', 'UNDER_DISCUSSION'].includes(request.status) && (<Button mode="text" textColor="#D32F2F" style={{ marginTop: 8 }} onPress={() => Alert.alert(t('Cancel Request'), t('Are you sure you want to cancel this service request?'), [
-                { text: t('No') },
-                { text: t('Yes, Cancel'), style: 'destructive', onPress: () => cancelMutation.mutate() },
-            ])}>
+          {isSeeker && ['REQUESTED', 'UNDER_DISCUSSION'].includes(request.status) && (<Button mode="text" textColor="#D32F2F" style={{ marginTop: 8 }} onPress={() => {
+                if (Platform.OS === 'web') {
+                    cancelMutation.mutate();
+                } else {
+                    Alert.alert(t('Cancel Request'), t('Are you sure you want to cancel this service request?'), [
+                        { text: t('No') },
+                        { text: t('Yes, Cancel'), style: 'destructive', onPress: () => cancelMutation.mutate() },
+                    ]);
+                }
+            }}>
               {t('Cancel Request')}
             </Button>)}
         </View>

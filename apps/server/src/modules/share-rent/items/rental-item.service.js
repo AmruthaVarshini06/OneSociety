@@ -213,7 +213,7 @@ async function createItem(data, userId, societyId) {
         chargeDailyPaise: data.chargeDailyPaise,
         safeDepositPaise: data.safeDepositPaise,
     });
-    const status = verification.verdict === 'FAIR' ? 'PUBLISHED' : 'DRAFT';
+    const status = 'PUBLISHED';
     const res = await (0, supabase_1.query)(`INSERT INTO rental_items (
       society_id, owner_id, flat_id, name, category, description,
       photos, age_years, condition, hourly_rate_paise, daily_rate_paise,
@@ -248,9 +248,10 @@ async function listItems(societyId, filterQuery) {
     const params = [societyId];
     let pIdx = 2;
     if (filterQuery.category) {
-        whereClauses.push(`LOWER(ri.category) = $${pIdx}`);
-        params.push(filterQuery.category.toLowerCase().trim());
-        pIdx++;
+        const cat = filterQuery.category.toLowerCase().trim();
+        whereClauses.push(`(LOWER(ri.category) = $${pIdx} OR ri.name ILIKE $${pIdx + 1})`);
+        params.push(cat, `%${cat.replace(/-/g, ' ')}%`);
+        pIdx += 2;
     }
     if (filterQuery.isAvailable !== undefined) {
         whereClauses.push(`ri.is_available = $${pIdx}`);
@@ -396,13 +397,25 @@ async function deleteItem(id, userId) {
     });
 }
 async function escalateToPresident(id, userId, reason) {
+    const cleanReason = String(reason || '').trim();
+    if (!cleanReason) {
+        throw Object.assign(new Error('A specific appeal reason is required to request President price review.'), { statusCode: 400 });
+    }
     const existing = await getItemById(id);
     if (!existing)
         throw new Error('Rental item not found');
     if (existing.ownerId?.id?.toString() !== userId && existing.ownerId?.toString() !== userId) {
         throw new Error('Not authorized to escalate this item');
     }
-    const res = await (0, supabase_1.query)(`UPDATE rental_items SET status = 'PENDING_APPROVAL' WHERE id = $1 RETURNING *`, [id]);
+    const updatedVerification = {
+        ...(existing.aiPriceVerification || {}),
+        reason: cleanReason,
+        ownerAppealReason: cleanReason,
+    };
+    const res = await (0, supabase_1.query)(
+        `UPDATE rental_items SET status = 'PENDING_APPROVAL', ai_price_verification = $1 WHERE id = $2 RETURNING *`,
+        [JSON.stringify(updatedVerification), id]
+    );
     const updated = mapItem(res.rows[0]);
     const presRes = await (0, supabase_1.query)('SELECT id FROM users WHERE society_id = $1 AND role = $2', [updated.societyId, 'president']);
     for (const pres of presRes.rows) {

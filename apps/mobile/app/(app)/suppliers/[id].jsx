@@ -1,226 +1,256 @@
-import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Alert, } from 'react-native';
-import { Text, Button, TextInput, ActivityIndicator, Divider, Chip, Modal, Portal, Card, } from 'react-native-paper';
+import React from 'react';
+import { View, ScrollView, StyleSheet, Alert, TouchableOpacity } from 'react-native';
+import { Text, Button, ActivityIndicator } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, router } from 'expo-router';
-import { getSupplier, verifySupplier } from '../../../src/services/suppliers';
+import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
+import { getSupplier } from '../../../src/services/suppliers';
 import { useTranslation } from 'react-i18next';
-const STATUS_COLORS = {
-    PENDING_REVIEW: '#FF9800',
-    GST_VERIFIED: '#2196F3',
-    APPROVED: '#4CAF50',
-    REJECTED: '#F44336',
+
+const STATUS_META = {
+    PENDING_REVIEW: { label: 'Pending Review', bg: '#FEF3C7', text: '#B45309', icon: 'clock-outline' },
+    GST_VERIFIED: { label: 'GST Verified', bg: '#DBEAFE', text: '#1D4ED8', icon: 'shield-check-outline' },
+    APPROVED: { label: 'Approved', bg: '#DCFCE7', text: '#15803D', icon: 'check-decagram' },
+    REJECTED: { label: 'Rejected', bg: '#FEE2E2', text: '#B91C1C', icon: 'close-circle-outline' },
 };
-const STATUS_LABELS = {
-    PENDING_REVIEW: 'Pending Review',
-    GST_VERIFIED: 'GST Verified',
-    APPROVED: 'Approved',
-    REJECTED: 'Rejected',
-};
+
 export default function SupplierDetailScreen() {
     const { t } = useTranslation();
     const { id } = useLocalSearchParams();
-    const queryClient = useQueryClient();
-    const [rejectModalVisible, setRejectModalVisible] = useState(false);
-    const [rejectNote, setRejectNote] = useState('');
-    const [noteError, setNoteError] = useState('');
+
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ['supplier', id],
         queryFn: () => getSupplier(id),
         enabled: !!id,
     });
-    const verifyMutation = useMutation({
-        mutationFn: ({ action, note, }) => verifySupplier(id, action, note),
-        onSuccess: (result) => {
-            queryClient.invalidateQueries({ queryKey: ['supplier', id] });
-            queryClient.invalidateQueries({ queryKey: ['suppliers'] });
-            setRejectModalVisible(false);
-            setRejectNote('');
-            Alert.alert(t('Done'), result.message, [{ text: t('OK'), onPress: () => router.back() }]);
-        },
-        onError: (err) => {
-            const msg = err?.response?.data?.message ??
-                t('Action failed. Please try again.');
-            Alert.alert(t('Error'), msg);
-        },
-    });
-    const handleApprove = () => {
-        Alert.alert(t('Approve Supplier'), t('Approve "{{name}}"?', { name: data?.supplier.businessName }), [
-            { text: t('Cancel'), style: 'cancel' },
-            {
-                text: t('Approve'),
-                style: 'default',
-                onPress: () => verifyMutation.mutate({ action: 'approve' }),
-            },
-        ]);
-    };
-    const handleRejectSubmit = () => {
-        if (!rejectNote.trim()) {
-            setNoteError(t('A rejection note is required'));
-            return;
-        }
-        setNoteError('');
-        verifyMutation.mutate({ action: 'reject', note: rejectNote.trim() });
-    };
+
     if (isLoading) {
-        return (<View style={styles.center}>
-        <ActivityIndicator size="large"/>
-        <Text style={styles.loadingText}>{t('Loading supplier…')}</Text>
-      </View>);
+        return (
+            <View style={styles.center}>
+                <ActivityIndicator size="large" color="#1D4ED8" />
+                <Text style={styles.loadingText}>{t('Loading supplier…')}</Text>
+            </View>
+        );
     }
+
     if (isError || !data) {
-        return (<View style={styles.center}>
-        <Text style={styles.errorText}>{t('Failed to load supplier.')}</Text>
-        <Button onPress={() => refetch()} style={{ marginTop: 12 }}>
-          {t('Retry')}
-        </Button>
-      </View>);
+        return (
+            <View style={styles.center}>
+                <View style={styles.errorCard}>
+                    <MaterialCommunityIcons name="alert-circle-outline" size={32} color="#DC2626" />
+                    <Text style={styles.errorText}>{t('Failed to load supplier.')}</Text>
+                    <TouchableOpacity style={styles.retryBtn} onPress={() => refetch()}>
+                        <Text style={styles.retryBtnText}>{t('Retry')}</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
     }
+
     const { supplier } = data;
-    const statusColor = STATUS_COLORS[supplier.verificationStatus] ?? '#9E9E9E';
-    const statusLabel = STATUS_LABELS[supplier.verificationStatus] ?? supplier.verificationStatus;
-    const canApprove = supplier.verificationStatus === 'PENDING_REVIEW' ||
-        supplier.verificationStatus === 'GST_VERIFIED' ||
-        supplier.verificationStatus === 'REJECTED';
-    const canReject = supplier.verificationStatus === 'PENDING_REVIEW' ||
-        supplier.verificationStatus === 'GST_VERIFIED';
-    return (<SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        
-        <View style={styles.statusRow}>
-          <Chip style={[styles.statusChip, { backgroundColor: statusColor }]} textStyle={styles.statusChipText}>
-            {t(statusLabel)}
-          </Chip>
-        </View>
+    const statusMeta = STATUS_META[supplier.verificationStatus] ?? {
+        label: supplier.verificationStatus,
+        bg: '#F1F5F9',
+        text: '#475569',
+        icon: 'information-outline',
+    };
 
-        
-        <Card style={styles.card} mode="elevated">
-          <Card.Content>
-            <Text variant="titleLarge" style={styles.sectionTitle}>
-              {t('Business Details')}
-            </Text>
-            <Divider style={styles.divider}/>
-            <Row label={t('Business Name')} value={supplier.businessName}/>
-            <Row label={t('Contact Person')} value={supplier.contactName}/>
-            <Row label={t('Phone')} value={supplier.contactPhone}/>
-            <Row label={t('GST Number')} value={supplier.gstNumber
-            ? `${supplier.gstNumber} ${supplier.gstVerified ? '✓' : t('(not verified)')}`
-            : t('Not provided')}/>
-          </Card.Content>
-        </Card>
+    return (
+        <SafeAreaView style={styles.container} edges={['bottom']}>
+            <ScrollView contentContainerStyle={styles.scroll}>
+                <View style={styles.innerWrap}>
+                    <View style={styles.heroCard}>
+                        <View style={styles.heroTopRow}>
+                            <View style={styles.heroIconBox}>
+                                <MaterialCommunityIcons name="storefront-outline" size={26} color="#FFFFFF" />
+                            </View>
+                            <View style={styles.heroTextCol}>
+                                <Text style={styles.heroEyebrow}>{t('BULK ORDERS • SUPPLIER PROFILE')}</Text>
+                                <Text style={styles.heroTitle}>{supplier.businessName}</Text>
+                                <Text style={styles.heroSub}>
+                                    {supplier.contactName} • {supplier.contactPhone}
+                                </Text>
+                            </View>
+                            <View style={[styles.statusBadge, { backgroundColor: statusMeta.bg }]}>
+                                <MaterialCommunityIcons name={statusMeta.icon} size={14} color={statusMeta.text} />
+                                <Text style={[styles.statusBadgeText, { color: statusMeta.text }]}>
+                                    {t(statusMeta.label)}
+                                </Text>
+                            </View>
+                        </View>
+                    </View>
 
-        
-        {supplier.idDocumentUrl && (<Card style={styles.card} mode="elevated">
-            <Card.Content>
-              <Text variant="titleMedium" style={styles.sectionTitle}>
-                {t('ID Document')}
-              </Text>
-              <Divider style={styles.divider}/>
-              <Text variant="bodySmall" style={styles.docNote}>
-                {t('Document on file. Access is audit-logged.')}
-              </Text>
-              
-              <Button mode="outlined" style={{ marginTop: 8 }} onPress={() => Alert.alert(t('Document'), t('Signed URL viewer — coming in P4 (Uploads).'))}>
-                {t('View Document')}
-              </Button>
-            </Card.Content>
-          </Card>)}
+                    <View style={styles.card}>
+                        <View style={styles.cardHeader}>
+                            <MaterialCommunityIcons name="domain" size={19} color="#1D4ED8" />
+                            <Text style={styles.sectionTitle}>{t('Business Details')}</Text>
+                        </View>
 
-        
-        {supplier.verificationStatus === 'REJECTED' && supplier.verificationNote && (<Card style={[styles.card, styles.rejectedCard]} mode="elevated">
-            <Card.Content>
-              <Text variant="titleSmall" style={styles.rejectedTitle}>
-                {t('Rejection Reason')}
-              </Text>
-              <Text variant="bodyMedium" style={styles.rejectedNote}>
-                {supplier.verificationNote}
-              </Text>
-            </Card.Content>
-          </Card>)}
+                        <View style={styles.detailsGrid}>
+                            <View style={styles.detailTile}>
+                                <Text style={styles.detailLabel}>{t('Business Name')}</Text>
+                                <Text style={styles.detailValue}>{supplier.businessName}</Text>
+                            </View>
+                            <View style={styles.detailTile}>
+                                <Text style={styles.detailLabel}>{t('Contact Person')}</Text>
+                                <Text style={styles.detailValue}>{supplier.contactName}</Text>
+                            </View>
+                            <View style={styles.detailTile}>
+                                <Text style={styles.detailLabel}>{t('Phone')}</Text>
+                                <Text style={styles.detailValue}>{supplier.contactPhone}</Text>
+                            </View>
+                            {supplier.userId?.username ? (
+                                <View style={styles.detailTile}>
+                                    <Text style={styles.detailLabel}>{t('Login Username')}</Text>
+                                    <Text style={styles.detailValue}>{supplier.userId.username}</Text>
+                                </View>
+                            ) : null}
+                            {supplier.createdAt ? (
+                                <View style={styles.detailTile}>
+                                    <Text style={styles.detailLabel}>{t('Onboarded On')}</Text>
+                                    <Text style={styles.detailValue}>
+                                        {new Date(supplier.createdAt).toLocaleDateString('en-IN', {
+                                            day: 'numeric',
+                                            month: 'short',
+                                            year: 'numeric',
+                                        })}
+                                    </Text>
+                                </View>
+                            ) : null}
+                            <View style={styles.detailTile}>
+                                <Text style={styles.detailLabel}>{t('GST Number')}</Text>
+                                <View style={styles.gstRow}>
+                                    <Text style={styles.detailValue}>
+                                        {supplier.gstNumber || t('Not provided')}
+                                    </Text>
+                                    {supplier.gstNumber ? (
+                                        <View
+                                            style={[
+                                                styles.gstTag,
+                                                { backgroundColor: supplier.gstVerified ? '#DCFCE7' : '#FEF3C7' },
+                                            ]}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.gstTagText,
+                                                    { color: supplier.gstVerified ? '#15803D' : '#B45309' },
+                                                ]}
+                                            >
+                                                {supplier.gstVerified ? t('Verified') : t('Unverified')}
+                                            </Text>
+                                        </View>
+                                    ) : null}
+                                </View>
+                            </View>
+                        </View>
+                    </View>
 
-        
-        <View style={styles.actions}>
-          {canApprove && (<Button mode="contained" onPress={handleApprove} loading={verifyMutation.isPending} disabled={verifyMutation.isPending} style={[styles.actionBtn, { backgroundColor: '#4CAF50' }]}>
-              {t('Approve')}
-            </Button>)}
-          {canReject && (<Button mode="outlined" onPress={() => setRejectModalVisible(true)} disabled={verifyMutation.isPending} style={styles.actionBtn} textColor="#F44336">
-              {t('Reject')}
-            </Button>)}
-        </View>
-      </ScrollView>
-
-      
-      <Portal>
-        <Modal visible={rejectModalVisible} onDismiss={() => {
-            setRejectModalVisible(false);
-            setRejectNote('');
-            setNoteError('');
-        }} contentContainerStyle={styles.modal}>
-          <Text variant="titleMedium" style={styles.modalTitle}>
-            {t('Rejection Reason')}
-          </Text>
-          <TextInput label={t('Note (required)')} value={rejectNote} onChangeText={(val) => {
-            setRejectNote(val);
-            if (val.trim())
-                setNoteError('');
-        }} mode="outlined" multiline numberOfLines={3} error={!!noteError} style={styles.noteInput}/>
-          {noteError ? (<Text style={styles.inputError}>{noteError}</Text>) : null}
-          <View style={styles.modalActions}>
-            <Button onPress={() => {
-            setRejectModalVisible(false);
-            setRejectNote('');
-            setNoteError('');
-        }}>
-              {t('Cancel')}
-            </Button>
-            <Button mode="contained" onPress={handleRejectSubmit} loading={verifyMutation.isPending} disabled={verifyMutation.isPending} buttonColor="#F44336">
-              {t('Reject')}
-            </Button>
-          </View>
-        </Modal>
-      </Portal>
-    </SafeAreaView>);
+                    {supplier.idDocumentUrl ? (
+                        <View style={styles.card}>
+                            <View style={styles.cardHeader}>
+                                <MaterialCommunityIcons name="file-certificate-outline" size={19} color="#1D4ED8" />
+                                <Text style={styles.sectionTitle}>{t('ID Document')}</Text>
+                            </View>
+                            <Text style={styles.docNote}>
+                                {t('Document on file. Access is audit-logged.')}
+                            </Text>
+                            <Button
+                                mode="outlined"
+                                icon="file-eye-outline"
+                                style={{ marginTop: 10, alignSelf: 'flex-start', borderRadius: 10 }}
+                                onPress={() =>
+                                    Alert.alert(t('Document'), t('Signed URL viewer — coming in P4 (Uploads).'))
+                                }
+                            >
+                                {t('View Document')}
+                            </Button>
+                        </View>
+                    ) : null}
+                </View>
+            </ScrollView>
+        </SafeAreaView>
+    );
 }
-function Row({ label, value }) {
-    return (<View style={styles.row}>
-      <Text variant="bodySmall" style={styles.rowLabel}>
-        {label}
-      </Text>
-      <Text variant="bodyMedium" style={styles.rowValue}>
-        {value}
-      </Text>
-    </View>);
-}
+
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5' },
-    scroll: { padding: 16, gap: 12 },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-    loadingText: { marginTop: 12, color: '#757575' },
-    errorText: { color: '#F44336' },
-    statusRow: { alignItems: 'flex-start', marginBottom: 4 },
-    statusChip: { borderRadius: 12 },
-    statusChipText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-    card: { borderRadius: 10, backgroundColor: '#fff' },
-    rejectedCard: { borderLeftWidth: 4, borderLeftColor: '#F44336' },
-    sectionTitle: { fontWeight: '700', color: '#212121', marginBottom: 4 },
-    divider: { marginBottom: 10 },
-    row: { paddingVertical: 6 },
-    rowLabel: { color: '#9E9E9E', marginBottom: 2 },
-    rowValue: { color: '#212121' },
-    docNote: { color: '#757575' },
-    rejectedTitle: { color: '#F44336', fontWeight: '700', marginBottom: 4 },
-    rejectedNote: { color: '#424242' },
-    actions: { flexDirection: 'row', gap: 12, marginTop: 8 },
-    actionBtn: { flex: 1 },
-    modal: {
-        backgroundColor: '#fff',
-        margin: 24,
-        borderRadius: 12,
-        padding: 20,
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    scroll: { padding: 16, paddingBottom: 40 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9', padding: 24 },
+    loadingText: { marginTop: 12, color: '#64748B', fontWeight: '600' },
+    errorCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 28,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 10,
     },
-    modalTitle: { fontWeight: '700', marginBottom: 12 },
-    noteInput: { marginBottom: 4 },
-    inputError: { color: '#F44336', fontSize: 12, marginBottom: 8 },
-    modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 },
+    errorText: { color: '#DC2626', fontWeight: '700', fontSize: 15 },
+    retryBtn: { backgroundColor: '#1D4ED8', paddingHorizontal: 18, paddingVertical: 9, borderRadius: 10 },
+    retryBtnText: { color: '#FFFFFF', fontWeight: '800' },
+
+    heroCard: {
+        backgroundColor: '#1D4ED8',
+        borderRadius: 18,
+        padding: 20,
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.12,
+        shadowRadius: 12,
+        elevation: 4,
+    },
+    heroTopRow: { flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 },
+    heroIconBox: {
+        width: 48,
+        height: 48,
+        borderRadius: 13,
+        backgroundColor: 'rgba(255,255,255,0.18)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    heroTextCol: { flex: 1, minWidth: 200 },
+    heroEyebrow: { fontSize: 11, fontWeight: '800', color: '#BFDBFE', letterSpacing: 1 },
+    heroTitle: { fontSize: 22, fontWeight: '900', color: '#FFFFFF', marginTop: 3 },
+    heroSub: { fontSize: 13, color: '#DBEAFE', marginTop: 3, fontWeight: '600' },
+    statusBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingHorizontal: 11,
+        paddingVertical: 6,
+        borderRadius: 9,
+    },
+    statusBadgeText: { fontSize: 12, fontWeight: '800' },
+
+    card: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 18,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 14,
+    },
+    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+    detailsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    detailTile: {
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: 240,
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 13,
+        gap: 4,
+    },
+    detailLabel: { fontSize: 11, fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.4 },
+    detailValue: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+    gstRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+    gstTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+    gstTagText: { fontSize: 11, fontWeight: '800' },
+    docNote: { fontSize: 13, color: '#64748B' },
 });

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 export default function OffersLayout() {
     const { t } = useTranslation();
     const handleBack = (canGoBack) => {
-        if (canGoBack || router.canGoBack()) {
+        if (canGoBack) {
             router.back();
             return;
         }

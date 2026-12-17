@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" width="400" height="260">
+  <rect width="400" height="260" rx="18" fill="#EFF6FF"/>
+  <rect x="130" y="95" width="110" height="44" rx="10" fill="#1D4ED8"/>
+          <rect x="240" y="106" width="52" height="22" rx="4" fill="#64748B"/>
+          <rect x="292" y="113" width="38" height="8" rx="3" fill="#334155"/>
+          <path d="M160 139 L150 205 L182 205 L192 139 Z" fill="#1E3A8A"/>
+          <rect x="142" y="202" width="54" height="18" rx="5" fill="#0F172A"/>
+  <text x="200" y="246" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#1D4ED8" text-anchor="middle">TOOLS • 500W</text>
+</svg>

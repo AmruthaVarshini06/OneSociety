@@ -44,6 +44,7 @@ router.post('/', ...residentOnly, itemRequestController.createRequest);
 router.get('/', ...auth, itemRequestController.listRequests);
 router.get('/mine', ...residentOnly, itemRequestController.getMyRequests);
 router.get('/:id', ...auth, itemRequestController.getRequestById);
+router.patch('/:id', ...residentOnly, itemRequestController.updateRequest);
 router.post('/:id/dismiss', ...residentOnly, itemRequestController.dismissRequest);
 router.post('/:id/cancel', ...residentOnly, itemRequestController.cancelRequest);
 router.post('/:id/offers', ...residentOnly, itemRequestController.makeOffer);

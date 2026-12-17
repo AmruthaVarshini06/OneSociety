@@ -45,6 +45,15 @@ const QUICK_PERSONAS = [
         color: '#B45309',
         bg: '#FEF3C7',
     },
+    {
+        label: 'Supplier (Krishna)',
+        role: 'Bulk Wholesale',
+        username: 'supplier.fresh',
+        pass: 'Supplier@1234',
+        icon: 'storefront-outline',
+        color: '#1D4ED8',
+        bg: '#EFF6FF',
+    },
 ];
 
 export default function LoginScreen() {

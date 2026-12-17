@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, Alert, Image, TouchableOpacity, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Alert, Image, TouchableOpacity, Platform, Modal } from 'react-native';
 import { Text, TextInput, Button, Card, Chip, Dialog, Portal, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -102,6 +102,8 @@ export default function NewComplaintScreen() {
     const [hasCheckedSimilar, setHasCheckedSimilar] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState('');
+    const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
+    const selectedCatObj = CATEGORIES.find((c) => c.label === category) || CATEGORIES[0];
 
     useEffect(() => {
         if (description.trim().length < 8 || specificArea.trim().length < 3) {
@@ -353,31 +355,75 @@ export default function NewComplaintScreen() {
           </View>
 
           <Card style={styles.card} mode="elevated">
-            <Card.Content style={{ gap: 12 }}>
+            <Card.Content style={{ gap: 10 }}>
               <View style={styles.stepHeader}>
                 <View style={styles.stepBadge}><Text style={styles.stepBadgeText}>1</Text></View>
                 <Text style={styles.stepTitle}>{t('Select Category *')}</Text>
               </View>
-              <View style={styles.categoryGrid}>
-                {CATEGORIES.map((c) => {
-                    const active = category === c.label;
-                    return (
-                      <TouchableOpacity
-                        key={c.label}
-                        activeOpacity={0.8}
-                        style={[styles.catPill, active && styles.catPillActive]}
-                        onPress={() => setCategory(c.label)}
-                      >
-                        <MaterialCommunityIcons name={c.icon} size={16} color={active ? '#FFFFFF' : '#475569'}/>
-                        <Text style={[styles.catPillText, active && styles.catPillTextActive]}>
-                          {t(c.label)}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                })}
-              </View>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={styles.catSelectBtn}
+                onPress={() => setCategoryPickerOpen(true)}
+              >
+                <View style={styles.catSelectLeft}>
+                  <View style={styles.catSelectIcon}>
+                    <MaterialCommunityIcons name={selectedCatObj.icon} size={20} color="#B45309"/>
+                  </View>
+                  <Text style={styles.catSelectLabel} numberOfLines={1}>
+                    {t(selectedCatObj.label)}
+                  </Text>
+                </View>
+                <View style={styles.catSelectRight}>
+                  <Text style={styles.catChangeText}>{t('Change')}</Text>
+                  <MaterialCommunityIcons name="chevron-down" size={20} color="#64748B"/>
+                </View>
+              </TouchableOpacity>
             </Card.Content>
           </Card>
+
+          <Modal
+            visible={categoryPickerOpen}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setCategoryPickerOpen(false)}
+          >
+            <View style={styles.pickerOverlay}>
+              <View style={styles.pickerCard}>
+                <View style={styles.pickerHeader}>
+                  <Text style={styles.pickerTitle}>{t('Select Issue Category')}</Text>
+                  <TouchableOpacity style={styles.pickerCloseBtn} onPress={() => setCategoryPickerOpen(false)}>
+                    <MaterialCommunityIcons name="close" size={20} color="#64748B"/>
+                  </TouchableOpacity>
+                </View>
+                <ScrollView style={styles.pickerList} contentContainerStyle={{ gap: 6 }}>
+                  {CATEGORIES.map((c) => {
+                      const active = category === c.label;
+                      return (
+                        <TouchableOpacity
+                          key={c.label}
+                          activeOpacity={0.8}
+                          style={[styles.pickerRow, active && styles.pickerRowActive]}
+                          onPress={() => {
+                              setCategory(c.label);
+                              setCategoryPickerOpen(false);
+                          }}
+                        >
+                          <View style={[styles.pickerRowIcon, active && styles.pickerRowIconActive]}>
+                            <MaterialCommunityIcons name={c.icon} size={18} color={active ? '#FFFFFF' : '#475569'}/>
+                          </View>
+                          <Text style={[styles.pickerRowText, active && styles.pickerRowTextActive]}>
+                            {t(c.label)}
+                          </Text>
+                          {active ? (
+                            <MaterialCommunityIcons name="check-circle" size={18} color="#D97706"/>
+                          ) : null}
+                        </TouchableOpacity>
+                      );
+                  })}
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
 
           <Card style={styles.card} mode="elevated">
             <Card.Content style={{ gap: 12 }}>
@@ -525,6 +571,13 @@ export default function NewComplaintScreen() {
               </View>
             </Card.Content>
           </Card>
+
+          {formError ? (
+            <View style={styles.errorBanner}>
+              <MaterialCommunityIcons name="alert-circle" size={18} color="#DC2626"/>
+              <Text style={styles.errorText}>{formError}</Text>
+            </View>
+          ) : null}
 
           <View style={styles.footerActions}>
             <TouchableOpacity
@@ -791,4 +844,85 @@ const styles = StyleSheet.create({
     submitBtnText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
     modalText: { fontSize: 14, color: '#1E293B', marginBottom: 8 },
     modalSubText: { fontSize: 12, color: '#64748B' },
+    catSelectBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        gap: 10,
+    },
+    catSelectLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+    catSelectIcon: {
+        width: 34,
+        height: 34,
+        borderRadius: 9,
+        backgroundColor: '#FEF3C7',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    catSelectLabel: { fontSize: 14, fontWeight: '700', color: '#0F172A', flex: 1 },
+    catSelectRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    catChangeText: { fontSize: 12, fontWeight: '700', color: '#B45309' },
+    pickerOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    pickerCard: {
+        width: '100%',
+        maxWidth: 440,
+        maxHeight: '80%',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 18,
+        padding: 16,
+    },
+    pickerHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    pickerTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+    pickerCloseBtn: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: '#F1F5F9',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    pickerList: { maxHeight: 420 },
+    pickerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderRadius: 11,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        backgroundColor: '#F8FAFC',
+    },
+    pickerRowActive: {
+        backgroundColor: '#FFFBEB',
+        borderColor: '#F59E0B',
+    },
+    pickerRowIcon: {
+        width: 30,
+        height: 30,
+        borderRadius: 8,
+        backgroundColor: '#E2E8F0',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    pickerRowIconActive: { backgroundColor: '#D97706' },
+    pickerRowText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#1E293B' },
+    pickerRowTextActive: { color: '#92400E', fontWeight: '800' },
 });

@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.assertGroupOrderTransition = assertGroupOrderTransition;
 exports.createGroupOrder = createGroupOrder;
+exports.suggestGroupOrder = suggestGroupOrder;
 exports.listGroupOrders = listGroupOrders;
 exports.getGroupOrderById = getGroupOrderById;
 exports.cancelGroupOrder = cancelGroupOrder;
@@ -62,6 +63,7 @@ function mapOrder(row) {
         demandCloseAt: new Date(row.demand_close_at || row.created_at),
         totalDemandedQuantity: Number(row.total_demanded_quantity || 0),
         tiers,
+        selectedTierPricePaise: row.selected_tier_price_paise ? Number(row.selected_tier_price_paise) : null,
         supplierId: row.selected_supplier_id,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.created_at),
@@ -92,7 +94,18 @@ async function createGroupOrder(data, presidentId, societyId) {
     });
     return order;
 }
-async function listGroupOrders(societyId, filterQuery) {
+async function suggestGroupOrder(data, userId, societyId) {
+    const title = `Deal Suggestion: ${data.productName}`;
+    const body = `${data.productCategory}${data.note ? ` — ${data.note}` : ''}`;
+    await (0, notification_service_1.sendSocietyNotification)(societyId, title, body, 'grouporder.suggestion');
+    (0, audit_service_1.log)(userId, societyId, 'grouporder.suggest', societyId, 'GroupOrderSuggestion', {
+        productName: data.productName,
+        productCategory: data.productCategory,
+        note: data.note || '',
+    });
+    return { message: 'Suggestion sent to Society President' };
+}
+async function listGroupOrders(societyId, filterQuery, userId) {
     let whereClauses = [`society_id = $1`];
     const params = [societyId];
     let pIdx = 2;
@@ -111,7 +124,33 @@ async function listGroupOrders(societyId, filterQuery) {
      WHERE ${whereStr}
      ORDER BY demand_close_at ASC
      LIMIT $${pIdx} OFFSET $${pIdx + 1}`, [...params, limit, offset]);
-    return { orders: listRes.rows.map(mapOrder), total };
+    const orders = listRes.rows.map(mapOrder);
+    if (userId && orders.length > 0) {
+        const [demandsRes, commitsRes] = await Promise.all([
+            (0, supabase_1.query)('SELECT group_order_id, quantity FROM demand_items WHERE user_id = $1', [userId]),
+            (0, supabase_1.query)('SELECT group_order_id, quantity, status, total_amount_paise FROM commitments WHERE user_id = $1', [userId]),
+        ]);
+        const demandMap = new Map();
+        for (const row of demandsRes.rows) {
+            demandMap.set(row.group_order_id, Number(row.quantity || 0));
+        }
+        const commitMap = new Map();
+        for (const row of commitsRes.rows) {
+            commitMap.set(row.group_order_id, {
+                quantity: Number(row.quantity || 0),
+                status: row.status,
+                totalAmountPaise: Number(row.total_amount_paise || 0),
+            });
+        }
+        for (const o of orders) {
+            const dq = demandMap.get(o.id) || 0;
+            const cm = commitMap.get(o.id) || null;
+            o.myDemandQuantity = dq;
+            o.myCommitment = cm;
+            o.hasMyOrder = dq > 0 || !!cm;
+        }
+    }
+    return { orders, total };
 }
 async function getGroupOrderById(orderId, societyId) {
     const res = await (0, supabase_1.query)('SELECT * FROM group_orders WHERE id = $1 AND society_id = $2', [orderId, societyId]);

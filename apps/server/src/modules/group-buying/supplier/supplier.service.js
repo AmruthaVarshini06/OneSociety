@@ -9,6 +9,7 @@ exports.getSupplierById = getSupplierById;
 exports.getMySupplierProfile = getMySupplierProfile;
 exports.updateMyProfile = updateMyProfile;
 exports.verifySupplier = verifySupplier;
+exports.deleteSupplier = deleteSupplier;
 const argon2_1 = __importDefault(require("argon2"));
 const supabase_1 = require("../../../config/supabase");
 const gst_validator_1 = require("../gst/gst.validator");
@@ -64,22 +65,22 @@ async function createSupplier(data, presidentId, societyId) {
      RETURNING id`, [data.username.toLowerCase(), passwordHash, societyId]);
     const newUserId = userRes.rows[0].id;
     let gstVerified = false;
-    let verificationStatus = 'PENDING_REVIEW';
+    const verificationStatus = 'APPROVED';
     let gstWarning;
     if (data.gstNumber) {
         const gstResult = (0, gst_validator_1.validateGst)(data.gstNumber);
         if (gstResult.valid) {
             gstVerified = true;
-            verificationStatus = 'GST_VERIFIED';
         }
         else {
             gstWarning = gstResult.reason;
         }
     }
+    const cleanGst = data.gstNumber?.trim().toUpperCase() || null;
     const suppRes = await (0, supabase_1.query)(`INSERT INTO suppliers (
       user_id, society_id, business_name, contact_name, phone,
       id_document_url, gstin, gst_number, gst_verified, verification_status, status
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $9)
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
     RETURNING *`, [
         newUserId,
         societyId,
@@ -87,8 +88,10 @@ async function createSupplier(data, presidentId, societyId) {
         data.contactName,
         data.contactPhone,
         data.idDocumentUrl || null,
-        data.gstNumber?.trim().toUpperCase() || null,
+        cleanGst,
+        cleanGst,
         gstVerified,
+        verificationStatus,
         verificationStatus,
     ]);
     const supplier = mapSupplier(suppRes.rows[0]);
@@ -210,9 +213,9 @@ async function verifySupplier(supplierId, presidentId, societyId, data) {
     const targetStatus = data.action === 'approve' ? 'APPROVED' : 'REJECTED';
     assertTransition(supplier.verification_status || supplier.status || 'PENDING_REVIEW', targetStatus);
     const res = await (0, supabase_1.query)(`UPDATE suppliers
-     SET verification_status = $1, status = $1, verified_by = $2, verification_note = $3
-     WHERE id = $4
-     RETURNING *`, [targetStatus, presidentId, data.note || null, supplierId]);
+     SET verification_status = $1, status = $2
+     WHERE id = $3
+     RETURNING *`, [targetStatus, targetStatus, supplierId]);
     const updated = mapSupplier(res.rows[0]);
     if (supplier.user_id) {
         const title = data.action === 'approve' ? 'Account Approved' : 'Account Not Approved';
@@ -226,4 +229,26 @@ async function verifySupplier(supplierId, presidentId, societyId, data) {
         note: data.note,
     });
     return updated;
+}
+
+async function deleteSupplier(supplierId, presidentId, societyId) {
+    const check = await (0, supabase_1.query)('SELECT * FROM suppliers WHERE id = $1 AND society_id = $2', [supplierId, societyId]);
+    if (!check.rows[0])
+        throw createHttpError(404, 'Supplier not found');
+    const supplier = check.rows[0];
+    try {
+        await (0, supabase_1.query)('DELETE FROM suppliers WHERE id = $1 AND society_id = $2', [supplierId, societyId]);
+    } catch (err) {
+        if (err && err.code === '23503') {
+            throw createHttpError(400, 'Cannot remove a supplier linked to existing bulk order offers.');
+        }
+        throw err;
+    }
+    if (supplier.user_id) {
+        await (0, supabase_1.query)('DELETE FROM users WHERE id = $1', [supplier.user_id]).catch(() => {});
+    }
+    audit(presidentId, societyId, 'supplier.delete', supplierId, {
+        businessName: supplier.business_name,
+    });
+    return { id: supplierId, businessName: supplier.business_name };
 }

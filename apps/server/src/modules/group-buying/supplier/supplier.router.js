@@ -44,5 +44,6 @@ router.put('/me/profile', (0, requireRole_1.requireRole)('supplier'), ctrl.updat
 router.post('/register', (0, requireRole_1.requireRole)('president'), ctrl.registerSupplier);
 router.get('/', (0, requireRole_1.requireRole)('president', 'resident', 'supplier'), ctrl.listSuppliers);
 router.patch('/:id/verify', (0, requireRole_1.requireRole)('president'), ctrl.verifySupplier);
+router.delete('/:id', (0, requireRole_1.requireRole)('president'), ctrl.deleteSupplier);
 router.get('/:id', (0, requireRole_1.requireRole)('president', 'resident', 'supplier'), ctrl.getSupplierById);
 exports.default = router;

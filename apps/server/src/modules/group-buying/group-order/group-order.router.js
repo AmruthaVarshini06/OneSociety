@@ -50,6 +50,7 @@ router.use(auth_1.authenticate);
 router.get('/', (0, requireRole_1.requireRole)('resident', 'president', 'supplier', 'guard', 'delivery_partner', 'provider_internal', 'provider_external'), ctrl.listGroupOrders);
 router.get('/:id', (0, requireRole_1.requireRole)('resident', 'president', 'supplier', 'guard', 'delivery_partner', 'provider_internal', 'provider_external'), ctrl.getGroupOrder);
 router.post('/', (0, requireRole_1.requireRole)('president'), ctrl.createGroupOrder);
+router.post('/suggest', (0, requireRole_1.requireRole)('resident', 'president'), ctrl.suggestGroupOrder);
 router.patch('/:id/cancel', (0, requireRole_1.requireRole)('president'), ctrl.cancelGroupOrder);
 router.get('/:id/demand-summary', (0, requireRole_1.requireRole)('president'), ctrl.getDemandSummary);
 router.use('/:orderId/demand', demand_router_1.default);

@@ -248,22 +248,24 @@ async function replyExpenseQueryHandler(req, res) {
 async function getQueriesForEntryHandler(req, res) {
     try {
         const { ledgerEntryId } = req.params;
-        const qRes = await (0, supabase_1.query)(`SELECT eq.*, u.full_name as resident_name 
+        const qRes = await (0, supabase_1.query)(`SELECT eq.*, u.full_name as resident_name, u.username as resident_username
        FROM expense_queries eq
-       LEFT JOIN users u ON eq.resident_id = u.id
+       LEFT JOIN users u ON eq.resident_user_id = u.id
        WHERE eq.ledger_entry_id = $1 
        ORDER BY eq.created_at ASC`, [ledgerEntryId]);
         res.json(qRes.rows.map(r => ({
             _id: r.id,
             id: r.id,
             ledgerEntryId: r.ledger_entry_id,
-            residentUserId: r.resident_id,
-            residentName: r.resident_name,
-            question: r.query_text,
-            presidentReply: r.response_text,
-            status: r.status,
+            residentUserId: r.resident_user_id,
+            residentFlatCode: r.resident_flat_code,
+            residentName: r.resident_name || r.resident_username,
+            question: r.question,
+            answer: r.president_reply,
+            presidentReply: r.president_reply,
+            status: r.president_reply ? 'ANSWERED' : 'OPEN',
             createdAt: r.created_at,
-            repliedAt: r.responded_at,
+            repliedAt: r.replied_at,
         })));
     }
     catch (err) {

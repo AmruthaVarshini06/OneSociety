@@ -37,13 +37,6 @@ export default function ResidentHomeScreen() {
     const flatTag = user?.flatCode ? t('Flat {{flat}}', { flat: user.flatCode }) : t('Flat A-102 • Block A');
     const totalDue = unpaidDues.reduce((sum, d) => sum + Number(d.amount || 0), 0) || 2500;
 
-    const quickActions = [
-        { label: t('Society Help'), icon: 'shield-home', color: '#4F46E5', bg: '#EEF2FF', route: '/society-help' },
-        { label: t('Find Helper'), icon: 'account-wrench', color: '#0284C7', bg: '#F0F9FF', route: '/(app)/services' },
-        { label: t('Report Issue'), icon: 'alert-circle-outline', color: '#D97706', bg: '#FFFBEB', route: '/(app)/complaints/new?from=home' },
-        { label: t('My Bookings'), icon: 'calendar-check', color: '#0F766E', bg: '#F0FDFA', route: '/(app)/services/my-services?from=home' },
-    ];
-
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <ScrollView contentContainerStyle={styles.scroll}>
@@ -91,23 +84,6 @@ export default function ResidentHomeScreen() {
               </Surface>
             )}
 
-            <Text style={styles.sectionHeader}>{t('QUICK ACCESS')}</Text>
-            <View style={styles.quickGrid}>
-              {quickActions.map((item) => (
-                <TouchableOpacity
-                  key={item.label}
-                  style={styles.quickTile}
-                  activeOpacity={0.75}
-                  onPress={() => router.navigate(item.route)}
-                >
-                  <View style={[styles.quickIconBox, { backgroundColor: item.bg }]}>
-                    <MaterialCommunityIcons name={item.icon} size={22} color={item.color}/>
-                  </View>
-                  <Text style={styles.quickLabel} numberOfLines={1}>{item.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
             <Text style={styles.sectionHeader}>{t('SOCIETY HUB')}</Text>
             <Card style={[styles.featuredCard, { borderLeftColor: '#4F46E5' }]} mode="elevated">
               <Card.Content style={styles.featuredContent}>
@@ -117,7 +93,7 @@ export default function ResidentHomeScreen() {
                 <View style={styles.featuredTexts}>
                   <Text variant="titleMedium" style={styles.cardTitle}>{t('Society Help')}</Text>
                   <Text variant="bodySmall" style={styles.cardSub}>
-                    {t('Gate QR passes, visitor invites, maintenance ledger & events')}
+                    {t('Visitor passes, maintenance ledger, bill proof & community events')}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -316,27 +292,6 @@ const styles = StyleSheet.create({
         marginTop: 4,
         marginBottom: -4,
     },
-    quickGrid: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-    quickTile: {
-        flex: 1,
-        minWidth: 130,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 14,
-        paddingVertical: 12,
-        paddingHorizontal: 10,
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        gap: 8,
-    },
-    quickIconBox: {
-        width: 42,
-        height: 42,
-        borderRadius: 12,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    quickLabel: { fontSize: 12, fontWeight: '700', color: '#1E293B', textAlign: 'center' },
     featuredCard: {
         borderRadius: 16,
         backgroundColor: '#FFFFFF',

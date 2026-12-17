@@ -7,7 +7,7 @@ export default function GroupOrdersLayout() {
     const { t } = useTranslation();
     const pathname = usePathname();
     const handleBack = (canGoBack) => {
-        if (canGoBack || router.canGoBack()) {
+        if (canGoBack) {
             router.back();
             return;
         }

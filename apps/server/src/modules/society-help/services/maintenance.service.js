@@ -381,14 +381,14 @@ async function getMaintenanceAccounts(societyId) {
 }
 async function raiseExpenseQuery(societyId, residentUserId, dto) {
     const res = await (0, supabase_1.query)(`INSERT INTO expense_queries (
-      society_id, resident_id, ledger_entry_id, query_text, status
-    ) VALUES ($1, $2, $3, $4, 'OPEN')
-    RETURNING *`, [societyId, residentUserId, dto.ledgerEntryId, dto.question.trim()]);
+      society_id, resident_user_id, resident_flat_code, ledger_entry_id, question
+    ) VALUES ($1, $2, $3, $4, $5)
+    RETURNING *`, [societyId, residentUserId, dto.flatCode || 'A-102', dto.ledgerEntryId, dto.question.trim()]);
     return res.rows[0];
 }
 async function replyExpenseQuery(queryId, presidentUserId, reply) {
     const res = await (0, supabase_1.query)(`UPDATE expense_queries
-     SET response_text = $1, status = 'ANSWERED', responded_at = NOW()
+     SET president_reply = $1, replied_at = NOW()
      WHERE id = $2
      RETURNING *`, [reply.trim(), queryId]);
     if (res.rows.length === 0)

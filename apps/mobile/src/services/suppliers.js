@@ -26,3 +26,7 @@ export async function updateMyProfile(payload) {
     const res = await apiClient.put('/api/v1/group-buying/suppliers/me/profile', payload);
     return res.data;
 }
+export async function deleteSupplier(id) {
+    const res = await apiClient.delete(`/api/v1/group-buying/suppliers/${id}`);
+    return res.data;
+}

@@ -127,50 +127,6 @@ export default function MaintenanceAccountsScreen() {
       </View>
 
       
-      {data?.efficiencyIndicators ? (<View style={styles.indicatorsGrid}>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#DCFCE7' }]}>
-                <MaterialCommunityIcons name="file-check-outline" size={20} color="#16A34A"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#15803D' }]}>{data.efficiencyIndicators.proofSharePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Proof Share')}</Text>
-            <Text style={styles.indSub}>{t('Expenses with verified bills')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#DBEAFE' }]}>
-                <MaterialCommunityIcons name="cash-check" size={20} color="#2563EB"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#1D4ED8' }]}>{data.efficiencyIndicators.collectionRatePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Collection Rate')}</Text>
-            <Text style={styles.indSub}>{t('Dues paid on time')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#FEF3C7' }]}>
-                <MaterialCommunityIcons name="clock-outline" size={20} color="#D97706"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#B45309' }]}>{data.efficiencyIndicators.monthsBalanceRemaining} {t('mo')}</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Burn Runway')}</Text>
-            <Text style={styles.indSub}>{t('Fund runway at avg burn')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#F3E8FF' }]}>
-                <MaterialCommunityIcons name="wrench-outline" size={20} color="#7C3AED"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#6D28D9' }]}>{data.efficiencyIndicators.complaintLinkedSharePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Complaint Linked')}</Text>
-            <Text style={styles.indSub}>{t('Direct issue fixes')}</Text>
-          </View>
-        </View>) : null}
-
-      
       {data?.monthlyChartData && data.monthlyChartData.length > 0 ? (<View style={styles.chartCard}>
           <View style={styles.chartHeaderRow}>
             <Text style={styles.chartTitle}>{t('Monthly Collections vs Expenses')}</Text>
