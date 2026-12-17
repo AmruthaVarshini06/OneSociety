@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
+import { authService } from '../../../src/services/auth';
 import { getLiveGateDashboard, getMaintenanceAccounts } from '../../../src/services/society-help';
 import { formatLocaleNumber } from '../../../src/i18n';
 export default function PresidentHomeScreen() {
@@ -13,6 +14,7 @@ export default function PresidentHomeScreen() {
     const user = useAuthStore((s) => s.user);
     const [headcount, setHeadcount] = useState(0);
     const [balanceRupees, setBalanceRupees] = useState(0);
+    const [pendingResidents, setPendingResidents] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
 
     useEffect(() => {
@@ -36,6 +38,12 @@ export default function PresidentHomeScreen() {
         }
         catch {
         }
+        try {
+            const reqRes = await authService.getResidentRequests('PENDING');
+            setPendingResidents(reqRes?.counts?.pending || 0);
+        }
+        catch {
+        }
     };
 
     const onRefresh = async () => {
@@ -49,6 +57,20 @@ export default function PresidentHomeScreen() {
     const societyLabel = user?.societyName || 'Green Valley Apartments';
 
     const adminModules = [
+        {
+            title: t('Resident Approvals'),
+            category: t('MEMBER ACCESS'),
+            subtitle: pendingResidents > 0
+                ? t('{{count}} pending resident signup request(s) awaiting your approval.', { count: pendingResidents })
+                : t('Review resident signup requests, inspect flat/contact details, and approve or reject access.'),
+            icon: 'account-check',
+            iconBg: '#DCFCE7',
+            accent: '#15803D',
+            primaryAction: {
+                label: pendingResidents > 0 ? t('Review Pending ({{count}})', { count: pendingResidents }) : t('Resident Approvals'),
+                onPress: () => router.push('/(app)/society-help/admin/resident-approvals'),
+            },
+        },
         {
             title: t('Society Help & Accounts'),
             category: t('GATE, FINANCE & EVENTS'),

@@ -7,7 +7,8 @@
     "build": "node -e \"console.log('Server is pure JavaScript; no build needed')\"",
     "start": "node src/server.js",
     "test": "jest --forceExit --detectOpenHandles",
-    "seed": "node scripts/seed-supabase.js"
+    "seed": "node scripts/seed-supabase.js",
+    "seed:societies": "node scripts/seed-demo-societies.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

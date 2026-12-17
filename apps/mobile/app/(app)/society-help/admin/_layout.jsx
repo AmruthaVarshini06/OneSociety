@@ -30,6 +30,7 @@ export default function SocietyHelpAdminLayout() {
       }}>
         <Stack.Screen name="maintenance-control" options={{ title: t('Financial Ledger') }}/>
         <Stack.Screen name="queries" options={{ title: t('Resident Expense Inquiries') }}/>
+        <Stack.Screen name="resident-approvals" options={{ title: t('Resident Approvals') }}/>
       </Stack>
     );
 }

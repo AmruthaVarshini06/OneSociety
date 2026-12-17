@@ -1,8 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Pressable } from 'react-native';
 import { TextInput, Text, Snackbar, ActivityIndicator, Surface } from 'react-native-paper';
-import { useRouter } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { authService } from '../../src/services/auth';
@@ -14,6 +14,8 @@ const QUICK_PERSONAS = [
         label: 'Resident (Suresh)',
         role: 'Flat A-102',
         username: 'suresh.kumar',
+        flatNumber: 'A-102',
+        loginMode: 'FLAT',
         pass: 'Demo@1234',
         icon: 'home-account',
         color: '#1D4ED8',
@@ -60,23 +62,67 @@ export default function LoginScreen() {
     const { t, i18n } = useTranslation();
     const currentLang = normalizeLocale(i18n.language);
     const router = useRouter();
+    const params = useLocalSearchParams();
     const { setTokens, setUser } = useAuthStore();
+    const selectedSociety = useAuthStore((s) => s.selectedSociety);
     const passwordInputRef = useRef(null);
 
-    const [username, setUsername] = useState('suresh.kumar');
-    const [password, setPassword] = useState('Demo@1234');
+    const demoAccountsQuery = useQuery({
+        queryKey: ['login-demo-accounts', selectedSociety?.id],
+        queryFn: () => authService.getDemoAccounts(selectedSociety.id),
+        enabled: !!selectedSociety?.id,
+    });
+    const [loginMode, setLoginMode] = useState('FLAT');
+    const [identifier, setIdentifier] = useState('');
+    const [password, setPassword] = useState('');
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [focusedField, setFocusedField] = useState(null);
     const [hoveredTarget, setHoveredTarget] = useState(null);
-    const [usernameError, setUsernameError] = useState('');
+    const [identifierError, setIdentifierError] = useState('');
     const [passwordError, setPasswordError] = useState('');
     const [formError, setFormError] = useState('');
     const [snackbarVisible, setSnackbarVisible] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
-    const [selectedRoleKey, setSelectedRoleKey] = useState('suresh.kumar');
+    const [selectedRoleKey, setSelectedRoleKey] = useState(null);
+    const hasInitializedLoginRef = useRef(false);
+
+    useEffect(() => {
+        if (!selectedSociety?.id) {
+            router.replace('/(auth)/society-selection');
+            return;
+        }
+        if (params?.mode === 'staff' && typeof params?.username === 'string' && params.username.trim()) {
+            hasInitializedLoginRef.current = true;
+            setLoginMode('USERNAME');
+            setSelectedRoleKey('custom-president');
+            setIdentifier(params.username.trim());
+            setPassword('');
+            return;
+        }
+        if (!hasInitializedLoginRef.current && demoAccountsQuery.data) {
+            hasInitializedLoginRef.current = true;
+            const firstAvailable = QUICK_PERSONAS.find((persona) => persona.username
+                && demoAccountsQuery.data?.usernames.includes(persona.username));
+            if (firstAvailable) {
+                const mode = firstAvailable.loginMode || 'USERNAME';
+                setSelectedRoleKey(firstAvailable.username);
+                setLoginMode(mode);
+                setIdentifier(mode === 'FLAT' ? firstAvailable.flatNumber : firstAvailable.username);
+                setPassword(firstAvailable.pass);
+            }
+        }
+    }, [demoAccountsQuery.data, params?.mode, params?.username, router, selectedSociety?.id]);
+
+    const availablePersonas = QUICK_PERSONAS.filter((persona) => (
+        persona.id === 'service_provider'
+            ? demoAccountsQuery.data?.hasServiceProviders
+            : demoAccountsQuery.data?.usernames.includes(persona.username)
+    ));
 
     const loginMutation = useMutation({
-        mutationFn: () => authService.login(username, password),
+        mutationFn: () => authService.login(identifier, password, undefined, selectedSociety?.id, {
+            loginMode: loginMode === 'FLAT' ? 'flat' : 'username',
+        }),
         onSuccess: (data) => {
             setFormError('');
             setTokens(data.accessToken, data.refreshToken);
@@ -117,12 +163,12 @@ export default function LoginScreen() {
 
     function validate() {
         let valid = true;
-        if (!username.trim()) {
-            setUsernameError(t('login.error.required'));
+        if (!identifier.trim()) {
+            setIdentifierError(loginMode === 'FLAT' ? t('Flat number is required') : t('login.error.required'));
             valid = false;
         }
         else {
-            setUsernameError('');
+            setIdentifierError('');
         }
         if (!password.trim()) {
             setPasswordError(t('login.error.required'));
@@ -143,18 +189,30 @@ export default function LoginScreen() {
 
     function selectPersona(p) {
         const key = p.username ?? p.id;
-        if (selectedRoleKey !== key) {
-            setSelectedRoleKey(key);
-            setUsername(p.username);
-            setPassword(p.pass);
-        }
-        setUsernameError('');
+        const mode = p.loginMode || 'USERNAME';
+        setLoginMode(mode);
+        setSelectedRoleKey(key);
+        setIdentifier(mode === 'FLAT' ? p.flatNumber : p.username);
+        setPassword(p.pass);
+        setIdentifierError('');
+        setPasswordError('');
+        setFormError('');
+    }
+
+    function switchLoginMode(nextMode) {
+        if (loginMode === nextMode)
+            return;
+        setLoginMode(nextMode);
+        setSelectedRoleKey(null);
+        setIdentifier('');
+        setPassword('');
+        setIdentifierError('');
         setPasswordError('');
         setFormError('');
     }
 
     const isSubmitting = loginMutation.isPending;
-    const isFormEmpty = !username.trim() || !password.trim();
+    const isFormEmpty = !identifier.trim() || !password.trim();
     const isSignInDisabled = isSubmitting;
 
     return (
@@ -196,14 +254,41 @@ export default function LoginScreen() {
               </View>
               <View style={styles.heroTextWrap}>
                 <Text variant="headlineSmall" style={styles.brandTitle}>OneSociety</Text>
-                <Text style={styles.brandSubtitle}>{t('login.brandSubtitle')}</Text>
+                <Text style={styles.brandSubtitle}>{selectedSociety?.name || t('login.brandSubtitle')}</Text>
               </View>
             </Surface>
 
             <Surface style={styles.card} elevation={2}>
               <View style={styles.cardTitleBlock}>
                 <Text variant="headlineSmall" style={styles.cardHeader}>{t('Sign In')}</Text>
-                <Text style={styles.cardSub}>{t('Sign in with your society account or choose a demo role below.')}</Text>
+                <Text style={styles.cardSub}>
+                  {loginMode === 'FLAT'
+                    ? t('Residents sign in with their flat number and password.')
+                    : t('Staff, President, and Suppliers sign in with username and password.')}
+                </Text>
+              </View>
+
+              <View style={styles.modeToggleRow}>
+                <Pressable
+                  onPress={() => switchLoginMode('FLAT')}
+                  style={[styles.modeToggleBtn, loginMode === 'FLAT' && styles.modeToggleBtnActive]}
+                  testID="mode-flat-btn"
+                >
+                  <MaterialCommunityIcons name="home-outline" size={16} color={loginMode === 'FLAT' ? '#FFFFFF' : '#334155'}/>
+                  <Text style={[styles.modeToggleText, loginMode === 'FLAT' && styles.modeToggleTextActive]}>
+                    {t('Resident (Flat No.)')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => switchLoginMode('USERNAME')}
+                  style={[styles.modeToggleBtn, loginMode === 'USERNAME' && styles.modeToggleBtnActive]}
+                  testID="mode-username-btn"
+                >
+                  <MaterialCommunityIcons name="badge-account-outline" size={16} color={loginMode === 'USERNAME' ? '#FFFFFF' : '#334155'}/>
+                  <Text style={[styles.modeToggleText, loginMode === 'USERNAME' && styles.modeToggleTextActive]}>
+                    {t('Staff / Admin')}
+                  </Text>
+                </Pressable>
               </View>
 
               {!!formError && (<View style={styles.formAlertBox} accessibilityRole="alert">
@@ -212,18 +297,20 @@ export default function LoginScreen() {
                 </View>)}
 
               <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>{t('login.username')}</Text>
+                <Text style={styles.fieldLabel}>
+                  {loginMode === 'FLAT' ? t('Flat Number') : t('login.username')}
+                </Text>
                 <View style={[
                     styles.inputShell,
                     focusedField === 'username' && styles.inputShellFocused,
-                    !!usernameError && styles.inputShellError,
+                    !!identifierError && styles.inputShellError,
                 ]}>
                   <TextInput
-                    value={username}
+                    value={identifier}
                     onChangeText={(text) => {
-                        setUsername(text);
-                        if (usernameError)
-                            setUsernameError('');
+                        setIdentifier(text);
+                        if (identifierError)
+                            setIdentifierError('');
                         if (formError)
                             setFormError('');
                     }}
@@ -234,21 +321,22 @@ export default function LoginScreen() {
                     mode="flat"
                     underlineColor="transparent"
                     activeUnderlineColor="transparent"
-                    autoCapitalize="none"
+                    autoCapitalize={loginMode === 'FLAT' ? 'characters' : 'none'}
                     autoCorrect={false}
+                    placeholder={loginMode === 'FLAT' ? t('e.g. A-102') : undefined}
                     disabled={isSubmitting}
                     textColor="#0F172A"
                     placeholderTextColor="#64748B"
-                    left={<TextInput.Icon icon="account-outline" color={usernameError ? '#DC2626' : focusedField === 'username' ? '#1D4ED8' : '#475569'}/>}
+                    left={<TextInput.Icon icon={loginMode === 'FLAT' ? 'home-outline' : 'account-outline'} color={identifierError ? '#DC2626' : focusedField === 'username' ? '#1D4ED8' : '#475569'}/>}
                     style={styles.input}
                     contentStyle={styles.inputContent}
-                    error={!!usernameError}
+                    error={!!identifierError}
                     testID="username-input"
                   />
                 </View>
-                {!!usernameError && (<View style={styles.inlineErrorRow}>
+                {!!identifierError && (<View style={styles.inlineErrorRow}>
                     <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#B91C1C"/>
-                    <Text style={styles.inlineErrorText}>{usernameError}</Text>
+                    <Text style={styles.inlineErrorText}>{identifierError}</Text>
                   </View>)}
               </View>
 
@@ -316,6 +404,16 @@ export default function LoginScreen() {
                     <Text style={styles.signInBtnText}>{t('login.button')}</Text>
                   </>)}
               </Pressable>
+
+              <Pressable
+                disabled={isSubmitting}
+                onPress={() => router.push('/(auth)/register')}
+                style={({ pressed }) => [styles.registerLinkBtn, pressed && styles.pressedScale]}
+                testID="create-resident-account-button"
+              >
+                <MaterialCommunityIcons name="account-plus-outline" size={18} color="#1D4ED8"/>
+                <Text style={styles.registerLinkText}>{t('Create Account (Resident / President)')}</Text>
+              </Pressable>
             </Surface>
 
             <Surface style={styles.personaSurface} elevation={1}>
@@ -323,8 +421,20 @@ export default function LoginScreen() {
                 <MaterialCommunityIcons name="badge-account-outline" size={18} color="#334155"/>
                 <Text style={styles.personaHeader}>{t('QUICK DEMO ACCOUNTS')}</Text>
               </View>
+              {demoAccountsQuery.isLoading ? (
+                <View style={styles.demoLoading}>
+                  <ActivityIndicator size="small" color="#1D4ED8"/>
+                  <Text style={styles.personaRole}>{t('common.loading')}</Text>
+                </View>
+              ) : null}
+              {!demoAccountsQuery.isLoading && demoAccountsQuery.isError ? (
+                <Text style={styles.personaRole}>{t('login.error.network')}</Text>
+              ) : null}
+              {!demoAccountsQuery.isLoading && !demoAccountsQuery.isError && availablePersonas.length === 0 ? (
+                <Text style={styles.personaRole}>{t('societySelection.noDemoAccounts')}</Text>
+              ) : null}
               <View style={styles.personaGrid}>
-                {QUICK_PERSONAS.map((p) => {
+                {availablePersonas.map((p) => {
                     const key = p.username ?? p.id;
                     const isServiceProviderGroup = p.id === 'service_provider';
                     const isSelected = !isServiceProviderGroup && selectedRoleKey === key;
@@ -528,6 +638,52 @@ const styles = StyleSheet.create({
         opacity: 0.85,
     },
     signInBtnText: { fontSize: 16, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.2 },
+    modeToggleRow: {
+        flexDirection: 'row',
+        backgroundColor: '#F1F5F9',
+        borderRadius: 12,
+        padding: 4,
+        gap: 4,
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+    },
+    modeToggleBtn: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingVertical: 9,
+        borderRadius: 9,
+    },
+    modeToggleBtnActive: {
+        backgroundColor: '#1D4ED8',
+    },
+    modeToggleText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#334155',
+    },
+    modeToggleTextActive: {
+        color: '#FFFFFF',
+    },
+    registerLinkBtn: {
+        minHeight: 44,
+        borderRadius: 12,
+        borderWidth: 1.5,
+        borderColor: '#BFDBFE',
+        backgroundColor: '#EFF6FF',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingHorizontal: 14,
+    },
+    registerLinkText: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#1D4ED8',
+    },
     personaSurface: {
         backgroundColor: '#FFFFFF',
         borderRadius: 18,

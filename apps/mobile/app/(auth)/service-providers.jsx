@@ -31,6 +31,7 @@ export default function ServiceProviderLoginScreen() {
     const { t } = useTranslation();
     const router = useRouter();
     const { setTokens, setUser } = useAuthStore();
+    const selectedSociety = useAuthStore((s) => s.selectedSociety);
     const [selectedType, setSelectedType] = useState('MAID');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -41,7 +42,7 @@ export default function ServiceProviderLoginScreen() {
     const [snackbarMessage, setSnackbarMessage] = useState('');
 
     const loginMutation = useMutation({
-        mutationFn: () => authService.login(username.trim().toLowerCase(), password.trim(), selectedType),
+        mutationFn: () => authService.login(username.trim().toLowerCase(), password.trim(), selectedType, selectedSociety?.id),
         onSuccess: (data) => {
             setTokens(data.accessToken, data.refreshToken);
             setUser(data.user);
