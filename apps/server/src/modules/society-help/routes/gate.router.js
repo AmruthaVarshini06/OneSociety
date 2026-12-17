@@ -21,5 +21,7 @@ router.get('/dashboard', (0, requireRole_1.requireRole)('guard', 'president'), g
 router.post('/manual-visitor', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.logManualVisitorHandler);
 router.post('/manual-visitor/:logId/exit', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.markManualVisitorExitHandler);
 router.get('/inside', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.getCurrentlyInsideHandler);
+router.get('/handover', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.getHandoversHandler);
 router.post('/handover', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.recordHandoverHandler);
+router.post('/handover/:handoverId/read', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.markHandoverReadHandler);
 exports.default = router;

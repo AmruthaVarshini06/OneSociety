@@ -8,11 +8,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getNotifications, markNotificationRead, markAllNotificationsRead, } from '../../src/services/notifications';
 import { resolveNotificationRoute } from '../../src/services/pushNotifications';
+import { useAuthStore } from '../../src/store/auth';
 import TranslatedText from '../../src/components/TranslatedText';
 import { ModuleHeader } from '../../src/components/ModuleHeader';
 
 const CATEGORY_FILTERS = [
     { key: 'ALL', label: 'All Topics' },
+    { key: 'SECURITY', label: 'Security' },
     { key: 'COMPLAINTS', label: 'Complaints' },
     { key: 'PAYMENTS', label: 'Payments' },
     { key: 'SERVICES', label: 'Services' },
@@ -65,6 +67,9 @@ function getNotifMeta(notif) {
     if (type.includes('RENTAL') || type.includes('BOOKING') || type.includes('EXTENSION') || text.includes('rental')) {
         return { category: 'RENTALS', icon: 'swap-horizontal-circle-outline', color: '#16A34A', bg: '#DCFCE7', cta: 'View Rental' };
     }
+    if (type.includes('SHIFT_HANDOVER') || type.includes('HANDOVER') || type.includes('EMERGENCY') || title.includes('shift handover')) {
+        return { category: 'SECURITY', icon: 'shield-account-outline', color: '#1E3A8A', bg: '#DBEAFE', cta: 'View Handover' };
+    }
     if (type.includes('DELIVERY') || type.includes('PASS') || type.includes('GATE') || text.includes('group') || text.includes('mango') || text.includes('qr pass')) {
         return { category: 'GROUP_BUY', icon: 'package-variant-closed', color: '#1D4ED8', bg: '#DBEAFE', cta: 'View Group Order' };
     }
@@ -75,11 +80,12 @@ export default function NotificationsScreen() {
     const { t } = useTranslation();
     const router = useRouter();
     const queryClient = useQueryClient();
+    const user = useAuthStore((s) => s.user);
     const [filterUnreadOnly, setFilterUnreadOnly] = useState(false);
     const [activeCategory, setActiveCategory] = useState('ALL');
 
     const { data, isLoading, isError, refetch, isFetching } = useQuery({
-        queryKey: ['notifications', filterUnreadOnly],
+        queryKey: ['notifications', user?.userId, filterUnreadOnly],
         queryFn: () => getNotifications({ isRead: filterUnreadOnly ? false : undefined }),
     });
 

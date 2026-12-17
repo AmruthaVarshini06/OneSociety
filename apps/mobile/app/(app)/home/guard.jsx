@@ -3,29 +3,47 @@ import { StyleSheet, ScrollView, View, Pressable, RefreshControl } from 'react-n
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
-import { getLiveGateDashboard } from '../../../src/services/society-help';
-import { formatLocaleNumber } from '../../../src/i18n/index';
+import { getLiveGateDashboard, getHandovers, markHandoverRead } from '../../../src/services/society-help';
+import { getSocket } from '../../../src/services/socket';
+import { formatLocaleNumber, formatLocaleDate, formatLocaleTime } from '../../../src/i18n/index';
 
 export default function GuardHomeScreen() {
     const { t, i18n } = useTranslation();
     const router = useRouter();
+    const queryClient = useQueryClient();
     const user = useAuthStore((s) => s.user);
     const [headcount, setHeadcount] = useState(0);
     const [breakdown, setBreakdown] = useState(null);
+    const [handoverInbox, setHandoverInbox] = useState([]);
+    const [unreadHandoverCount, setUnreadHandoverCount] = useState(0);
+    const [markingHandoverId, setMarkingHandoverId] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
     const [hoveredId, setHoveredId] = useState(null);
 
     const loadGateSummary = useCallback(async () => {
         try {
-            const res = await getLiveGateDashboard();
-            if (res.data?.totalInside !== undefined) {
-                setHeadcount(res.data.totalInside);
+            const [gateRes, handoverRes] = await Promise.allSettled([
+                getLiveGateDashboard(),
+                getHandovers(),
+            ]);
+            if (gateRes.status === 'fulfilled') {
+                const res = gateRes.value;
+                if (res.data?.totalInside !== undefined) {
+                    setHeadcount(res.data.totalInside);
+                }
+                if (res.data?.breakdown) {
+                    setBreakdown(res.data.breakdown);
+                }
             }
-            if (res.data?.breakdown) {
-                setBreakdown(res.data.breakdown);
+            if (handoverRes.status === 'fulfilled') {
+                const hData = handoverRes.value?.data || {};
+                const list = Array.isArray(hData.inbox) ? hData.inbox : [];
+                setHandoverInbox(list);
+                setUnreadHandoverCount(typeof hData.unreadCount === 'number' ? hData.unreadCount : list.filter((i) => !i.isRead).length);
             }
         }
         catch {
@@ -40,11 +58,55 @@ export default function GuardHomeScreen() {
         loadGateSummary();
     }, [loadGateSummary]);
 
+    useFocusEffect(useCallback(() => {
+        loadGateSummary();
+    }, [loadGateSummary]));
+
+    useEffect(() => {
+        let socket;
+        const onUpdate = () => {
+            loadGateSummary();
+        };
+        try {
+            socket = getSocket();
+            socket.on('guard:handover:new', onUpdate);
+            socket.on('notification:new', onUpdate);
+        }
+        catch {
+        }
+        return () => {
+            if (socket) {
+                socket.off('guard:handover:new', onUpdate);
+                socket.off('notification:new', onUpdate);
+            }
+        };
+    }, [loadGateSummary]);
+
+    const handleAcknowledgeHandover = async (handoverId) => {
+        try {
+            setMarkingHandoverId(handoverId);
+            await markHandoverRead(handoverId);
+            setHandoverInbox((prev) => {
+                const next = prev.map((item) => (item.id === handoverId ? { ...item, isRead: true } : item));
+                setUnreadHandoverCount(next.filter((i) => !i.isRead).length);
+                return next;
+            });
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications-badge'] });
+        }
+        catch {
+        }
+        finally {
+            setMarkingHandoverId(null);
+        }
+    };
+
     const onRefresh = () => {
         setRefreshing(true);
         loadGateSummary();
     };
     const openGuardRoute = (pathname) => router.push({ pathname, params: { from: '/(app)/home/guard' } });
+    const latestHandover = handoverInbox[0] || null;
 
     const secondaryQuickActions = [
         {
@@ -141,6 +203,60 @@ export default function GuardHomeScreen() {
                 ) : null}
               </View>
             </View>
+
+            {latestHandover ? (
+              <View style={[styles.handoverInboxCard, !latestHandover.isRead && styles.handoverInboxCardUnread]}>
+                <View style={styles.handoverInboxTop}>
+                  <View style={styles.handoverInboxTitleRow}>
+                    <MaterialCommunityIcons name="message-alert-outline" size={20} color="#1E3A8A"/>
+                    <Text style={styles.handoverInboxTitle}>
+                      {t('Incoming Shift Handover')}
+                    </Text>
+                  </View>
+                  {unreadHandoverCount > 0 ? (
+                    <View style={styles.unreadPill}>
+                      <Text style={styles.unreadPillText}>
+                        {t('{{count}} New', { count: formatLocaleNumber(unreadHandoverCount, i18n.language) })}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.readPill}>
+                      <Text style={styles.readPillText}>{t('Read')}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.handoverInboxMeta}>
+                  {t('From {{name}}', { name: latestHandover.fromGuardName })} •{' '}
+                  {formatLocaleDate(latestHandover.createdAt || latestHandover.handoverTime, { month: 'short', day: 'numeric' }, i18n.language)}{' '}
+                  {formatLocaleTime(latestHandover.createdAt || latestHandover.handoverTime, { hour: '2-digit', minute: '2-digit' }, i18n.language)} •{' '}
+                  {t('{{count}} inside', { count: formatLocaleNumber(latestHandover.activeInsideCount || 0, i18n.language) })}
+                </Text>
+                <Text style={styles.handoverInboxNotes} numberOfLines={3}>
+                  {latestHandover.notes}
+                </Text>
+                <View style={styles.handoverInboxActions}>
+                  {!latestHandover.isRead ? (
+                    <Pressable
+                      onPress={() => handleAcknowledgeHandover(latestHandover.id)}
+                      disabled={markingHandoverId === latestHandover.id}
+                      style={({ pressed }) => [styles.handoverAckBtn, pressed && styles.pressedState]}
+                    >
+                      <MaterialCommunityIcons name="check-circle-outline" size={16} color="#1E3A8A"/>
+                      <Text style={styles.handoverAckBtnText}>
+                        {markingHandoverId === latestHandover.id ? t('Updating...') : t('Mark as Read')}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    onPress={() => openGuardRoute('/(app)/guard/handover')}
+                    style={({ pressed }) => [styles.handoverOpenBtn, pressed && styles.pressedState]}
+                  >
+                    <Text style={styles.handoverOpenBtnText}>{t('View All Handovers')}</Text>
+                    <MaterialCommunityIcons name="chevron-right" size={16} color="#FFFFFF"/>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
 
             <View style={styles.sectionBlock}>
               <Text style={styles.sectionTitle}>{t('QUICK SECURITY ACTIONS')}</Text>
@@ -239,7 +355,7 @@ export default function GuardHomeScreen() {
                 </View>
               </View>
               <Text style={styles.cardDesc}>
-                {t('Review gatherings past 22:00, monitor expected vehicle arrivals, and view official guard salary slips.')}
+                {t('Review gatherings past 22:00, monitor expected vehicle arrivals, and manage shift handovers.')}
               </Text>
 
               <View style={styles.twoColRow}>
@@ -271,9 +387,27 @@ export default function GuardHomeScreen() {
                   <Text style={styles.shiftHalfBtnText} numberOfLines={1}>{t('Handover')}</Text>
                 </Pressable>
               </View>
+            </View>
 
+            <View style={[styles.card, { borderLeftColor: '#059669' }]}>
+              <View style={styles.cardHeaderRow}>
+                <View style={[styles.iconBox, { backgroundColor: '#ECFDF5' }]}>
+                  <MaterialCommunityIcons name="cash-check" size={24} color="#065F46"/>
+                </View>
+                <View style={styles.cardTitleCol}>
+                  <Text variant="titleMedium" style={styles.cardTitle}>
+                    {t('Guard Salary')}
+                  </Text>
+                  <Text variant="bodySmall" style={styles.cardSubtitle}>
+                    {t('Official salary disbursements & payment receipts')}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.cardDesc}>
+                {t('View monthly watchman salary disbursements recorded from Society Maintenance Funds.')}
+              </Text>
               <Pressable
-                onPress={() => openGuardRoute('/(app)/guard/salary')}
+                onPress={() => openGuardRoute('/(app)/salary')}
                 onHoverIn={() => setHoveredId('salary')}
                 onHoverOut={() => setHoveredId((c) => (c === 'salary' ? null : c))}
                 style={({ pressed }) => [
@@ -575,4 +709,105 @@ const styles = StyleSheet.create({
     tonalTealBtnHover: { backgroundColor: '#CCFBF1', borderColor: '#2DD4BF' },
     tonalTealBtnText: { fontSize: 14, fontWeight: '800', color: '#115E59' },
     pressedState: { opacity: 0.9, transform: [{ scale: 0.99 }] },
+    handoverInboxCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+        padding: 16,
+        marginBottom: 16,
+    },
+    handoverInboxCardUnread: {
+        backgroundColor: '#EFF6FF',
+        borderColor: '#3B82F6',
+        borderWidth: 1.5,
+    },
+    handoverInboxTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+    },
+    handoverInboxTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        flex: 1,
+    },
+    handoverInboxTitle: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: '#1E3A8A',
+    },
+    unreadPill: {
+        backgroundColor: '#1D4ED8',
+        paddingHorizontal: 9,
+        paddingVertical: 3,
+        borderRadius: 999,
+    },
+    unreadPillText: {
+        color: '#FFFFFF',
+        fontSize: 11,
+        fontWeight: '800',
+    },
+    readPill: {
+        backgroundColor: '#DCFCE7',
+        paddingHorizontal: 9,
+        paddingVertical: 3,
+        borderRadius: 999,
+    },
+    readPillText: {
+        color: '#166534',
+        fontSize: 11,
+        fontWeight: '800',
+    },
+    handoverInboxMeta: {
+        fontSize: 12,
+        color: '#475569',
+        marginTop: 6,
+        fontWeight: '600',
+    },
+    handoverInboxNotes: {
+        fontSize: 14,
+        color: '#0F172A',
+        marginTop: 8,
+        lineHeight: 20,
+    },
+    handoverInboxActions: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 12,
+    },
+    handoverAckBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#93C5FD',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+    handoverAckBtnText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#1E3A8A',
+    },
+    handoverOpenBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#1E3A8A',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+    handoverOpenBtnText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
 });

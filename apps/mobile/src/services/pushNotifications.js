@@ -22,6 +22,9 @@ export function resolveNotificationRoute(notif) {
     if (t.includes('EMERGENCY')) {
         return '/(app)/guard/gate-dashboard';
     }
+    if (t.includes('SHIFT_HANDOVER') || t.includes('HANDOVER')) {
+        return '/(app)/guard/handover';
+    }
     if (t.includes('MAINTENANCE')) {
         return t.includes('DUE') || t.includes('OVERDUE')
             ? '/(app)/society-help/maintenance/pay'

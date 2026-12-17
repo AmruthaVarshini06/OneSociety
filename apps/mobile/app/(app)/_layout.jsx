@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../src/store/auth';
 import { getNotifications } from '../../src/services/notifications';
+import { getSocket } from '../../src/services/socket';
 import { registerForPushNotificationsAsync, setupNotificationListeners } from '../../src/services/pushNotifications';
 export default function AppLayout() {
     const { t } = useTranslation();
@@ -13,9 +14,10 @@ export default function AppLayout() {
     const queryClient = useQueryClient();
     const { accessToken, user, hasHydrated } = useAuthStore();
     const { data: notifData } = useQuery({
-        queryKey: ['notifications-badge'],
+        queryKey: ['notifications-badge', user?.userId],
         queryFn: () => getNotifications({ limit: 1 }),
         enabled: !!accessToken,
+        refetchInterval: 15000,
     });
     const unreadCount = notifData?.unreadCount ?? 0;
     useEffect(() => {
@@ -33,8 +35,28 @@ export default function AppLayout() {
         if (!accessToken)
             return;
         registerForPushNotificationsAsync();
-        return setupNotificationListeners(router, queryClient);
-    }, [accessToken]);
+        const cleanupPush = setupNotificationListeners(router, queryClient);
+        let socket;
+        const onIncoming = () => {
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications-badge'] });
+            queryClient.invalidateQueries({ queryKey: ['guard-handovers'] });
+        };
+        try {
+            socket = getSocket();
+            socket.on('notification:new', onIncoming);
+            socket.on('guard:handover:new', onIncoming);
+        }
+        catch {
+        }
+        return () => {
+            cleanupPush?.();
+            if (socket) {
+                socket.off('notification:new', onIncoming);
+                socket.off('guard:handover:new', onIncoming);
+            }
+        };
+    }, [accessToken, user?.userId]);
     if (!hasHydrated) {
         return (<View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' }}>
             <ActivityIndicator size="large" color="#1E3A8A"/>
@@ -113,6 +135,7 @@ export default function AppLayout() {
       <Tabs.Screen name="complaints" options={{ href: '/complaints', title: t('Complaints'), tabBarItemStyle: { display: 'none' } }}/>
       <Tabs.Screen name="group-orders" options={{ href: '/group-orders', title: t('Bulk Orders'), tabBarItemStyle: { display: 'none' } }}/>
       <Tabs.Screen name="guard" options={{ href: '/guard/gate-dashboard', title: t('Guard'), tabBarItemStyle: { display: 'none' } }}/>
+      <Tabs.Screen name="salary" options={{ href: '/salary', title: t('My Salary'), tabBarItemStyle: { display: 'none' } }}/>
       <Tabs.Screen name="rentals" options={{ href: '/rentals', title: t('Rentals'), tabBarItemStyle: { display: 'none' } }}/>
       <Tabs.Screen name="services" options={{ href: '/services', title: t('Services'), tabBarItemStyle: { display: 'none' } }}/>
       <Tabs.Screen name="society-help" options={{ href: '/society-help', title: t('Society Help'), tabBarItemStyle: { display: 'none' } }}/>

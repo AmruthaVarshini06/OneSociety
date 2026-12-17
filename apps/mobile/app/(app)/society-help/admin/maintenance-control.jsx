@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Alert, } from 'react-native';
-import { recordExpense, recordWatchmanSalary, linkComplaintExpense, } from '../../../../src/services/society-help';
+import { recordExpense, linkComplaintExpense } from '../../../../src/services/society-help';
+import { recordWatchmanSalary } from '../../../../src/services/salary';
 import { useTranslation } from 'react-i18next';
 export default function MaintenanceControlScreen() {
     const { t } = useTranslation();

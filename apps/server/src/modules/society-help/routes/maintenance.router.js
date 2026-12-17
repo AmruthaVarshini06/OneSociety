@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const maintenance_controller_1 = require("../controllers/maintenance.controller");
+const salary_controller_1 = require("../../salary/salary.controller");
 const router = (0, express_1.Router)();
 router.use(auth_1.authenticate);
 router.get('/plan', maintenance_controller_1.getPlanHandler);
@@ -13,8 +14,8 @@ router.post('/dues/:dueId/offline', maintenance_controller_1.recordOfflineDuePay
 router.post('/expenses', maintenance_controller_1.recordExpenseHandler);
 router.post('/incomes', maintenance_controller_1.recordOtherIncomeHandler);
 router.post('/expenses/link-complaint', maintenance_controller_1.linkComplaintExpenseHandler);
-router.post('/payroll/watchman', maintenance_controller_1.recordWatchmanSalaryHandler);
-router.get('/payroll/guard', maintenance_controller_1.getGuardSalaryRecordsHandler);
+router.post('/payroll/watchman', salary_controller_1.recordWatchmanSalaryHandler);
+router.get('/payroll/guard', salary_controller_1.getGuardSalaryRecordsHandler);
 router.post('/ledger/:ledgerEntryId/query', maintenance_controller_1.raiseExpenseQueryHandler);
 router.get('/ledger/:ledgerEntryId/queries', maintenance_controller_1.getQueriesForEntryHandler);
 router.post('/queries/:queryId/reply', maintenance_controller_1.replyExpenseQueryHandler);

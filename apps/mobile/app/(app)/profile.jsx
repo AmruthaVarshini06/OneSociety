@@ -3,11 +3,13 @@ import { StyleSheet, ScrollView, View, TouchableOpacity, Alert, ActivityIndicato
 import { Text, TextInput, Button, Surface, Divider, Snackbar, RadioButton } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import i18n, { hydrateLanguage, normalizeLocale, setAppLanguage } from '../../src/i18n/index';
 import { useAuthStore } from '../../src/store/auth';
 import { authService } from '../../src/services/auth';
+import { disconnectSocket } from '../../src/services/socket';
 import { ModuleHeader } from '../../src/components/ModuleHeader';
 const LANGUAGES = [
     { code: 'en', nativeLabel: 'English', englishLabel: 'Default' },
@@ -17,6 +19,7 @@ const LANGUAGES = [
 export default function ProfileScreen() {
     const { t, i18n: activeI18n } = useTranslation();
     const router = useRouter();
+    const queryClient = useQueryClient();
     const { user, clearAuth } = useAuthStore();
     const updateProfile = useAuthStore().updateProfile;
     const u = user;
@@ -266,6 +269,8 @@ export default function ProfileScreen() {
         catch {
         }
         finally {
+            disconnectSocket();
+            queryClient.clear();
             await clearAuth();
             setIsLoggingOut(false);
             router.replace('/(auth)/login');

@@ -23,7 +23,9 @@ export const getSecurityGuards = async () => {
         data: members.filter((m) => m.role === 'guard'),
     };
 };
+export const getHandovers = () => apiClient.get('/api/v1/society-help/gate/handover');
 export const recordHandover = (data) => apiClient.post('/api/v1/society-help/gate/handover', data);
+export const markHandoverRead = (handoverId) => apiClient.post(`/api/v1/society-help/gate/handover/${handoverId}/read`, {});
 export const getMaintenancePlan = () => apiClient.get('/api/v1/society-help/maintenance/plan');
 export const getMaintenanceAccounts = () => apiClient.get('/api/v1/society-help/maintenance/accounts');
 export const getMaintenanceDues = (month) => apiClient.get('/api/v1/society-help/maintenance/dues', {
@@ -35,8 +37,6 @@ export const payMaintenanceDue = (dueId, amountPaise) => apiClient.post(`/api/v1
 export const recordOfflineMaintenancePayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/offline`, data);
 export const recordExpense = (data) => apiClient.post('/api/v1/society-help/maintenance/expenses', data);
 export const recordOtherIncome = (data) => apiClient.post('/api/v1/society-help/maintenance/incomes', data);
-export const recordWatchmanSalary = (data) => apiClient.post('/api/v1/society-help/maintenance/payroll/watchman', data);
-export const getGuardSalaryRecords = () => apiClient.get('/api/v1/society-help/maintenance/payroll/guard');
 export const linkComplaintExpense = (complaintClusterId) => apiClient.post('/api/v1/society-help/maintenance/expenses/link-complaint', {
     complaintClusterId,
 });

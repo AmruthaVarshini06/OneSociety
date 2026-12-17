@@ -1,37 +1,12 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Image } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { getGuardSalaryRecords } from '../../../src/services/society-help';
+import { getGuardSalaryRecords } from '../../../src/services/salary';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleNumber } from '../../../src/i18n/index';
 
-const SAMPLE_SALARY_RECORDS = [
-    {
-        _id: 'sample-salary-2026-10',
-        payrollMonth: '2026-10',
-        amountPaise: 2600000,
-        status: 'CREDITED',
-        paymentMode: 'BANK_TRANSFER',
-        date: '2026-10-31T00:00:00.000Z',
-        description: 'Sample monthly watchman salary credit (Ref: NEFT-SAMPLE-202610)',
-        proofPhotos: [],
-        isSample: true,
-    },
-    {
-        _id: 'sample-salary-2026-09',
-        payrollMonth: '2026-09',
-        amountPaise: 2600000,
-        status: 'CREDITED',
-        paymentMode: 'BANK_TRANSFER',
-        date: '2026-09-30T00:00:00.000Z',
-        description: 'Sample monthly watchman salary credit (Ref: NEFT-SAMPLE-202609)',
-        proofPhotos: [],
-        isSample: true,
-    },
-];
-
-export default function GuardSalaryScreen() {
+export default function SalaryScreen() {
     const { t, i18n } = useTranslation();
     const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
     const [records, setRecords] = useState([]);
@@ -56,15 +31,6 @@ export default function GuardSalaryScreen() {
         loadData();
     }, []));
 
-    const listItems = [
-        { _id: 'header-real', itemType: 'SECTION_HEADER', title: t('President Salary Disbursements') },
-        ...(records.length > 0
-            ? records.map((r) => ({ ...r, itemType: 'RECORD', isSample: false }))
-            : [{ _id: 'empty-real', itemType: 'EMPTY_REAL' }]),
-        { _id: 'header-sample', itemType: 'SECTION_HEADER', title: t('Sample Salary Preview'), isSampleHeader: true },
-        ...SAMPLE_SALARY_RECORDS.map((s) => ({ ...s, itemType: 'RECORD' })),
-    ];
-
     return (
       <View style={styles.container}>
         <View style={styles.header}>
@@ -81,8 +47,8 @@ export default function GuardSalaryScreen() {
         ) : (
           <FlatList
             contentContainerStyle={{ padding: 16 }}
-            data={listItems}
-            keyExtractor={(item) => item._id}
+            data={records}
+            keyExtractor={(item) => item._id || item.id}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -92,29 +58,23 @@ export default function GuardSalaryScreen() {
                 }}
               />
             }
+            ListHeaderComponent={
+              <Text style={styles.sectionHeader}>
+                {t('President Salary Disbursements')}
+              </Text>
+            }
+            ListEmptyComponent={
+              <View style={styles.emptyRealBox}>
+                <MaterialCommunityIcons name="cash-clock" size={26} color="#64748B"/>
+                <Text style={styles.emptyRealText}>
+                  {t('No real salary disbursements recorded by the President yet.')}
+                </Text>
+              </View>
+            }
             renderItem={({ item }) => {
-                if (item.itemType === 'SECTION_HEADER') {
-                    return (
-                      <Text style={[styles.sectionHeader, item.isSampleHeader && styles.sampleSectionHeader]}>
-                        {item.title}
-                      </Text>
-                    );
-                }
-                if (item.itemType === 'EMPTY_REAL') {
-                    return (
-                      <View style={styles.emptyRealBox}>
-                        <MaterialCommunityIcons name="cash-clock" size={26} color="#64748B"/>
-                        <Text style={styles.emptyRealText}>
-                          {t('No real salary disbursements recorded by the President yet.')}
-                        </Text>
-                      </View>
-                    );
-                }
-
-                const isSample = !!item.isSample;
                 const statusLabel = item.status === 'CREDITED' || !item.status ? t('Credited') : translateKnown(item.status);
                 return (
-                  <View style={[styles.card, isSample && styles.sampleCard]}>
+                  <View style={styles.card}>
                     <View style={styles.cardTop}>
                       <View style={styles.badgeGroup}>
                         <View style={styles.monthBadge}>
@@ -123,18 +83,13 @@ export default function GuardSalaryScreen() {
                         <View style={styles.statusBadge}>
                           <Text style={styles.statusText}>{statusLabel}</Text>
                         </View>
-                        {isSample ? (
-                          <View style={styles.sampleBadge}>
-                            <Text style={styles.sampleBadgeText}>{t('Sample Data')}</Text>
-                          </View>
-                        ) : null}
                       </View>
                       <Text style={styles.amountText}>
                         ₹{formatLocaleNumber((item.amountPaise || 0) / 100, i18n.language)}
                       </Text>
                     </View>
 
-                    <Text style={styles.descText}>{isSample ? t(item.description) : item.description}</Text>
+                    <Text style={styles.descText}>{item.description}</Text>
 
                     <View style={styles.metaRow}>
                       <Text style={styles.metaLabel}>
@@ -177,10 +132,6 @@ const styles = StyleSheet.create({
         marginBottom: 8,
         marginTop: 4,
     },
-    sampleSectionHeader: {
-        color: '#92400E',
-        marginTop: 10,
-    },
     emptyRealBox: {
         backgroundColor: '#FFFFFF',
         borderRadius: 14,
@@ -206,11 +157,6 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    sampleCard: {
-        backgroundColor: '#FFFBEB',
-        borderColor: '#F59E0B',
-        borderStyle: 'dashed',
-    },
     cardTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     badgeGroup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
     monthBadge: {
@@ -227,15 +173,6 @@ const styles = StyleSheet.create({
         borderRadius: 8,
     },
     statusText: { fontSize: 11, fontWeight: '800', color: '#166534' },
-    sampleBadge: {
-        backgroundColor: '#FEF3C7',
-        borderWidth: 1,
-        borderColor: '#F59E0B',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: 8,
-    },
-    sampleBadgeText: { fontSize: 11, fontWeight: '800', color: '#92400E' },
     amountText: { fontSize: 18, fontWeight: '900', color: '#16A34A' },
     descText: { fontSize: 13, color: '#334155', marginTop: 8 },
     metaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6, marginTop: 8 },
