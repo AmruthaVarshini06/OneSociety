@@ -11,3 +11,8 @@ export const suspendProvider = (id, reason) => apiClient.post(`/api/v1/services/
 export const reactivateProvider = (id) => apiClient.post(`/api/v1/services/providers/${id}/reactivate`);
 export const convertToPermanent = (id) => apiClient.post(`/api/v1/services/providers/${id}/convert-permanent`);
 export const createExternalProvider = (data) => apiClient.post('/api/v1/services/providers/create-external', data);
+export const getMyOfferings = () => apiClient.get('/api/v1/services/providers/my-offerings');
+export const createOffering = (data) => apiClient.post('/api/v1/services/providers/offerings', data);
+export const updateOffering = (id, data) => apiClient.patch(`/api/v1/services/providers/offerings/${id}`, data);
+export const toggleOfferingActive = (id, isActive) => apiClient.patch(`/api/v1/services/providers/offerings/${id}`, { isActive });
+export const deleteOffering = (id) => apiClient.delete(`/api/v1/services/providers/offerings/${id}`);

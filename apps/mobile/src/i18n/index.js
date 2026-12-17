@@ -113,6 +113,18 @@ export function formatLocaleDate(rawDate, options) {
     }
 }
 
+export function formatLocaleTime(rawDate, options) {
+    if (!rawDate) return '';
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) return String(rawDate);
+    const locale = normalizeLocale(i18next.language) === 'en' ? 'en-IN' : `${normalizeLocale(i18next.language)}-IN`;
+    try {
+        return d.toLocaleTimeString(locale, options || { hour: '2-digit', minute: '2-digit' });
+    } catch {
+        return d.toLocaleTimeString('en-IN', options || { hour: '2-digit', minute: '2-digit' });
+    }
+}
+
 export function formatLocaleNumber(val, options) {
     const num = Number(val ?? 0);
     if (Number.isNaN(num)) return String(val ?? '');
