@@ -34,6 +34,11 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.loginHandler = loginHandler;
+exports.registerResidentHandler = registerResidentHandler;
+exports.registerPresidentHandler = registerPresidentHandler;
+exports.listResidentRequestsHandler = listResidentRequestsHandler;
+exports.approveResidentRequestHandler = approveResidentRequestHandler;
+exports.rejectResidentRequestHandler = rejectResidentRequestHandler;
 exports.refreshHandler = refreshHandler;
 exports.logoutHandler = logoutHandler;
 exports.changePasswordHandler = changePasswordHandler;
@@ -44,7 +49,11 @@ const auth_schema_1 = require("./auth.schema");
 const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 async function loginHandler(req, res) {
     const body = auth_schema_1.LoginSchema.parse(req.body);
-    const result = await authService.login(body.username, body.password, body.societyId, body.providerCategory);
+    const useFlatLogin = Boolean(body.flatNumber && body.flatNumber.trim());
+    const identifier = useFlatLogin ? body.flatNumber : body.username;
+    const result = await authService.login(identifier, body.password, body.societyId, body.providerCategory, {
+        loginMode: useFlatLogin ? 'flat' : 'username',
+    });
     res.cookie('refreshToken', result.refreshToken, {
         httpOnly: true,
         sameSite: 'strict',
@@ -64,8 +73,37 @@ async function loginHandler(req, res) {
             mustChangePassword: result.user.must_change_password || false,
             fullName: result.user.full_name,
             username: result.user.username,
+            email: result.user.email || null,
+            phone: result.user.phone || null,
+            flatCode: result.user.flatCode || null,
+            flatNumber: result.user.flatCode || null,
+            approvalStatus: result.user.approvalStatus || 'APPROVED',
         },
     });
+}
+async function registerResidentHandler(req, res) {
+    const body = auth_schema_1.RegisterResidentSchema.parse(req.body);
+    const result = await authService.registerResident(body);
+    res.status(201).json(result);
+}
+async function registerPresidentHandler(req, res) {
+    const body = auth_schema_1.RegisterPresidentSchema.parse(req.body);
+    const result = await authService.registerPresident(body);
+    res.status(201).json(result);
+}
+async function listResidentRequestsHandler(req, res) {
+    const { status } = auth_schema_1.ResidentRequestsQuerySchema.parse(req.query);
+    const result = await authService.listResidentRequests(req.user.societyId, status);
+    res.json(result);
+}
+async function approveResidentRequestHandler(req, res) {
+    const result = await authService.approveResidentRequest(req.params.userId, req.user.userId, req.user.societyId);
+    res.json(result);
+}
+async function rejectResidentRequestHandler(req, res) {
+    const body = auth_schema_1.RejectResidentSchema.parse(req.body || {});
+    const result = await authService.rejectResidentRequest(req.params.userId, req.user.userId, req.user.societyId, body.reason);
+    res.json(result);
 }
 async function demoAccountsHandler(req, res) {
     const { societyId } = auth_schema_1.DemoAccountsSchema.parse(req.query);

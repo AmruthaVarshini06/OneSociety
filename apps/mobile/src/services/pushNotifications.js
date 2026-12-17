@@ -19,6 +19,12 @@ export function resolveNotificationRoute(notif) {
     const t = String(notif.type || notif.data?.type || '').toUpperCase();
     const refId = notif.referenceId || notif.data?.referenceId || notif.data?.id;
 
+    if (t.includes('RESIDENT_REGISTRATION_REQUEST')) {
+        return '/(app)/society-help/admin/resident-approvals';
+    }
+    if (t.includes('RESIDENT_REGISTRATION_')) {
+        return '/(app)/notifications';
+    }
     if (t.includes('EMERGENCY')) {
         return '/(app)/guard/gate-dashboard';
     }

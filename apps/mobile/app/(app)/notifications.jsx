@@ -53,6 +53,12 @@ function getNotifMeta(notif) {
     const body = (notif.body || '').toLowerCase();
     const text = `${type} ${title} ${body}`;
 
+    if (type.includes('RESIDENT_REGISTRATION_REQUEST')) {
+        return { category: 'SERVICES', icon: 'account-plus-outline', color: '#15803D', bg: '#DCFCE7', cta: 'Review Request' };
+    }
+    if (type.includes('RESIDENT_REGISTRATION_')) {
+        return { category: 'SERVICES', icon: 'account-check-outline', color: '#1E40AF', bg: '#DBEAFE', cta: 'View Status' };
+    }
     if (text.includes('complaint') || text.includes('leak') || text.includes('cluster') || type.includes('ISSUE')) {
         return { category: 'COMPLAINTS', icon: 'alert-circle-outline', color: '#D97706', bg: '#FEF3C7', cta: 'View Complaint' };
     }

@@ -45,17 +45,32 @@ CREATE TABLE IF NOT EXISTS flats (
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     username VARCHAR(100) UNIQUE NOT NULL,
+    full_name VARCHAR(255),
     email VARCHAR(255),
+    phone VARCHAR(50),
     password_hash TEXT NOT NULL,
     role VARCHAR(50) NOT NULL, -- resident, president, guard, supplier, provider_internal, provider_external, delivery_partner
     society_id UUID REFERENCES societies(id) ON DELETE SET NULL,
     flat_id UUID REFERENCES flats(id) ON DELETE SET NULL,
+    requested_flat_number VARCHAR(50),
+    approval_status VARCHAR(20) NOT NULL DEFAULT 'APPROVED', -- PENDING, APPROVED, REJECTED
+    rejection_reason TEXT,
+    reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMP WITH TIME ZONE,
     must_change_password BOOLEAN DEFAULT FALSE,
     preferred_language VARCHAR(10) DEFAULT 'en',
     push_token TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR(255);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS requested_flat_number VARCHAR(50);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'APPROVED';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP WITH TIME ZONE;
 
 -- 5. Notifications
 CREATE TABLE IF NOT EXISTS notifications (
@@ -416,6 +431,7 @@ CREATE TABLE IF NOT EXISTS emergency_alerts (
 
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_users_society_role ON users(society_id, role);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_one_president_per_society ON users(society_id) WHERE role = 'president' AND is_active = TRUE;
 CREATE INDEX IF NOT EXISTS idx_flats_society_block ON flats(society_id, block_id);
 CREATE INDEX IF NOT EXISTS idx_qr_passes_code ON qr_passes(pass_code);
 CREATE INDEX IF NOT EXISTS idx_gate_events_scanned ON gate_events(scanned_at DESC);
