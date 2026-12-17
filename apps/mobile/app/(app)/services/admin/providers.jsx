@@ -94,12 +94,12 @@ export default function AdminAllProvidersScreen() {
     });
 
     const filterPills = [
-        { key: 'ALL', label: t('All ({{count}})', { count: providers.length }) },
-        { key: 'VERIFIED', label: t('Verified ({{count}})', { count: verifiedCount }) },
+        { key: 'ALL', label: `${t('All')} (${providers.length})` },
+        { key: 'VERIFIED', label: `${t('Verified')} (${verifiedCount})` },
         { key: 'NEIGHBOUR', label: t('Neighbours') },
         { key: 'EXTERNAL', label: t('External') },
-        { key: 'TEMPORARY', label: t('Temporary ({{count}})', { count: temporaryCount }) },
-        { key: 'SUSPENDED', label: t('Suspended ({{count}})', { count: suspendedCount }) },
+        { key: 'TEMPORARY', label: `${t('Temporary')} (${temporaryCount})` },
+        { key: 'SUSPENDED', label: `${t('Suspended')} (${suspendedCount})` },
     ];
 
     return (
@@ -209,17 +209,29 @@ export default function AdminAllProvidersScreen() {
                         {filteredProviders.map((p) => {
                             const pid = p._id || p.id;
                             const isNeighbour = p.providerType === 'INTERNAL';
-                            const isSuspended = p.status === 'SUSPENDED';
+                            const rawStatus = String(p.status || (p.isVerified === false ? 'PENDING' : 'VERIFIED')).toUpperCase();
+                            const isSuspended = rawStatus === 'SUSPENDED';
                             const isTemporary = p.accountType === 'TEMPORARY';
-                            const statusBg = p.status === 'VERIFIED' ? '#DCFCE7' : isSuspended ? '#FEE2E2' : '#FEF3C7';
-                            const statusColor = p.status === 'VERIFIED' ? '#15803D' : isSuspended ? '#B91C1C' : '#B45309';
+                            const statusBg = rawStatus === 'VERIFIED' ? '#DCFCE7' : isSuspended ? '#FEE2E2' : '#FEF3C7';
+                            const statusColor = rawStatus === 'VERIFIED' ? '#15803D' : isSuspended ? '#B91C1C' : '#B45309';
+                            const statusLabel =
+                                rawStatus === 'VERIFIED'
+                                    ? t('Verified')
+                                    : isSuspended
+                                      ? t('Suspended')
+                                      : t('Pending');
+                            const ratingVal =
+                                (p.ratingCount ?? 0) > 0 && p.averageRating
+                                    ? `★ ${Number(p.averageRating).toFixed(1)} (${p.ratingCount} ${t('reviews')})`
+                                    : t('No reviews yet');
+                            const trustVal = `${p.trustScore ?? 100}%`;
 
                             return (
                                 <View
                                     key={pid}
                                     style={[
                                         styles.providerCard,
-                                        { borderLeftColor: isSuspended ? '#DC2626' : '#0284C7' },
+                                        { borderLeftColor: isSuspended ? '#DC2626' : isNeighbour ? '#15803D' : '#1D4ED8' },
                                     ]}
                                 >
                                     <View style={styles.cardHeader}>
@@ -227,13 +239,13 @@ export default function AdminAllProvidersScreen() {
                                             <View
                                                 style={[
                                                     styles.avatarCircle,
-                                                    { backgroundColor: isNeighbour ? '#DCFCE7' : '#E0F2FE' },
+                                                    { backgroundColor: isNeighbour ? '#DCFCE7' : '#DBEAFE' },
                                                 ]}
                                             >
                                                 <MaterialCommunityIcons
                                                     name={isNeighbour ? 'home-account' : 'account-wrench-outline'}
-                                                    size={20}
-                                                    color={isNeighbour ? '#15803D' : '#0369A1'}
+                                                    size={21}
+                                                    color={isNeighbour ? '#15803D' : '#1D4ED8'}
                                                 />
                                             </View>
                                             <View style={styles.nameCol}>
@@ -241,38 +253,54 @@ export default function AdminAllProvidersScreen() {
                                                 <Text
                                                     style={[
                                                         styles.providerType,
-                                                        { color: isNeighbour ? '#15803D' : '#0369A1' },
+                                                        { color: isNeighbour ? '#15803D' : '#1D4ED8' },
                                                     ]}
                                                 >
                                                     {isNeighbour
-                                                        ? t('Neighbour • Flat {{flat}}', { flat: p.flatCode || t('Resident') })
-                                                        : t('External • {{type}}', { type: p.accountType || t('Permanent') })}
+                                                        ? `${t('Neighbour')} • ${t('Flat')} ${p.flatCode || t('Resident')}`
+                                                        : `${t('External')} • ${p.accountType || t('Permanent')}`}
                                                 </Text>
                                             </View>
                                         </View>
                                         <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-                                            <Text style={[styles.statusBadgeText, { color: statusColor }]}>{t(p.status)}</Text>
+                                            <Text style={[styles.statusBadgeText, { color: statusColor }]}>
+                                                {statusLabel}
+                                            </Text>
                                         </View>
                                     </View>
 
                                     <View style={styles.metaBox}>
                                         <View style={styles.metaRow}>
-                                            <Text style={styles.metaLabel}>{t('Category')}</Text>
+                                            <View style={styles.metaLabelRow}>
+                                                <MaterialCommunityIcons name="tag-outline" size={14} color="#64748B" />
+                                                <Text style={styles.metaLabel}>{t('Category')}</Text>
+                                            </View>
                                             <Text style={styles.metaValue} numberOfLines={1}>
                                                 {formatCategorySlug(p.categorySlug)}
                                             </Text>
                                         </View>
                                         <View style={styles.metaRow}>
-                                            <Text style={styles.metaLabel}>{t('Rating & Trust')}</Text>
-                                            <Text style={styles.metaRating}>
-                                                {(p.ratingCount ?? 0) > 0 && p.averageRating
-                                                    ? `★ ${Number(p.averageRating).toFixed(1)} (${t('{{count}} reviews', { count: p.ratingCount })})`
-                                                    : t('No reviews yet')} • {t('Trust {{score}}%', { score: p.trustScore ?? 100 })}
-                                            </Text>
+                                            <View style={styles.metaLabelRow}>
+                                                <MaterialCommunityIcons name="star-outline" size={14} color="#D97706" />
+                                                <Text style={styles.metaLabel}>{t('Rating')}</Text>
+                                            </View>
+                                            <Text style={styles.metaRating}>{ratingVal}</Text>
+                                        </View>
+                                        <View style={styles.metaRow}>
+                                            <View style={styles.metaLabelRow}>
+                                                <MaterialCommunityIcons name="shield-check-outline" size={14} color="#15803D" />
+                                                <Text style={styles.metaLabel}>{t('Trust Score')}</Text>
+                                            </View>
+                                            <View style={styles.trustPill}>
+                                                <Text style={styles.trustPillText}>{trustVal}</Text>
+                                            </View>
                                         </View>
                                         {p.accessExpiresAt ? (
                                             <View style={styles.metaRow}>
-                                                <Text style={styles.metaLabel}>{t('Access Expiry')}</Text>
+                                                <View style={styles.metaLabelRow}>
+                                                    <MaterialCommunityIcons name="calendar-clock" size={14} color="#B45309" />
+                                                    <Text style={styles.metaLabel}>{t('Access Expiry')}</Text>
+                                                </View>
                                                 <Text style={styles.metaExpiry}>
                                                     {new Date(p.accessExpiresAt).toLocaleDateString()}
                                                 </Text>
@@ -328,12 +356,12 @@ const styles = StyleSheet.create({
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
 
     heroCard: {
-        backgroundColor: '#0369A1',
+        backgroundColor: '#1E3A8A',
         borderRadius: 18,
         padding: 20,
         gap: 16,
-        shadowColor: '#0C4A6E',
-        shadowOpacity: 0.16,
+        shadowColor: '#0F172A',
+        shadowOpacity: 0.14,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 4 },
         elevation: 3,
@@ -456,9 +484,17 @@ const styles = StyleSheet.create({
         gap: 7,
     },
     metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+    metaLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     metaLabel: { fontSize: 12, fontWeight: '600', color: '#64748B' },
     metaValue: { fontSize: 12, fontWeight: '700', color: '#0F172A', flex: 1, textAlign: 'right' },
     metaRating: { fontSize: 12, fontWeight: '700', color: '#B45309' },
+    trustPill: {
+        backgroundColor: '#DCFCE7',
+        borderRadius: 999,
+        paddingHorizontal: 9,
+        paddingVertical: 2,
+    },
+    trustPillText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
     metaExpiry: { fontSize: 12, fontWeight: '700', color: '#D97706' },
 
     btnRow: {

@@ -35,6 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createGroupOrder = createGroupOrder;
 exports.suggestGroupOrder = suggestGroupOrder;
+exports.listSuggestions = listSuggestions;
+exports.dismissSuggestion = dismissSuggestion;
 exports.listGroupOrders = listGroupOrders;
 exports.getGroupOrder = getGroupOrder;
 exports.cancelGroupOrder = cancelGroupOrder;
@@ -56,6 +58,14 @@ async function suggestGroupOrder(req, res) {
     }
     const result = await svc.suggestGroupOrder({ productName, productCategory, note }, req.user.userId, req.user.societyId);
     res.status(201).json(result);
+}
+async function listSuggestions(req, res) {
+    const suggestions = await svc.listSuggestions(req.user.userId, req.user.societyId);
+    res.json({ suggestions });
+}
+async function dismissSuggestion(req, res) {
+    const result = await svc.dismissSuggestion(req.params.id, req.user.userId, req.user.societyId);
+    res.json(result);
 }
 async function listGroupOrders(req, res) {
     const query = group_order_schema_1.listGroupOrdersQuerySchema.parse(req.query);

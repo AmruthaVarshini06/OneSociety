@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.assertGroupOrderTransition = assertGroupOrderTransition;
 exports.createGroupOrder = createGroupOrder;
 exports.suggestGroupOrder = suggestGroupOrder;
+exports.listSuggestions = listSuggestions;
+exports.dismissSuggestion = dismissSuggestion;
 exports.listGroupOrders = listGroupOrders;
 exports.getGroupOrderById = getGroupOrderById;
 exports.cancelGroupOrder = cancelGroupOrder;
@@ -97,13 +99,51 @@ async function createGroupOrder(data, presidentId, societyId) {
 async function suggestGroupOrder(data, userId, societyId) {
     const title = `Deal Suggestion: ${data.productName}`;
     const body = `${data.productCategory}${data.note ? ` — ${data.note}` : ''}`;
-    await (0, notification_service_1.sendSocietyNotification)(societyId, title, body, 'grouporder.suggestion');
-    (0, audit_service_1.log)(userId, societyId, 'grouporder.suggest', societyId, 'GroupOrderSuggestion', {
+    const userRes = await (0, supabase_1.query)('SELECT username, flat_code FROM users WHERE id = $1', [userId]);
+    const resident = userRes.rows[0] || {};
+    const payloadData = {
         productName: data.productName,
         productCategory: data.productCategory,
         note: data.note || '',
-    });
+        suggestedByUserId: userId,
+        suggestedByName: resident.username || 'Resident',
+        suggestedByFlat: resident.flat_code || '',
+    };
+    const presRes = await (0, supabase_1.query)(`SELECT id FROM users WHERE society_id = $1 AND role = 'president' AND is_active = true`, [societyId]);
+    for (const p of presRes.rows) {
+        if (String(p.id) !== String(userId)) {
+            await (0, notification_service_1.sendNotification)(p.id, title, body, 'grouporder.suggestion', null, payloadData);
+        }
+    }
+    (0, audit_service_1.log)(userId, societyId, 'grouporder.suggest', societyId, 'GroupOrderSuggestion', payloadData);
     return { message: 'Suggestion sent to Society President' };
+}
+async function listSuggestions(userId, societyId) {
+    const res = await (0, supabase_1.query)(`SELECT id, title, body, data, created_at
+     FROM notifications
+     WHERE user_id = $1 AND society_id = $2 AND type = 'grouporder.suggestion' AND is_read = false
+     ORDER BY created_at DESC
+     LIMIT 30`, [userId, societyId]);
+    return res.rows.map((row) => {
+        const d = row.data && typeof row.data === 'object' ? row.data : {};
+        const fallbackTitle = String(row.title || '').replace(/^Deal Suggestion:\s*/i, '');
+        const bodyParts = String(row.body || '').split(' — ');
+        return {
+            id: row.id,
+            productName: d.productName || fallbackTitle || 'Suggested Deal',
+            productCategory: d.productCategory || bodyParts[0] || 'GROCERY',
+            note: d.note !== undefined ? d.note : (bodyParts.slice(1).join(' — ') || ''),
+            suggestedByName: d.suggestedByName || 'Resident',
+            suggestedByFlat: d.suggestedByFlat || '',
+            createdAt: row.created_at,
+        };
+    });
+}
+async function dismissSuggestion(suggestionId, userId, societyId) {
+    await (0, supabase_1.query)(`UPDATE notifications
+     SET is_read = true
+     WHERE id = $1 AND user_id = $2 AND society_id = $3 AND type = 'grouporder.suggestion'`, [suggestionId, userId, societyId]);
+    return { message: 'Suggestion dismissed' };
 }
 async function listGroupOrders(societyId, filterQuery, userId) {
     let whereClauses = [`society_id = $1`];

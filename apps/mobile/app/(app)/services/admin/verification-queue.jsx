@@ -150,9 +150,9 @@ export default function ProviderApprovalsScreen() {
                         </View>
                         <View style={styles.filterPillsRow}>
                             {[
-                                { key: 'ALL', label: t('All ({{count}})', { count: queue.length }) },
-                                { key: 'INTERNAL', label: t('Neighbours ({{count}})', { count: neighbourCount }) },
-                                { key: 'EXTERNAL', label: t('External ({{count}})', { count: externalCount }) },
+                                { key: 'ALL', label: `${t('All')} (${queue.length})` },
+                                { key: 'INTERNAL', label: `${t('Neighbours')} (${neighbourCount})` },
+                                { key: 'EXTERNAL', label: `${t('External')} (${externalCount})` },
                             ].map((pill) => {
                                 const active = typeFilter === pill.key;
                                 return (

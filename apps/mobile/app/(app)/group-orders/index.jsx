@@ -3,10 +3,10 @@ import { View, ScrollView, StyleSheet, RefreshControl, TouchableOpacity, TextInp
 import { Text, ActivityIndicator, ProgressBar, Modal, Portal, TextInput, } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useAuthStore } from '../../../src/store/auth';
-import { listGroupOrders, suggestGroupOrder } from '../../../src/services/group-orders';
+import { listGroupOrders, suggestGroupOrder, listSuggestions, dismissSuggestion } from '../../../src/services/group-orders';
 import { getMyProfile } from '../../../src/services/suppliers';
 import { useTranslation } from 'react-i18next';
 import TranslatedText from '../../../src/components/TranslatedText';
@@ -17,7 +17,6 @@ const CATEGORY_FILTERS = [
     { key: 'FRUITS', label: 'Fruits' },
     { key: 'DAIRY', label: 'Dairy' },
     { key: 'HOUSEHOLD', label: 'Household' },
-    { key: 'ELECTRONICS', label: 'Electronics' },
 ];
 
 const STATUS_FILTERS = [
@@ -193,6 +192,7 @@ export default function GroupOrdersListScreen() {
     const { t } = useTranslation();
     const { user } = useAuthStore();
     const role = user?.role;
+    const queryClient = useQueryClient();
     const [activeFilter, setActiveFilter] = useState('ALL');
     const [activeCategory, setActiveCategory] = useState('ALL');
     const [scopeTab, setScopeTab] = useState('ALL');
@@ -230,6 +230,33 @@ export default function GroupOrdersListScreen() {
         queryFn: getMyProfile,
         enabled: role === 'supplier',
     });
+
+    const { data: suggestionsData } = useQuery({
+        queryKey: ['group-order-suggestions'],
+        queryFn: listSuggestions,
+        enabled: role === 'president',
+        refetchInterval: 30_000,
+    });
+    const suggestions = suggestionsData?.suggestions ?? [];
+
+    const dismissMutation = useMutation({
+        mutationFn: (id) => dismissSuggestion(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['group-order-suggestions'] });
+        },
+    });
+
+    const handleLaunchSuggestion = (s) => {
+        dismissMutation.mutate(s.id);
+        router.push({
+            pathname: '/(app)/group-orders/create',
+            params: {
+                productName: s.productName,
+                productCategory: s.productCategory || 'GROCERY',
+                description: s.note || '',
+            },
+        });
+    };
 
     const mySupplierId = supplierProfile?.supplier?._id || supplierProfile?.supplier?.id || '';
     const allOrders = data?.orders ?? [];
@@ -323,6 +350,58 @@ export default function GroupOrdersListScreen() {
                 </View>
               </View>
             </View>
+
+            {role === 'president' && suggestions.length > 0 ? (
+              <View style={styles.suggestionsCard}>
+                <View style={styles.suggestionsHeader}>
+                  <View style={styles.suggestionsTitleRow}>
+                    <MaterialCommunityIcons name="lightbulb-on-outline" size={20} color="#B45309"/>
+                    <Text style={styles.suggestionsTitle}>
+                      {t('Resident Deal Suggestions')} ({suggestions.length})
+                    </Text>
+                  </View>
+                  <Text style={styles.suggestionsSub}>
+                    {t('Launch a bulk demand window from resident requests')}
+                  </Text>
+                </View>
+
+                <View style={{ gap: 10 }}>
+                  {suggestions.map((s) => (
+                    <View key={s.id} style={styles.suggestionRow}>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                          <Text style={styles.suggestionName}>{s.productName}</Text>
+                          <View style={styles.suggestionCatPill}>
+                            <Text style={styles.suggestionCatText}>{s.productCategory}</Text>
+                          </View>
+                        </View>
+                        <Text style={styles.suggestionMeta}>
+                          {t('Suggested by')} {s.suggestedByName}{s.suggestedByFlat ? ` • Flat ${s.suggestedByFlat}` : ''}
+                        </Text>
+                        {s.note ? <Text style={styles.suggestionNote}>{s.note}</Text> : null}
+                      </View>
+                      <View style={styles.suggestionActions}>
+                        <TouchableOpacity
+                          style={styles.launchBtn}
+                          activeOpacity={0.85}
+                          onPress={() => handleLaunchSuggestion(s)}
+                        >
+                          <MaterialCommunityIcons name="rocket-launch-outline" size={14} color="#FFFFFF"/>
+                          <Text style={styles.launchBtnText}>{t('Launch Deal')}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.dismissBtn}
+                          activeOpacity={0.85}
+                          onPress={() => dismissMutation.mutate(s.id)}
+                        >
+                          <Text style={styles.dismissBtnText}>{t('Dismiss')}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
 
             <View style={styles.controlsCard}>
               {role === 'resident' ? (
@@ -564,7 +643,7 @@ export default function GroupOrdersListScreen() {
 
               <Text style={styles.suggestLabel}>{t('Category')}</Text>
               <View style={styles.suggestCatRow}>
-                {['GROCERY', 'FRUITS', 'DAIRY', 'HOUSEHOLD', 'ELECTRONICS'].map((cat) => {
+                {['GROCERY', 'FRUITS', 'DAIRY', 'HOUSEHOLD'].map((cat) => {
                     const active = suggestCategory === cat;
                     return (
                       <TouchableOpacity
@@ -926,4 +1005,56 @@ const styles = StyleSheet.create({
         marginTop: 8,
     },
     retryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+    suggestionsCard: {
+        backgroundColor: '#FFFBEB',
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        gap: 12,
+    },
+    suggestionsHeader: { gap: 2 },
+    suggestionsTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    suggestionsTitle: { fontSize: 16, fontWeight: '800', color: '#92400E' },
+    suggestionsSub: { fontSize: 12, color: '#B45309' },
+    suggestionRow: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 12,
+        padding: 13,
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+    },
+    suggestionName: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+    suggestionCatPill: {
+        backgroundColor: '#EFF6FF',
+        borderRadius: 6,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+    },
+    suggestionCatText: { fontSize: 10, fontWeight: '800', color: '#1D4ED8' },
+    suggestionMeta: { fontSize: 12, color: '#64748B', fontWeight: '600' },
+    suggestionNote: { fontSize: 13, color: '#334155', marginTop: 2 },
+    suggestionActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    launchBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: '#1E3A8A',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 9,
+    },
+    launchBtnText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+    dismissBtn: {
+        backgroundColor: '#F1F5F9',
+        paddingHorizontal: 11,
+        paddingVertical: 8,
+        borderRadius: 9,
+    },
+    dismissBtnText: { fontSize: 12, fontWeight: '700', color: '#475569' },
 });
