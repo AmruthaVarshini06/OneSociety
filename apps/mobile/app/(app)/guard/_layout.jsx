@@ -35,7 +35,6 @@ export default function GuardLayout() {
       <Stack.Screen name="currently-inside" options={{ title: t('Currently Inside') }}/>
       <Stack.Screen name="events" options={{ title: t('Society Events') }}/>
       <Stack.Screen name="handover" options={{ title: t('Shift Handover') }}/>
-      <Stack.Screen name="salary" options={{ title: t('My Salary Records') }}/>
       <Stack.Screen name="deliveries" options={{ title: t('Gate Deliveries') }}/>
     </Stack>);
 }

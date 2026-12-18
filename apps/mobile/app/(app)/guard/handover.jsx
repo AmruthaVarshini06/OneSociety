@@ -1,14 +1,19 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, ActivityIndicator, Alert, RefreshControl } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { recordHandover, getCurrentlyInside, getSecurityGuards } from '../../../src/services/society-help';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { recordHandover, getCurrentlyInside, getSecurityGuards, getHandovers, markHandoverRead } from '../../../src/services/society-help';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleNumber } from '../../../src/i18n/index';
+import { useAuthStore } from '../../../src/store/auth';
+import { getSocket } from '../../../src/services/socket';
+import { formatLocaleNumber, formatLocaleDate, formatLocaleTime } from '../../../src/i18n/index';
 
 export default function ShiftHandoverScreen() {
     const { t, i18n } = useTranslation();
     const router = useRouter();
+    const queryClient = useQueryClient();
+    const user = useAuthStore((s) => s.user);
     const { from } = useLocalSearchParams();
     const backTarget = Array.isArray(from) ? from[0] : from;
     const [notes, setNotes] = useState('');
@@ -19,6 +24,25 @@ export default function ShiftHandoverScreen() {
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [activeInside, setActiveInside] = useState(0);
     const [loading, setLoading] = useState(false);
+    const [inbox, setInbox] = useState([]);
+    const [sent, setSent] = useState([]);
+    const [handoversLoading, setHandoversLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [markingId, setMarkingId] = useState(null);
+
+    const loadHandovers = useCallback(async () => {
+        try {
+            const res = await getHandovers();
+            setInbox(Array.isArray(res.data?.inbox) ? res.data.inbox : []);
+            setSent(Array.isArray(res.data?.sent) ? res.data.sent : []);
+        }
+        catch {
+        }
+        finally {
+            setHandoversLoading(false);
+            setRefreshing(false);
+        }
+    }, []);
 
     useEffect(() => {
         getCurrentlyInside()
@@ -31,7 +55,9 @@ export default function ShiftHandoverScreen() {
 
         getSecurityGuards()
             .then((res) => {
-                setGuards(Array.isArray(res.data) ? res.data : []);
+                const list = Array.isArray(res.data) ? res.data : [];
+                const incomingGuards = list.filter((g) => g.id !== user?.userId);
+                setGuards(incomingGuards);
                 setGuardsError(false);
             })
             .catch(() => {
@@ -41,7 +67,48 @@ export default function ShiftHandoverScreen() {
             .finally(() => {
                 setGuardsLoading(false);
             });
-    }, []);
+    }, [user?.userId]);
+
+    useFocusEffect(useCallback(() => {
+        loadHandovers();
+    }, [loadHandovers]));
+
+    useEffect(() => {
+        let socket;
+        const onIncoming = () => {
+            loadHandovers();
+        };
+        try {
+            socket = getSocket();
+            socket.on('guard:handover:new', onIncoming);
+            socket.on('notification:new', onIncoming);
+        }
+        catch {
+        }
+        return () => {
+            if (socket) {
+                socket.off('guard:handover:new', onIncoming);
+                socket.off('notification:new', onIncoming);
+            }
+        };
+    }, [loadHandovers]);
+
+    const handleMarkRead = async (handoverId) => {
+        try {
+            setMarkingId(handoverId);
+            const res = await markHandoverRead(handoverId);
+            setInbox((prev) => prev.map((item) => (item.id === handoverId ? { ...item, ...res.data, isRead: true } : item)));
+            queryClient.invalidateQueries({ queryKey: ['guard-handovers'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            queryClient.invalidateQueries({ queryKey: ['notifications-badge'] });
+        }
+        catch {
+            Alert.alert(t('Error'), t('Failed to mark handover message as read.'));
+        }
+        finally {
+            setMarkingId(null);
+        }
+    };
 
     const selectedGuard = guards.find((g) => g.id === selectedGuardId) || null;
     const formatGuardName = (g) => {
@@ -61,6 +128,10 @@ export default function ShiftHandoverScreen() {
                 notes: notes.trim(),
                 toGuardId: selectedGuardId || undefined,
             });
+            setNotes('');
+            setSelectedGuardId('');
+            await loadHandovers();
+            queryClient.invalidateQueries({ queryKey: ['guard-handovers'] });
             Alert.alert(
                 t('Handover Completed'),
                 t('Shift handover logged. Carried over {{count}} active people inside count.', {
@@ -86,7 +157,19 @@ export default function ShiftHandoverScreen() {
     };
 
     return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+                setRefreshing(true);
+                loadHandovers();
+            }}
+          />
+        }
+      >
         <Text style={styles.title}>{t('Guard Shift Handover')}</Text>
         <Text style={styles.subtitle}>
           {t('Transfer active gate logs and society custody to incoming shift guard.')}
@@ -200,6 +283,81 @@ export default function ShiftHandoverScreen() {
         <TouchableOpacity style={styles.btn} onPress={handleSubmit} disabled={loading}>
           {loading ? (<ActivityIndicator color="#FFFFFF"/>) : (<Text style={styles.btnText}>{t('Submit Shift Handover')}</Text>)}
         </TouchableOpacity>
+
+        <View style={styles.inboxSection}>
+          <View style={styles.sectionHeaderRow}>
+            <MaterialCommunityIcons name="inbox-arrow-down-outline" size={18} color="#1E3A8A"/>
+            <Text style={styles.sectionHeaderTitle}>{t('Incoming Shift Messages')}</Text>
+          </View>
+          {handoversLoading ? (
+            <View style={styles.statusBox}>
+              <ActivityIndicator size="small" color="#1E3A8A"/>
+              <Text style={styles.statusText}>{t('Loading shift messages...')}</Text>
+            </View>
+          ) : inbox.length === 0 ? (
+            <View style={styles.emptyInboxCard}>
+              <Text style={styles.emptyInboxText}>{t('No shift handover messages received yet.')}</Text>
+            </View>
+          ) : (
+            inbox.map((item) => (
+              <View key={item.id} style={[styles.msgCard, !item.isRead && styles.msgCardUnread]}>
+                <View style={styles.msgTopRow}>
+                  <Text style={styles.msgSender}>{item.fromGuardName}</Text>
+                  <View style={[styles.msgStatusBadge, !item.isRead ? styles.msgUnreadBadge : styles.msgReadBadge]}>
+                    <Text style={[styles.msgStatusText, !item.isRead ? styles.msgUnreadText : styles.msgReadText]}>
+                      {!item.isRead ? t('New') : t('Read')}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.msgMeta}>
+                  {formatLocaleDate(item.createdAt || item.handoverTime, { month: 'short', day: 'numeric' }, i18n.language)} •{' '}
+                  {formatLocaleTime(item.createdAt || item.handoverTime, { hour: '2-digit', minute: '2-digit' }, i18n.language)} •{' '}
+                  {t('{{count}} inside', { count: formatLocaleNumber(item.activeInsideCount || 0, i18n.language) })}
+                </Text>
+                <Text style={styles.msgNotes}>{item.notes}</Text>
+                {!item.isRead ? (
+                  <TouchableOpacity
+                    style={styles.ackBtn}
+                    disabled={markingId === item.id}
+                    onPress={() => handleMarkRead(item.id)}
+                  >
+                    <MaterialCommunityIcons name="check-circle-outline" size={16} color="#1E3A8A"/>
+                    <Text style={styles.ackBtnText}>
+                      {markingId === item.id ? t('Updating...') : t('Mark as Read')}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ))
+          )}
+        </View>
+
+        {sent.length > 0 ? (
+          <View style={styles.inboxSection}>
+            <View style={styles.sectionHeaderRow}>
+              <MaterialCommunityIcons name="send-check-outline" size={18} color="#475569"/>
+              <Text style={[styles.sectionHeaderTitle, { color: '#334155' }]}>{t('Sent Handovers')}</Text>
+            </View>
+            {sent.map((item) => (
+              <View key={item.id} style={styles.msgCard}>
+                <View style={styles.msgTopRow}>
+                  <Text style={styles.msgSender}>{`${t('To:')} ${item.toGuardName || t('Next Shift')}`}</Text>
+                  <View style={[styles.msgStatusBadge, item.isRead ? styles.msgReadBadge : styles.msgPendingBadge]}>
+                    <Text style={[styles.msgStatusText, item.isRead ? styles.msgReadText : styles.msgPendingText]}>
+                      {item.isRead ? t('Read') : t('Delivered')}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.msgMeta}>
+                  {formatLocaleDate(item.createdAt || item.handoverTime, { month: 'short', day: 'numeric' }, i18n.language)} •{' '}
+                  {formatLocaleTime(item.createdAt || item.handoverTime, { hour: '2-digit', minute: '2-digit' }, i18n.language)} •{' '}
+                  {t('{{count}} inside', { count: formatLocaleNumber(item.activeInsideCount || 0, i18n.language) })}
+                </Text>
+                <Text style={styles.msgNotes}>{item.notes}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
     );
 }
@@ -336,4 +494,109 @@ const styles = StyleSheet.create({
         marginTop: 10,
     },
     btnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
+    inboxSection: {
+        marginTop: 24,
+    },
+    sectionHeaderRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 10,
+    },
+    sectionHeaderTitle: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: '#1E3A8A',
+    },
+    emptyInboxCard: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 14,
+    },
+    emptyInboxText: {
+        fontSize: 13.5,
+        color: '#64748B',
+    },
+    msgCard: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 14,
+        marginBottom: 10,
+    },
+    msgCardUnread: {
+        borderColor: '#3B82F6',
+        backgroundColor: '#EFF6FF',
+    },
+    msgTopRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 8,
+    },
+    msgSender: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#0F172A',
+        flex: 1,
+    },
+    msgStatusBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 999,
+    },
+    msgUnreadBadge: {
+        backgroundColor: '#1D4ED8',
+    },
+    msgReadBadge: {
+        backgroundColor: '#DCFCE7',
+    },
+    msgPendingBadge: {
+        backgroundColor: '#FEF3C7',
+    },
+    msgStatusText: {
+        fontSize: 11,
+        fontWeight: '800',
+    },
+    msgUnreadText: {
+        color: '#FFFFFF',
+    },
+    msgReadText: {
+        color: '#166534',
+    },
+    msgPendingText: {
+        color: '#92400E',
+    },
+    msgMeta: {
+        fontSize: 12,
+        color: '#64748B',
+        marginTop: 4,
+    },
+    msgNotes: {
+        fontSize: 14,
+        color: '#1E293B',
+        marginTop: 8,
+        lineHeight: 20,
+    },
+    ackBtn: {
+        marginTop: 10,
+        alignSelf: 'flex-start',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#93C5FD',
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+    },
+    ackBtnText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#1E3A8A',
+    },
 });

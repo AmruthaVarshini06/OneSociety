@@ -16,6 +16,8 @@ exports.logManualVisitorHandler = logManualVisitorHandler;
 exports.markManualVisitorExitHandler = markManualVisitorExitHandler;
 exports.getCurrentlyInsideHandler = getCurrentlyInsideHandler;
 exports.recordHandoverHandler = recordHandoverHandler;
+exports.getHandoversHandler = getHandoversHandler;
+exports.markHandoverReadHandler = markHandoverReadHandler;
 const supabase_1 = require("../../../config/supabase");
 const gate_pass_service_1 = require("../services/gate-pass.service");
 const manual_visitor_service_1 = require("../services/manual-visitor.service");
@@ -333,13 +335,38 @@ async function recordHandoverHandler(req, res) {
     try {
         const user = req.user;
         const { notes, toGuardId } = req.body;
+        if (!notes || !String(notes).trim()) {
+            res.status(400).json({ error: 'Handover notes are required.' });
+            return;
+        }
         const handover = await (0, manual_visitor_service_1.recordShiftHandover)(user.societyId, user.userId, {
-            notes: notes || 'Shift handover completed.',
+            notes: String(notes).trim(),
             toGuardId,
         });
         res.status(201).json(handover);
     }
     catch (err) {
-        res.status(500).json({ error: err.message || 'Failed to record shift handover.' });
+        res.status(400).json({ error: err.message || 'Failed to record shift handover.' });
+    }
+}
+async function getHandoversHandler(req, res) {
+    try {
+        const user = req.user;
+        const data = await (0, manual_visitor_service_1.getShiftHandovers)(user.societyId, user.userId, user.role);
+        res.json(data);
+    }
+    catch (err) {
+        res.status(500).json({ error: err.message || 'Failed to load shift handovers.' });
+    }
+}
+async function markHandoverReadHandler(req, res) {
+    try {
+        const user = req.user;
+        const { handoverId } = req.params;
+        const updated = await (0, manual_visitor_service_1.markShiftHandoverRead)(handoverId, user.societyId, user.userId);
+        res.json(updated);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to mark handover as read.' });
     }
 }

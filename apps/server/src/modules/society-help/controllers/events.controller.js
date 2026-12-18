@@ -13,7 +13,7 @@ async function createEventHandler(req, res) {
             res.status(400).json({ error: 'title, eventType, startDate, and endDate are required.' });
             return;
         }
-        const uRes = await (0, supabase_1.query)(`SELECT u.*, f.flat_number, b.name as block_name 
+        const uRes = await (0, supabase_1.query)(`SELECT u.*, COALESCE(f.flat_number, f.number) as flat_number, b.name as block_name 
        FROM users u
        LEFT JOIN flats f ON u.flat_id = f.id
        LEFT JOIN blocks b ON f.block_id = b.id

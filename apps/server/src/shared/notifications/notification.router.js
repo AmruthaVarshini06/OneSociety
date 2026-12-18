@@ -41,4 +41,6 @@ router.use(auth_1.authenticate);
 router.get('/', ctrl.getNotifications);
 router.patch('/read-all', ctrl.markAllAsRead);
 router.patch('/:id/read', ctrl.markAsRead);
+router.delete('/', ctrl.clearAll);
+router.delete('/:id', ctrl.deleteOne);
 exports.default = router;

@@ -110,7 +110,9 @@ export default function EventsIndexScreen() {
                 <View style={styles.statItem}>
                   <MaterialCommunityIcons name="account-group" size={16} color="#1E3A8A"/>
                   <Text style={styles.statText}>
-                    {t('Visitors: {{entered}} entered / ~{{est}} exp', { entered: ev.guestsEnteredCount || 0, est: ev.estimatedVisitors })}
+                    {ev.estimatedVisitors != null
+                      ? t('Visitors: {{entered}} entered / ~{{est}} exp', { entered: ev.guestsEnteredCount || 0, est: ev.estimatedVisitors })
+                      : t('Visitors: {{entered}} entered', { entered: ev.guestsEnteredCount || 0 })}
                   </Text>
                 </View>
                 {ev.expectedVehicles ? (<View style={styles.statItem}>

@@ -6,13 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { getNotifications, markNotificationRead, markAllNotificationsRead, } from '../../src/services/notifications';
+import { getNotifications, markNotificationRead, markAllNotificationsRead, deleteNotification, clearAllNotifications, } from '../../src/services/notifications';
 import { resolveNotificationRoute } from '../../src/services/pushNotifications';
+import { useAuthStore } from '../../src/store/auth';
 import TranslatedText from '../../src/components/TranslatedText';
 import { ModuleHeader } from '../../src/components/ModuleHeader';
 
 const CATEGORY_FILTERS = [
     { key: 'ALL', label: 'All Topics' },
+    { key: 'SECURITY', label: 'Security' },
     { key: 'COMPLAINTS', label: 'Complaints' },
     { key: 'PAYMENTS', label: 'Payments' },
     { key: 'SERVICES', label: 'Services' },
@@ -71,6 +73,9 @@ function getNotifMeta(notif) {
     if (type.includes('RENTAL') || type.includes('BOOKING') || type.includes('EXTENSION') || text.includes('rental')) {
         return { category: 'RENTALS', icon: 'swap-horizontal-circle-outline', color: '#16A34A', bg: '#DCFCE7', cta: 'View Rental' };
     }
+    if (type.includes('SHIFT_HANDOVER') || type.includes('HANDOVER') || type.includes('EMERGENCY') || title.includes('shift handover')) {
+        return { category: 'SECURITY', icon: 'shield-account-outline', color: '#1E3A8A', bg: '#DBEAFE', cta: 'View Handover' };
+    }
     if (type.includes('DELIVERY') || type.includes('PASS') || type.includes('GATE') || text.includes('group') || text.includes('mango') || text.includes('qr pass')) {
         return { category: 'GROUP_BUY', icon: 'package-variant-closed', color: '#1D4ED8', bg: '#DBEAFE', cta: 'View Group Order' };
     }
@@ -81,11 +86,12 @@ export default function NotificationsScreen() {
     const { t } = useTranslation();
     const router = useRouter();
     const queryClient = useQueryClient();
+    const user = useAuthStore((s) => s.user);
     const [filterUnreadOnly, setFilterUnreadOnly] = useState(false);
     const [activeCategory, setActiveCategory] = useState('ALL');
 
     const { data, isLoading, isError, refetch, isFetching } = useQuery({
-        queryKey: ['notifications', filterUnreadOnly],
+        queryKey: ['notifications', user?.userId, filterUnreadOnly],
         queryFn: () => getNotifications({ isRead: filterUnreadOnly ? false : undefined }),
     });
 
@@ -120,6 +126,16 @@ export default function NotificationsScreen() {
 
     const markAllReadMutation = useMutation({
         mutationFn: () => markAllNotificationsRead(),
+        onSuccess: invalidateAll,
+    });
+
+    const deleteNotifMutation = useMutation({
+        mutationFn: (id) => deleteNotification(id),
+        onSuccess: invalidateAll,
+    });
+
+    const clearAllMutation = useMutation({
+        mutationFn: () => clearAllNotifications(),
         onSuccess: invalidateAll,
     });
 
@@ -159,16 +175,28 @@ export default function NotificationsScreen() {
                     {t('Updates on maintenance dues, complaints, rentals, and group orders')}
                   </Text>
                 </View>
-                {unreadCount > 0 && (
-                  <TouchableOpacity
-                    style={styles.markAllBtn}
-                    disabled={markAllReadMutation.isPending}
-                    onPress={() => markAllReadMutation.mutate()}
-                  >
-                    <MaterialCommunityIcons name="check-all" size={16} color="#1E3A8A"/>
-                    <Text style={styles.markAllText}>{t('notifications.markAllRead')}</Text>
-                  </TouchableOpacity>
-                )}
+                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                  {unreadCount > 0 && (
+                    <TouchableOpacity
+                      style={styles.markAllBtn}
+                      disabled={markAllReadMutation.isPending}
+                      onPress={() => markAllReadMutation.mutate()}
+                    >
+                      <MaterialCommunityIcons name="check-all" size={16} color="#1E3A8A"/>
+                      <Text style={styles.markAllText}>{t('notifications.markAllRead')}</Text>
+                    </TouchableOpacity>
+                  )}
+                  {notifications.length > 0 && (
+                    <TouchableOpacity
+                      style={[styles.markAllBtn, { backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }]}
+                      disabled={clearAllMutation.isPending}
+                      onPress={() => clearAllMutation.mutate()}
+                    >
+                      <MaterialCommunityIcons name="trash-can-outline" size={15} color="#FFFFFF"/>
+                      <Text style={[styles.markAllText, { color: '#FFFFFF' }]}>{t('Clear All')}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             </View>
 
@@ -287,18 +315,32 @@ export default function NotificationsScreen() {
                                   </View>
                                 ) : <View />}
 
-                                {!notif.isRead && notifId && (
-                                  <TouchableOpacity
-                                    style={styles.inlineReadBtn}
-                                    onPress={(e) => {
-                                        e?.stopPropagation?.();
-                                        markReadMutation.mutate(notifId);
-                                    }}
-                                  >
-                                    <MaterialCommunityIcons name="check" size={14} color="#1E40AF"/>
-                                    <Text style={styles.inlineReadText}>{t('Mark read')}</Text>
-                                  </TouchableOpacity>
-                                )}
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                  {!notif.isRead && notifId && (
+                                    <TouchableOpacity
+                                      style={styles.inlineReadBtn}
+                                      onPress={(e) => {
+                                          e?.stopPropagation?.();
+                                          markReadMutation.mutate(notifId);
+                                      }}
+                                    >
+                                      <MaterialCommunityIcons name="check" size={14} color="#1E40AF"/>
+                                      <Text style={styles.inlineReadText}>{t('Mark read')}</Text>
+                                    </TouchableOpacity>
+                                  )}
+                                  {notifId && (
+                                    <TouchableOpacity
+                                      style={[styles.inlineReadBtn, { backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1 }]}
+                                      onPress={(e) => {
+                                          e?.stopPropagation?.();
+                                          deleteNotifMutation.mutate(notifId);
+                                      }}
+                                    >
+                                      <MaterialCommunityIcons name="close" size={14} color="#DC2626"/>
+                                      <Text style={[styles.inlineReadText, { color: '#DC2626' }]}>{t('Clear')}</Text>
+                                    </TouchableOpacity>
+                                  )}
+                                </View>
                               </View>
                             </View>
                           </TouchableOpacity>

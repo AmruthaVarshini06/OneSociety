@@ -37,6 +37,7 @@ const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const supabase_1 = require("../../../config/supabase");
 const providerSvc = __importStar(require("../providers/provider.service"));
+const complaintSvc = __importStar(require("../complaints/service-complaint.service"));
 const router = (0, express_1.Router)();
 function presidentOnly(req, res, next) {
     if (req.user?.role !== 'president')
@@ -156,12 +157,7 @@ router.post('/external-accounts/:id/convert-permanent', auth_1.authenticate, pre
     res.json(updated);
 });
 router.get('/complaints', auth_1.authenticate, presidentOnly, async (req, res) => {
-    const result = await (0, supabase_1.query)(`SELECT sc.*, u.username as filed_by_username, sp.name as provider_name
-     FROM service_complaints sc
-     LEFT JOIN users u ON u.id = sc.filed_by
-     LEFT JOIN service_providers sp ON sp.id = sc.against_provider_id
-     WHERE sc.society_id = $1
-     ORDER BY sc.created_at DESC`, [req.user.societyId]);
-    res.json(result.rows);
+    const complaints = await complaintSvc.getAllComplaints(req.user.societyId, req.query.status);
+    res.json(complaints);
 });
 exports.default = router;

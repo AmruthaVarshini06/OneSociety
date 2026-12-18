@@ -56,56 +56,18 @@ export default function PresidentHomeScreen() {
     const flatLabel = user?.flatNumber || 'A-101';
     const societyLabel = user?.societyName || 'Green Valley Apartments';
 
-    const quickActions = [
-        {
-            label: t('Ledger'),
-            icon: 'wallet-outline',
-            color: '#4F46E5',
-            bg: '#EEF2FF',
-            onPress: () => router.push('/(app)/society-help/admin/maintenance-control'),
-        },
-        {
-            label: t('Complaints'),
-            icon: 'alert-decagram-outline',
-            color: '#D97706',
-            bg: '#FFFBEB',
-            onPress: () => router.push('/(app)/complaints/admin'),
-        },
-        {
-            label: t('Providers'),
-            icon: 'account-check-outline',
-            color: '#0284C7',
-            bg: '#E0F2FE',
-            onPress: () => router.push('/(app)/services/admin/verification-queue'),
-        },
-        {
-            label: pendingResidents > 0 ? t('Residents ({{count}})', { count: pendingResidents }) : t('Residents'),
-            icon: 'account-plus-outline',
-            color: '#15803D',
-            bg: '#DCFCE7',
-            onPress: () => router.push('/(app)/society-help/admin/resident-approvals'),
-        },
-        {
-            label: t('Open Deal'),
-            icon: 'cart-plus',
-            color: '#1D4ED8',
-            bg: '#EFF6FF',
-            onPress: () => router.push('/(app)/group-orders/create'),
-        },
-    ];
-
     const adminModules = [
         {
             title: t('Resident Approvals'),
             category: t('MEMBER ACCESS'),
             subtitle: pendingResidents > 0
-                ? t('{{count}} pending resident signup request(s) awaiting your approval.', { count: pendingResidents })
+                ? `${pendingResidents} ${t('pending resident signup request(s) awaiting your approval.')}`
                 : t('Review resident signup requests, inspect flat/contact details, and approve or reject access.'),
             icon: 'account-check',
             iconBg: '#DCFCE7',
             accent: '#15803D',
             primaryAction: {
-                label: pendingResidents > 0 ? t('Review Pending ({{count}})', { count: pendingResidents }) : t('Resident Approvals'),
+                label: pendingResidents > 0 ? `${t('Review Pending')} (${pendingResidents})` : t('Resident Approvals'),
                 onPress: () => router.push('/(app)/society-help/admin/resident-approvals'),
             },
         },
@@ -155,22 +117,6 @@ export default function PresidentHomeScreen() {
             secondaryAction: {
                 label: t('Provider Approvals'),
                 onPress: () => router.push('/(app)/services/admin/verification-queue'),
-            },
-        },
-        {
-            title: t('Share & Rent Oversight'),
-            category: t('NEIGHBOURHOOD SHARING'),
-            subtitle: t('Review contested item prices · Monitor safe escrow security deposits · Mediate item damage claims'),
-            icon: 'swap-horizontal-bold',
-            iconBg: '#F0FDF4',
-            accent: '#16A34A',
-            primaryAction: {
-                label: t('Price Appeals Queue'),
-                onPress: () => router.push('/(app)/rentals/admin/reviews'),
-            },
-            secondaryAction: {
-                label: t('Dispute Settlement'),
-                onPress: () => router.push('/(app)/rentals/admin/disputes'),
             },
         },
         {
@@ -240,20 +186,6 @@ export default function PresidentHomeScreen() {
                     <Text style={styles.kpiValue}>₹{balanceRupees.toLocaleString('en-IN')}</Text>
                   </View>
                 </View>
-              </View>
-            </View>
-
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>{t('QUICK ACCESS')}</Text>
-              <View style={styles.quickGrid}>
-                {quickActions.map((qa) => (
-                  <TouchableOpacity key={qa.label} style={styles.quickTile} onPress={qa.onPress}>
-                    <View style={[styles.quickIconBox, { backgroundColor: qa.bg }]}>
-                      <MaterialCommunityIcons name={qa.icon} size={22} color={qa.color}/>
-                    </View>
-                    <Text style={styles.quickLabel} numberOfLines={1}>{qa.label}</Text>
-                  </TouchableOpacity>
-                ))}
               </View>
             </View>
 

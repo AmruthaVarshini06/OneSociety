@@ -68,6 +68,10 @@ export default function MaintenanceAccountsScreen() {
     const filteredEntries = (data?.entries || []).filter((e) => {
         if (filterType === 'ALL')
             return true;
+        if (filterType === 'SALARY') {
+            const text = `${e.category || ''} ${e.description || ''} ${e.paidTo || ''}`.toLowerCase();
+            return e.entryType === 'EXPENSE' && (text.includes('salary') || text.includes('watchman') || text.includes('guard') || text.includes('security'));
+        }
         return e.entryType === filterType;
     });
     const formatShortRupees = (val) => {
@@ -89,6 +93,19 @@ export default function MaintenanceAccountsScreen() {
         }
         return str;
     };
+    const parseMonthTimestamp = (raw) => {
+        if (!raw)
+            return 0;
+        const str = String(raw).trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})/);
+        if (isoMatch)
+            return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, 1).getTime();
+        const parsed = Date.parse(`1 ${str}`);
+        return Number.isNaN(parsed) ? 0 : parsed;
+    };
+    const sortedMonthlyChartData = [...(data?.monthlyChartData || [])].sort(
+        (a, b) => parseMonthTimestamp(a.month) - parseMonthTimestamp(b.month)
+    );
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
                 setRefreshing(true);
                 loadData();
@@ -127,7 +144,7 @@ export default function MaintenanceAccountsScreen() {
       </View>
 
       
-      {data?.monthlyChartData && data.monthlyChartData.length > 0 ? (<View style={styles.chartCard}>
+      {sortedMonthlyChartData.length > 0 ? (<View style={styles.chartCard}>
           <View style={styles.chartHeaderRow}>
             <Text style={styles.chartTitle}>{t('Monthly Collections vs Expenses')}</Text>
             <View style={styles.chartLegend}>
@@ -142,7 +159,7 @@ export default function MaintenanceAccountsScreen() {
             </View>
           </View>
           <View style={styles.chartRow}>
-            {data.monthlyChartData.map((m) => {
+            {sortedMonthlyChartData.map((m) => {
                 const maxVal = Math.max(m.incomeRs, m.expenseRs, 10000);
                 const incHeight = Math.max(16, (m.incomeRs / maxVal) * 84);
                 const expHeight = Math.max(16, (m.expenseRs / maxVal) * 84);
@@ -164,35 +181,12 @@ export default function MaintenanceAccountsScreen() {
         </View>) : null}
 
       
-      {data?.categorySpending && data.categorySpending.length > 0 ? (<View style={styles.categoryCard}>
-          <Text style={styles.chartTitle}>{t('Category Spending vs Budget')}</Text>
-          {data.categorySpending.map((cat) => (<View key={cat.category} style={styles.catRow}>
-              <View style={styles.catHeader}>
-                <Text style={styles.catName}>{translateIfKnown(`expenseCategory.${cat.category}`, cat.category)}</Text>
-                <Text style={styles.catAmount}>₹{formatLocaleNumber(cat.amountRs)}</Text>
-              </View>
-              <View style={styles.progressTrack}>
-                <View style={[
-                    styles.progressBar,
-                    {
-                        width: `${Math.min(100, cat.sharePercent)}%`,
-                        backgroundColor: cat.amountRs > cat.budgetRs && cat.budgetRs > 0 ? '#DC2626' : '#1E3A8A',
-                    },
-                ]}/>
-              </View>
-              <Text style={styles.catMeta}>
-                {t('{{percent}}% of total expenses • Budget: ₹{{budget}}/mo', { percent: cat.sharePercent, budget: formatLocaleNumber(cat.budgetRs) })}
-              </Text>
-            </View>))}
-        </View>) : null}
-
-      
       <View style={styles.ledgerHeader}>
         <Text style={styles.chartTitle}>{t('Transparent Transaction Ledger')}</Text>
         <View style={styles.filterTabs}>
-          {['ALL', 'EXPENSE', 'INCOME'].map((tab) => (<TouchableOpacity key={tab} style={[styles.fTab, filterType === tab && styles.fTabActive]} onPress={() => setFilterType(tab)}>
+          {['ALL', 'EXPENSE', 'INCOME', 'SALARY'].map((tab) => (<TouchableOpacity key={tab} style={[styles.fTab, filterType === tab && styles.fTabActive]} onPress={() => setFilterType(tab)}>
               <Text style={[styles.fTabText, filterType === tab && styles.fTabTextActive]}>
-                {tab === 'INCOME' ? t('Dues Collected') : t(tab)}
+                {tab === 'INCOME' ? t('Dues Collected') : tab === 'SALARY' ? t('Salary') : t(tab)}
               </Text>
             </TouchableOpacity>))}
         </View>

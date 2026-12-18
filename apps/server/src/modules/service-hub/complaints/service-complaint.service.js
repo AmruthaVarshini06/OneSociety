@@ -5,6 +5,28 @@ exports.getAllComplaints = getAllComplaints;
 exports.resolveComplaint = resolveComplaint;
 const supabase_1 = require("../../../config/supabase");
 const notification_service_1 = require("../../../shared/notifications/notification.service");
+let tableEnsured = false;
+async function ensureServiceComplaintsTable() {
+    if (tableEnsured)
+        return;
+    await (0, supabase_1.query)(`CREATE TABLE IF NOT EXISTS service_complaints (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        society_id UUID NOT NULL,
+        filed_by UUID NOT NULL,
+        against_provider_id UUID NOT NULL,
+        against_provider_user_id UUID,
+        request_id UUID,
+        agreement_id UUID,
+        category TEXT NOT NULL,
+        description TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        resolution_notes TEXT,
+        resolved_by UUID,
+        resolved_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+    )`);
+    tableEnsured = true;
+}
 function mapComplaint(row) {
     return {
         id: row.id,
@@ -25,6 +47,7 @@ function mapComplaint(row) {
     };
 }
 async function fileComplaint(seekerId, societyId, providerProfileId, category, description, requestId, agreementId) {
+    await ensureServiceComplaintsTable();
     const provRes = await (0, supabase_1.query)('SELECT * FROM service_providers WHERE id = $1', [providerProfileId]);
     const profile = provRes.rows[0];
     if (!profile)
@@ -52,6 +75,7 @@ async function fileComplaint(seekerId, societyId, providerProfileId, category, d
     return mapComplaint(complaint);
 }
 async function getAllComplaints(societyId, status) {
+    await ensureServiceComplaintsTable();
     let sql = `
     SELECT sc.*, u.username as filed_by_username, sp.name as provider_name
     FROM service_complaints sc
@@ -69,6 +93,7 @@ async function getAllComplaints(societyId, status) {
     return res.rows.map(mapComplaint);
 }
 async function resolveComplaint(complaintId, presidentId, notes, status) {
+    await ensureServiceComplaintsTable();
     const res = await (0, supabase_1.query)(`UPDATE service_complaints
      SET status = $1, resolution_notes = $2, resolved_by = $3, resolved_at = NOW()
      WHERE id = $4

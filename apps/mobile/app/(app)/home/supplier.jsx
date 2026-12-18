@@ -179,7 +179,25 @@ export default function SupplierHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: 'transparent' },
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    topHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: '#FFFFFF',
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#E2E8F0',
+    },
+    backBtn: {
+        padding: 4,
+    },
+    topHeaderTitle: {
+        fontSize: 17,
+        fontWeight: '700',
+        color: '#0F172A',
+    },
     scroll: { flexGrow: 1, padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
 

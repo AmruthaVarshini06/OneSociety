@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS escrow_entries (
     owner_id UUID REFERENCES users(id) ON DELETE SET NULL,
     type VARCHAR(30) NOT NULL, -- HOLD, RELEASE, REFUND, DEDUCT
     amount_paise BIGINT NOT NULL,
-    purpose VARCHAR(50) NOT NULL,
+    purpose VARCHAR(255) NOT NULL,
     reference_id UUID,
     idempotency_key VARCHAR(255) UNIQUE NOT NULL,
     status VARCHAR(30) DEFAULT 'CONFIRMED',
@@ -429,6 +429,21 @@ CREATE TABLE IF NOT EXISTS emergency_alerts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS shift_handovers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    society_id UUID REFERENCES societies(id) ON DELETE CASCADE,
+    from_guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    from_guard_name VARCHAR(255) NOT NULL,
+    to_guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    to_guard_name VARCHAR(255) NOT NULL,
+    notes TEXT NOT NULL,
+    active_inside_count INTEGER DEFAULT 0,
+    is_read BOOLEAN DEFAULT FALSE,
+    read_at TIMESTAMP WITH TIME ZONE,
+    acknowledged_by_guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_users_society_role ON users(society_id, role);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_one_president_per_society ON users(society_id) WHERE role = 'president' AND is_active = TRUE;
@@ -437,3 +452,4 @@ CREATE INDEX IF NOT EXISTS idx_qr_passes_code ON qr_passes(pass_code);
 CREATE INDEX IF NOT EXISTS idx_gate_events_scanned ON gate_events(scanned_at DESC);
 CREATE INDEX IF NOT EXISTS idx_maintenance_ledger_date ON maintenance_ledgers(transaction_date DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, is_read);
+CREATE INDEX IF NOT EXISTS idx_shift_handovers_society_created ON shift_handovers(society_id, created_at DESC);

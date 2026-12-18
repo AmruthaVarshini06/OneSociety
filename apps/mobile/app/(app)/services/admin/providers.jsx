@@ -1,36 +1,24 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Alert, RefreshControl, Modal } from 'react-native';
-import { Card, Text, Button, Chip, Divider, ActivityIndicator, Avatar, Searchbar, TextInput, SegmentedButtons } from 'react-native-paper';
+import { StyleSheet, ScrollView, View, Alert, RefreshControl, TouchableOpacity, TextInput, Platform } from 'react-native';
+import { Text, ActivityIndicator } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-    getAllAdminProviders,
-    updateAdminProvider,
-    verifyAdminProvider,
-    setAdminProviderActive,
-    removeAdminProvider,
-} from '../../../../src/services/service-hub-admin';
-import { getDocuments } from '../../../../src/services/service-hub-providers';
+import { getAllAdminProviders, convertExternalToPermanent } from '../../../../src/services/service-hub-admin';
+import { reviewProvider } from '../../../../src/services/service-hub-providers';
 import { useTranslation } from 'react-i18next';
+
+const formatCategorySlug = (slug) => {
+    const raw = String(slug || 'General').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+    return raw.replace(/\b\w/g, (ch) => ch.toUpperCase());
+};
+
 export default function AdminAllProvidersScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
-    const [categoryTab, setCategoryTab] = useState('MAID');
-    const [verifyFilter, setVerifyFilter] = useState('ALL');
-    const [search, setSearch] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [activeFilter, setActiveFilter] = useState('ALL');
 
-    const [detailProvider, setDetailProvider] = useState(null);
-    const [detailDocs, setDetailDocs] = useState([]);
-    const [rejectReason, setRejectReason] = useState('');
-
-    const [editProvider, setEditProvider] = useState(null);
-    const [editName, setEditName] = useState('');
-    const [editPhone, setEditPhone] = useState('');
-    const [editAddress, setEditAddress] = useState('');
-    const [editExp, setEditExp] = useState('');
-    const [editAvail, setEditAvail] = useState('');
-    const [editHours, setEditHours] = useState('');
-
-    const { data: providers = [], isLoading, refetch } = useQuery({
+    const { data: providers = [], isLoading, isRefetching, refetch } = useQuery({
         queryKey: ['admin-all-providers'],
         queryFn: async () => {
             const res = await getAllAdminProviders();
@@ -38,287 +26,495 @@ export default function AdminAllProvidersScreen() {
         },
     });
 
-    const toggleActiveMutation = useMutation({
-        mutationFn: async ({ id, isActive }) => setAdminProviderActive(id, isActive),
+    const convertMutation = useMutation({
+        mutationFn: async (profileId) => {
+            return convertExternalToPermanent(profileId);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
+            Alert.alert(
+                t('Converted to Permanent'),
+                t('Account converted to PERMANENT. As per society rules, this action is IRREVERSIBLE and can never be changed back to temporary.')
+            );
+        },
+        onError: (err) => {
+            Alert.alert(t('Conversion Error'), err.response?.data?.message || err.message);
+        },
+    });
+
+    const suspendMutation = useMutation({
+        mutationFn: async ({ profileId, action }) => {
+            return reviewProvider(profileId, { decision: action, notes: `President action: ${action}` });
+        },
         onSuccess: (_, vars) => {
             queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            Alert.alert(t('Updated'), vars.isActive ? t('Provider activated.') : t('Provider deactivated and login disabled.'));
+            Alert.alert(
+                t('Updated'),
+                vars.action === 'SUSPEND' ? t('Provider account has been suspended.') : t('Provider account has been reactivated.')
+            );
         },
-        onError: (err) => Alert.alert(t('Error'), err.response?.data?.message || err.message),
     });
 
-    const removeMutation = useMutation({
-        mutationFn: async (id) => removeAdminProvider(id),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            Alert.alert(t('Removed'), t('Provider removed from listings and login revoked. Historical records preserved.'));
-        },
-        onError: (err) => Alert.alert(t('Error'), err.response?.data?.message || err.message),
-    });
-
-    const verifyMutation = useMutation({
-        mutationFn: async ({ id, status, reason }) => verifyAdminProvider(id, status, reason),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            setDetailProvider(null);
-            setRejectReason('');
-            Alert.alert(t('Verification Updated'), t('Provider verification status updated.'));
-        },
-        onError: (err) => Alert.alert(t('Error'), err.response?.data?.message || err.message),
-    });
-
-    const editMutation = useMutation({
-        mutationFn: async () => updateAdminProvider(editProvider.id, {
-            name: editName.trim(),
-            phone: editPhone.trim(),
-            address: editAddress.trim(),
-            experienceYears: parseInt(editExp, 10) || 0,
-            availability: editAvail.trim(),
-            workingHours: editHours.trim(),
-        }),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            setEditProvider(null);
-            Alert.alert(t('Saved'), t('Provider details updated.'));
-        },
-        onError: (err) => Alert.alert(t('Error'), err.response?.data?.message || err.message),
-    });
-
-    const openDetails = async (p) => {
-        setDetailProvider(p);
-        setRejectReason('');
-        try {
-            const res = await getDocuments(p.id);
-            setDetailDocs(Array.isArray(res.data) ? res.data : []);
+    const handleConvert = (p) => {
+        const pid = p._id || p.id;
+        const msg = t(
+            'Converting {{name}} to PERMANENT is a permanent, one-way change. Once converted, this account can NEVER become TEMPORARY again. Do you want to proceed?',
+            { name: p.name }
+        );
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            if (window.confirm(msg)) {
+                convertMutation.mutate(pid);
+            }
+            return;
         }
-        catch {
-            setDetailDocs([]);
-        }
+        Alert.alert(t('ONE-WAY CONVERSION RULE'), msg, [
+            { text: t('Cancel'), style: 'cancel' },
+            { text: t('Confirm Permanent Conversion'), style: 'destructive', onPress: () => convertMutation.mutate(pid) },
+        ]);
     };
 
-    const openEdit = (p) => {
-        setEditProvider(p);
-        setEditName(p.name || '');
-        setEditPhone(p.phone || '');
-        setEditAddress(p.address || '');
-        setEditExp(String(p.experienceYears ?? 0));
-        setEditAvail(p.availability || 'Mon - Sat');
-        setEditHours(p.workingHours || '08:00 - 18:00');
-    };
+    const verifiedCount = providers.filter((p) => p.status === 'VERIFIED').length;
+    const temporaryCount = providers.filter((p) => p.accountType === 'TEMPORARY').length;
+    const suspendedCount = providers.filter((p) => p.status === 'SUSPENDED').length;
 
-    const totalMaids = providers.filter((p) => p.category === 'MAID').length;
-    const totalTutors = providers.filter((p) => p.category === 'TUTOR').length;
-    const verifiedCount = providers.filter((p) => p.verificationStatus === 'VERIFIED').length;
-    const pendingCount = providers.filter((p) => p.verificationStatus === 'PENDING').length;
-    const activeCount = providers.filter((p) => p.isActive).length;
+    const filteredProviders = providers.filter((p) => {
+        if (activeFilter === 'VERIFIED' && p.status !== 'VERIFIED') return false;
+        if (activeFilter === 'NEIGHBOUR' && p.providerType !== 'INTERNAL') return false;
+        if (activeFilter === 'EXTERNAL' && p.providerType === 'INTERNAL') return false;
+        if (activeFilter === 'TEMPORARY' && p.accountType !== 'TEMPORARY') return false;
+        if (activeFilter === 'SUSPENDED' && p.status !== 'SUSPENDED') return false;
 
-    const filtered = providers.filter((p) => {
-        if (p.category !== categoryTab)
-            return false;
-        if (verifyFilter !== 'ALL' && p.verificationStatus !== verifyFilter)
-            return false;
-        if (search.trim()) {
-            const q = search.toLowerCase();
-            return (p.name?.toLowerCase().includes(q) || p.username?.toLowerCase().includes(q) || p.phone?.includes(q));
-        }
-        return true;
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return true;
+        return (
+            String(p.name || '').toLowerCase().includes(q) ||
+            String(p.categorySlug || '').toLowerCase().includes(q) ||
+            String(p.flatCode || '').toLowerCase().includes(q)
+        );
     });
+
+    const filterPills = [
+        { key: 'ALL', label: `${t('All')} (${providers.length})` },
+        { key: 'VERIFIED', label: `${t('Verified')} (${verifiedCount})` },
+        { key: 'NEIGHBOUR', label: t('Neighbours') },
+        { key: 'EXTERNAL', label: t('External') },
+        { key: 'TEMPORARY', label: `${t('Temporary')} (${temporaryCount})` },
+        { key: 'SUSPENDED', label: `${t('Suspended')} (${suspendedCount})` },
+    ];
 
     return (
-      <>
-        <ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={isLoading} onRefresh={refetch}/>}>
-          <View style={styles.innerWrap}>
-            <View style={styles.header}>
-              <Text variant="headlineSmall" style={styles.title}>{t('Manage Service Providers')}</Text>
-              <Text variant="bodySmall" style={styles.subtitle}>
-                {t('External Maids and Tutors registered for your society')}
-              </Text>
-            </View>
-
-            <View style={styles.metricsRow}>
-              <View style={styles.metricBox}><Text style={styles.metricVal}>{totalMaids}</Text><Text style={styles.metricLbl}>{t('Maids')}</Text></View>
-              <View style={styles.metricBox}><Text style={styles.metricVal}>{totalTutors}</Text><Text style={styles.metricLbl}>{t('Tutors')}</Text></View>
-              <View style={styles.metricBox}><Text style={[styles.metricVal, { color: '#15803D' }]}>{verifiedCount}</Text><Text style={styles.metricLbl}>{t('Verified')}</Text></View>
-              <View style={styles.metricBox}><Text style={[styles.metricVal, { color: '#B45309' }]}>{pendingCount}</Text><Text style={styles.metricLbl}>{t('Pending')}</Text></View>
-              <View style={styles.metricBox}><Text style={[styles.metricVal, { color: '#1D4ED8' }]}>{activeCount}</Text><Text style={styles.metricLbl}>{t('Active')}</Text></View>
-            </View>
-
-            <SegmentedButtons
-              value={categoryTab}
-              onValueChange={(v) => setCategoryTab(v)}
-              buttons={[
-                { value: 'MAID', label: `${t('Maids')} (${totalMaids})`, icon: 'broom' },
-                { value: 'TUTOR', label: `${t('Tutors')} (${totalTutors})`, icon: 'school' },
-              ]}
-            />
-
-            <Searchbar placeholder={t('Search name, username or phone...')} value={search} onChangeText={setSearch} style={styles.searchbar}/>
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {['ALL', 'VERIFIED', 'PENDING', 'REJECTED'].map((st) => (
-                <Chip key={st} selected={verifyFilter === st} onPress={() => setVerifyFilter(st)} style={{ backgroundColor: verifyFilter === st ? '#1E3A8A' : '#FFFFFF' }} textStyle={{ color: verifyFilter === st ? '#FFFFFF' : '#334155', fontWeight: '700' }}>
-                  {t(st)}
-                </Chip>
-              ))}
-            </ScrollView>
-
-            {isLoading && <ActivityIndicator animating={true} style={{ marginTop: 24 }}/>}
-
-            {!isLoading && filtered.length === 0 && (
-              <Card style={styles.card} mode="outlined">
-                <Card.Content style={{ alignItems: 'center', paddingVertical: 28 }}>
-                  <Text style={{ color: '#64748B' }}>{t('No providers match the selected filters.')}</Text>
-                </Card.Content>
-              </Card>
-            )}
-
-            {filtered.map((p) => {
-                const initials = String(p.name || 'SP').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-                const vBg = p.verificationStatus === 'VERIFIED' ? '#DCFCE7' : p.verificationStatus === 'REJECTED' ? '#FEE2E2' : '#FEF3C7';
-                const vTxt = p.verificationStatus === 'VERIFIED' ? '#15803D' : p.verificationStatus === 'REJECTED' ? '#B91C1C' : '#B45309';
-                return (
-                  <Card key={p.id} style={styles.card} mode="elevated">
-                    <Card.Content style={{ gap: 10 }}>
-                      <View style={styles.cardHeader}>
-                        {p.profilePhotoUrl ? (
-                          <Avatar.Image size={46} source={{ uri: p.profilePhotoUrl }}/>
-                        ) : (
-                          <Avatar.Text size={46} label={initials} style={{ backgroundColor: p.category === 'TUTOR' ? '#6D28D9' : '#1E3A8A' }} color="#FFFFFF"/>
-                        )}
-                        <View style={{ flex: 1 }}>
-                          <Text variant="titleMedium" style={{ fontWeight: '800', color: '#0F172A' }}>{p.name}</Text>
-                          <Text variant="bodySmall" style={{ color: '#475569' }}>@{p.username} • {p.phone}</Text>
+        <ScrollView
+            style={styles.container}
+            contentContainerStyle={styles.content}
+            refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} colors={['#0284C7']} />}
+        >
+            <View style={styles.innerWrap}>
+                <View style={styles.heroCard}>
+                    <View style={styles.heroTopRow}>
+                        <View style={styles.heroTextCol}>
+                            <Text style={styles.heroEyebrow}>{t('SKILLS MARKETPLACE • DIRECTORY')}</Text>
+                            <Text style={styles.heroTitle}>{t('Society Providers Directory')}</Text>
+                            <Text style={styles.heroSub}>
+                                {t('Manage provider statuses, suspend accounts, and convert temporary external providers.')}
+                            </Text>
                         </View>
-                        <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                          <Chip compact style={{ backgroundColor: vBg }} textStyle={{ color: vTxt, fontSize: 10, fontWeight: '800' }}>{p.verificationStatus}</Chip>
-                          <Chip compact style={{ backgroundColor: p.isActive ? '#DBEAFE' : '#F1F5F9' }} textStyle={{ color: p.isActive ? '#1D4ED8' : '#64748B', fontSize: 10, fontWeight: '800' }}>
-                            {p.isActive ? t('ACTIVE') : t('INACTIVE')}
-                          </Chip>
+                        <TouchableOpacity
+                            style={styles.refreshBtn}
+                            activeOpacity={0.85}
+                            onPress={() => refetch()}
+                            disabled={isRefetching}
+                        >
+                            {isRefetching ? (
+                                <ActivityIndicator size={15} color="#E0F2FE" />
+                            ) : (
+                                <MaterialCommunityIcons name="refresh" size={17} color="#E0F2FE" />
+                            )}
+                            <Text style={styles.refreshBtnText}>{t('Refresh')}</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.statsGrid}>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{providers.length}</Text>
+                            <Text style={styles.statLabel}>{t('Total Providers')}</Text>
                         </View>
-                      </View>
-
-                      <Divider />
-
-                      <Text variant="bodySmall" style={{ color: '#334155' }}>
-                        {t('Category')}: <Text style={{ fontWeight: '700' }}>{p.category}</Text> • {t('Experience')}: <Text style={{ fontWeight: '700' }}>{p.experienceYears} yrs</Text>
-                      </Text>
-
-                      <View style={styles.btnRow}>
-                        <Button mode="outlined" compact icon="eye" onPress={() => openDetails(p)}>{t('View Details')}</Button>
-                        <Button mode="outlined" compact icon="pencil" onPress={() => openEdit(p)}>{t('Edit')}</Button>
-                        <Button
-                          mode="contained-tonal"
-                          compact
-                          icon={p.isActive ? 'pause-circle' : 'play-circle'}
-                          onPress={() => toggleActiveMutation.mutate({ id: p.id, isActive: !p.isActive })}
-                        >
-                          {p.isActive ? t('Deactivate') : t('Activate')}
-                        </Button>
-                        <Button
-                          mode="text"
-                          compact
-                          textColor="#DC2626"
-                          icon="delete"
-                          onPress={() => {
-                            Alert.alert(t('Remove Provider'), t('Are you sure you want to remove this service provider?'), [
-                              { text: t('Cancel'), style: 'cancel' },
-                              { text: t('Remove'), style: 'destructive', onPress: () => removeMutation.mutate(p.id) },
-                            ]);
-                          }}
-                        >
-                          {t('Remove')}
-                        </Button>
-                      </View>
-                    </Card.Content>
-                  </Card>
-                );
-            })}
-          </View>
-        </ScrollView>
-
-        <Modal visible={!!detailProvider} transparent animationType="slide" onRequestClose={() => setDetailProvider(null)}>
-          <View style={styles.modalBackdrop}>
-            <ScrollView style={styles.modalCard} contentContainerStyle={{ gap: 10 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text variant="titleLarge" style={{ fontWeight: '800' }}>{detailProvider?.name}</Text>
-                <Button onPress={() => setDetailProvider(null)}>{t('Close')}</Button>
-              </View>
-              <Divider />
-              <Text variant="bodySmall">{t('Username')}: @{detailProvider?.username}</Text>
-              <Text variant="bodySmall">{t('Phone')}: {detailProvider?.phone}</Text>
-              {!!detailProvider?.email && <Text variant="bodySmall">{t('Email')}: {detailProvider.email}</Text>}
-              {!!detailProvider?.address && <Text variant="bodySmall">{t('Address')}: {detailProvider.address}</Text>}
-              <Text variant="bodySmall">{t('Category')}: {detailProvider?.category} • {detailProvider?.experienceYears} yrs</Text>
-              <Text variant="bodySmall">{t('Availability')}: {detailProvider?.availability} ({detailProvider?.workingHours})</Text>
-
-              <Divider />
-              <Text variant="titleSmall" style={{ fontWeight: '800' }}>{t('Identity Documents (Admin Only)')}</Text>
-              {detailDocs.length === 0 ? (
-                <Text variant="bodySmall" style={{ color: '#64748B' }}>{t('No documents uploaded.')}</Text>
-              ) : (
-                detailDocs.map((d) => (
-                  <View key={d.id} style={{ backgroundColor: '#F8FAFC', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0' }}>
-                    <Text style={{ fontWeight: '700' }}>{d.title} ({d.doc_type})</Text>
-                    <Text style={{ fontSize: 12, color: '#64748B' }}>{t('Status')}: {d.status}</Text>
-                  </View>
-                ))
-              )}
-
-              <Divider />
-              <Text variant="titleSmall" style={{ fontWeight: '800' }}>{t('Verification Decision')}</Text>
-              <TextInput label={t('Rejection Reason (if rejecting)')} value={rejectReason} onChangeText={setRejectReason} mode="outlined"/>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Button mode="contained" buttonColor="#15803D" style={{ flex: 1 }} onPress={() => verifyMutation.mutate({ id: detailProvider.id, status: 'VERIFIED' })}>
-                  {t('Verify')}
-                </Button>
-                <Button mode="contained" buttonColor="#DC2626" style={{ flex: 1 }} onPress={() => verifyMutation.mutate({ id: detailProvider.id, status: 'REJECTED', reason: rejectReason.trim() || 'Documents incomplete' })}>
-                  {t('Reject')}
-                </Button>
-              </View>
-            </ScrollView>
-          </View>
-        </Modal>
-
-        <Modal visible={!!editProvider} transparent animationType="fade" onRequestClose={() => setEditProvider(null)}>
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text variant="titleLarge" style={{ fontWeight: '800', marginBottom: 10 }}>{t('Edit Provider Details')}</Text>
-              <View style={{ gap: 10 }}>
-                <TextInput label={t('Full Name')} value={editName} onChangeText={setEditName} mode="outlined"/>
-                <TextInput label={t('Phone')} value={editPhone} onChangeText={setEditPhone} mode="outlined"/>
-                <TextInput label={t('Address')} value={editAddress} onChangeText={setEditAddress} mode="outlined"/>
-                <TextInput label={t('Experience (Years)')} value={editExp} onChangeText={setEditExp} keyboardType="numeric" mode="outlined"/>
-                <TextInput label={t('Availability')} value={editAvail} onChangeText={setEditAvail} mode="outlined"/>
-                <TextInput label={t('Working Hours')} value={editHours} onChangeText={setEditHours} mode="outlined"/>
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
-                  <Button onPress={() => setEditProvider(null)}>{t('Cancel')}</Button>
-                  <Button mode="contained" buttonColor="#1E3A8A" loading={editMutation.isPending} onPress={() => editMutation.mutate()}>
-                    {t('Save Changes')}
-                  </Button>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{verifiedCount}</Text>
+                            <Text style={styles.statLabel}>{t('Verified')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{temporaryCount}</Text>
+                            <Text style={styles.statLabel}>{t('Temporary')}</Text>
+                        </View>
+                        <View style={[styles.statTile, suspendedCount > 0 && styles.statTileAlert]}>
+                            <Text style={[styles.statValue, suspendedCount > 0 && styles.statValueAlert]}>
+                                {suspendedCount}
+                            </Text>
+                            <Text style={[styles.statLabel, suspendedCount > 0 && styles.statLabelAlert]}>
+                                {t('Suspended')}
+                            </Text>
+                        </View>
+                    </View>
                 </View>
-              </View>
+
+                <View style={styles.filterPanel}>
+                    <View style={styles.searchBox}>
+                        <MaterialCommunityIcons name="magnify" size={18} color="#64748B" />
+                        <TextInput
+                            style={styles.searchInput}
+                            placeholder={t('Search by provider name, category, or flat...')}
+                            placeholderTextColor="#94A3B8"
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                        />
+                        {searchQuery.length > 0 ? (
+                            <TouchableOpacity onPress={() => setSearchQuery('')}>
+                                <MaterialCommunityIcons name="close-circle" size={17} color="#94A3B8" />
+                            </TouchableOpacity>
+                        ) : null}
+                    </View>
+
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterPillsRow}>
+                        {filterPills.map((pill) => {
+                            const active = activeFilter === pill.key;
+                            return (
+                                <TouchableOpacity
+                                    key={pill.key}
+                                    style={[styles.filterPill, active && styles.filterPillActive]}
+                                    onPress={() => setActiveFilter(pill.key)}
+                                >
+                                    <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                                        {pill.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </ScrollView>
+                </View>
+
+                {isLoading ? (
+                    <View style={styles.loadingBox}>
+                        <ActivityIndicator size="large" color="#0284C7" />
+                    </View>
+                ) : filteredProviders.length === 0 ? (
+                    <View style={styles.emptyCard}>
+                        <View style={styles.emptyIconWrap}>
+                            <MaterialCommunityIcons name="account-search-outline" size={30} color="#64748B" />
+                        </View>
+                        <Text style={styles.emptyTitle}>{t('No Providers Found')}</Text>
+                        <Text style={styles.emptySub}>{t('Try adjusting your search or filter selection.')}</Text>
+                    </View>
+                ) : (
+                    <View style={styles.cardsGrid}>
+                        {filteredProviders.map((p) => {
+                            const pid = p._id || p.id;
+                            const isNeighbour = p.providerType === 'INTERNAL';
+                            const rawStatus = String(p.status || (p.isVerified === false ? 'PENDING' : 'VERIFIED')).toUpperCase();
+                            const isSuspended = rawStatus === 'SUSPENDED';
+                            const isTemporary = p.accountType === 'TEMPORARY';
+                            const statusBg = rawStatus === 'VERIFIED' ? '#DCFCE7' : isSuspended ? '#FEE2E2' : '#FEF3C7';
+                            const statusColor = rawStatus === 'VERIFIED' ? '#15803D' : isSuspended ? '#B91C1C' : '#B45309';
+                            const statusLabel =
+                                rawStatus === 'VERIFIED'
+                                    ? t('Verified')
+                                    : isSuspended
+                                      ? t('Suspended')
+                                      : t('Pending');
+                            const ratingVal =
+                                (p.ratingCount ?? 0) > 0 && p.averageRating
+                                    ? `★ ${Number(p.averageRating).toFixed(1)} (${p.ratingCount} ${t('reviews')})`
+                                    : t('No reviews yet');
+                            const trustVal = `${p.trustScore ?? 100}%`;
+
+                            return (
+                                <View
+                                    key={pid}
+                                    style={[
+                                        styles.providerCard,
+                                        { borderLeftColor: isSuspended ? '#DC2626' : isNeighbour ? '#15803D' : '#1D4ED8' },
+                                    ]}
+                                >
+                                    <View style={styles.cardHeader}>
+                                        <View style={styles.identityRow}>
+                                            <View
+                                                style={[
+                                                    styles.avatarCircle,
+                                                    { backgroundColor: isNeighbour ? '#DCFCE7' : '#DBEAFE' },
+                                                ]}
+                                            >
+                                                <MaterialCommunityIcons
+                                                    name={isNeighbour ? 'home-account' : 'account-wrench-outline'}
+                                                    size={21}
+                                                    color={isNeighbour ? '#15803D' : '#1D4ED8'}
+                                                />
+                                            </View>
+                                            <View style={styles.nameCol}>
+                                                <Text style={styles.providerName}>{p.name}</Text>
+                                                <Text
+                                                    style={[
+                                                        styles.providerType,
+                                                        { color: isNeighbour ? '#15803D' : '#1D4ED8' },
+                                                    ]}
+                                                >
+                                                    {isNeighbour
+                                                        ? `${t('Neighbour')} • ${t('Flat')} ${p.flatCode || t('Resident')}`
+                                                        : `${t('External')} • ${p.accountType || t('Permanent')}`}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                        <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
+                                            <Text style={[styles.statusBadgeText, { color: statusColor }]}>
+                                                {statusLabel}
+                                            </Text>
+                                        </View>
+                                    </View>
+
+                                    <View style={styles.infoGrid}>
+                                        <View style={styles.infoTile}>
+                                            <Text style={styles.infoLabel}>{t('Category')}</Text>
+                                            <Text style={styles.infoVal} numberOfLines={1}>
+                                                {formatCategorySlug(p.categorySlug)}
+                                            </Text>
+                                        </View>
+                                        <View style={styles.infoTile}>
+                                            <Text style={styles.infoLabel}>{t('Rating')}</Text>
+                                            <Text style={styles.infoValAmber}>{ratingVal}</Text>
+                                        </View>
+                                        <View style={styles.infoTile}>
+                                            <Text style={styles.infoLabel}>{t('Trust Score')}</Text>
+                                            <Text style={styles.infoValGreen}>{trustVal}</Text>
+                                        </View>
+                                        {p.accessExpiresAt ? (
+                                            <View style={styles.infoTile}>
+                                                <Text style={styles.infoLabel}>{t('Access Expiry')}</Text>
+                                                <Text style={styles.infoValAmber}>
+                                                    {new Date(p.accessExpiresAt).toLocaleDateString()}
+                                                </Text>
+                                            </View>
+                                        ) : null}
+                                    </View>
+
+                                    <View style={styles.btnRow}>
+                                        {isTemporary ? (
+                                            <TouchableOpacity
+                                                style={styles.convertBtn}
+                                                activeOpacity={0.85}
+                                                onPress={() => handleConvert(p)}
+                                            >
+                                                <MaterialCommunityIcons name="account-arrow-up-outline" size={15} color="#FFFFFF" />
+                                                <Text style={styles.convertBtnText}>{t('Convert to Permanent')}</Text>
+                                            </TouchableOpacity>
+                                        ) : null}
+
+                                        {!isSuspended ? (
+                                            <TouchableOpacity
+                                                style={styles.suspendBtn}
+                                                activeOpacity={0.85}
+                                                onPress={() => suspendMutation.mutate({ profileId: pid, action: 'SUSPEND' })}
+                                            >
+                                                <MaterialCommunityIcons name="account-off-outline" size={15} color="#DC2626" />
+                                                <Text style={styles.suspendBtnText}>{t('Suspend')}</Text>
+                                            </TouchableOpacity>
+                                        ) : (
+                                            <TouchableOpacity
+                                                style={styles.reactivateBtn}
+                                                activeOpacity={0.85}
+                                                onPress={() => suspendMutation.mutate({ profileId: pid, action: 'ACTIVATE' })}
+                                            >
+                                                <MaterialCommunityIcons name="account-check-outline" size={15} color="#FFFFFF" />
+                                                <Text style={styles.reactivateBtnText}>{t('Reactivate')}</Text>
+                                            </TouchableOpacity>
+                                        )}
+                                    </View>
+                                </View>
+                            );
+                        })}
+                    </View>
+                )}
             </View>
-          </View>
-        </Modal>
-      </>
+        </ScrollView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: 'transparent' },
-    content: { padding: 16, paddingBottom: 36 },
-    innerWrap: { width: '100%', maxWidth: 820, alignSelf: 'center', gap: 12 },
-    header: { marginBottom: 2 },
-    title: { fontWeight: '800', color: '#0F172A' },
-    subtitle: { color: '#475569', marginTop: 2 },
-    metricsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    metricBox: { flex: 1, minWidth: 100, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10, alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0' },
-    metricVal: { fontSize: 18, fontWeight: '900', color: '#0F172A' },
-    metricLbl: { fontSize: 11, fontWeight: '600', color: '#64748B' },
-    searchbar: { backgroundColor: '#FFFFFF', elevation: 0, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0' },
-    card: { borderRadius: 14, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
-    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    btnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'center', padding: 18 },
-    modalCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 18, maxHeight: '85%' },
+    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    content: { padding: 16, paddingBottom: 60 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
+
+    heroCard: {
+        backgroundColor: '#0369A1',
+        borderRadius: 18,
+        padding: 20,
+        gap: 16,
+        shadowColor: '#0C4A6E',
+        shadowOpacity: 0.16,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 3,
+    },
+    heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+    heroTextCol: { flex: 1 },
+    heroEyebrow: { fontSize: 11, fontWeight: '800', color: '#BAE6FD', letterSpacing: 0.8, marginBottom: 4 },
+    heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', marginBottom: 4 },
+    heroSub: { fontSize: 13, color: '#E0F2FE', lineHeight: 19 },
+    refreshBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: 'rgba(255,255,255,0.18)',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.22)',
+    },
+    refreshBtnText: { fontSize: 12, fontWeight: '700', color: '#E0F2FE' },
+
+    statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    statTile: {
+        flex: 1,
+        minWidth: 140,
+        backgroundColor: 'rgba(255,255,255,0.14)',
+        borderRadius: 12,
+        paddingVertical: 11,
+        paddingHorizontal: 14,
+    },
+    statTileAlert: { backgroundColor: '#FEE2E2' },
+    statValue: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
+    statValueAlert: { color: '#B91C1C' },
+    statLabel: { fontSize: 11, fontWeight: '600', color: '#E0F2FE', marginTop: 2 },
+    statLabelAlert: { color: '#991B1B' },
+
+    filterPanel: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 10,
+    },
+    searchBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: '#F8FAFC',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    searchInput: { flex: 1, fontSize: 13, color: '#0F172A', paddingVertical: 2 },
+    filterPillsRow: { flexDirection: 'row', gap: 8 },
+    filterPill: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 999,
+        backgroundColor: '#F1F5F9',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    filterPillActive: { backgroundColor: '#E0F2FE', borderColor: '#0284C7' },
+    filterPillText: { fontSize: 12, fontWeight: '600', color: '#475569' },
+    filterPillTextActive: { color: '#0369A1', fontWeight: '700' },
+
+    loadingBox: { paddingVertical: 40, alignItems: 'center' },
+    emptyCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 28,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 6,
+    },
+    emptyIconWrap: {
+        width: 52,
+        height: 52,
+        borderRadius: 26,
+        backgroundColor: '#F1F5F9',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 4,
+    },
+    emptyTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
+    emptySub: { fontSize: 13, color: '#64748B', textAlign: 'center' },
+
+    cardsGrid: { gap: 12 },
+    providerCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderLeftWidth: 4,
+        gap: 12,
+    },
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
+    identityRow: { flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 },
+    avatarCircle: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+    nameCol: { flex: 1, gap: 2 },
+    providerName: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+    providerType: { fontSize: 12, fontWeight: '600' },
+    statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+    statusBadgeText: { fontSize: 11, fontWeight: '800' },
+
+    infoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    infoTile: {
+        flex: 1,
+        minWidth: 160,
+        backgroundColor: '#F8FAFC',
+        borderRadius: 10,
+        padding: 10,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 2,
+    },
+    infoLabel: { fontSize: 11, fontWeight: '600', color: '#64748B' },
+    infoVal: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
+    infoValAmber: { fontSize: 13, fontWeight: '700', color: '#B45309' },
+    infoValGreen: { fontSize: 13, fontWeight: '800', color: '#15803D' },
+
+    btnRow: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        gap: 8,
+        paddingTop: 6,
+        borderTopWidth: 1,
+        borderTopColor: '#F1F5F9',
+        flexWrap: 'wrap',
+    },
+    convertBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#D97706',
+        paddingHorizontal: 13,
+        paddingVertical: 8,
+        borderRadius: 10,
+    },
+    convertBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+    suspendBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        paddingHorizontal: 13,
+        paddingVertical: 8,
+        borderRadius: 10,
+    },
+    suspendBtnText: { fontSize: 12, fontWeight: '700', color: '#DC2626' },
+    reactivateBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#15803D',
+        paddingHorizontal: 13,
+        paddingVertical: 8,
+        borderRadius: 10,
+    },
+    reactivateBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
 });

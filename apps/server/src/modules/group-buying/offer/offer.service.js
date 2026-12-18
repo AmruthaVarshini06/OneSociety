@@ -71,7 +71,7 @@ async function submitOffer(orderId, societyId, userId, data) {
         tiersCount: data.tiers.length,
     });
     const productName = order.product_name || order.title || 'Product';
-    await (0, notification_service_1.sendSocietyNotification)(societyId, `New Offer: ${productName}`, `A supplier submitted an offer. Delivery in ${data.deliveryDays} day(s).`, 'offer.submitted');
+    await (0, notification_service_1.sendSocietyNotification)(societyId, `New Offer: ${productName}`, `A supplier submitted an offer. Delivery in ${data.deliveryDays} day(s).`, 'offer.submitted', orderId, null, { roles: ['president'] });
     return offer;
 }
 async function listOffers(orderId, societyId) {
@@ -120,10 +120,13 @@ async function selectOffer(orderId, offerId, societyId, presidentId, data) {
         orderId,
         supplierId: winningOffer.supplier_id.toString(),
     });
-    const suppRes = await (0, supabase_1.query)('SELECT business_name FROM suppliers WHERE id = $1', [winningOffer.supplier_id]);
+    const suppRes = await (0, supabase_1.query)('SELECT business_name, user_id FROM suppliers WHERE id = $1', [winningOffer.supplier_id]);
     const supplierDoc = suppRes.rows[0];
     const productName = order.product_name || order.title || 'Product';
-    await (0, notification_service_1.sendSocietyNotification)(societyId, `Supplier Selected: ${productName}`, `${supplierDoc?.business_name ?? 'A supplier'} was chosen. Delivery in ${winningOffer.delivery_days} day(s). Payment window opening soon.`, 'offer.selected');
+    await (0, notification_service_1.sendSocietyNotification)(societyId, `Supplier Selected: ${productName}`, `${supplierDoc?.business_name ?? 'A supplier'} was chosen. Delivery in ${winningOffer.delivery_days} day(s). Payment window opening soon.`, 'offer.selected', orderId, null, { roles: ['resident', 'president'] });
+    if (supplierDoc?.user_id) {
+        await (0, notification_service_1.sendNotification)(supplierDoc.user_id, `Offer Accepted: ${productName}`, `Your offer for ${productName} was selected by the Society President.`, 'offer.selected', orderId);
+    }
     socket_1.io?.to(`society:${societyId}`).emit('grouporder:status_changed', {
         groupOrderId: orderId,
         newStatus: 'SUPPLIER_SELECTED',
