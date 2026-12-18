@@ -192,7 +192,7 @@ export default function ServiceHubHomeScreen() {
         );
     });
 
-    const isProvider = user?.role === 'provider_internal' || user?.role === 'provider_external';
+    const isProvider = ['provider_internal', 'provider_external', 'maid_external', 'tutor_external'].includes(user?.role);
     const isPresident = user?.role === 'president';
     const hasResidentOfferings = myOfferings.length > 0 || incomingRequests.length > 0;
 

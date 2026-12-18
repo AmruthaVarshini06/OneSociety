@@ -33,7 +33,7 @@ app.use(express_1.default.json({ limit: '10mb' }));
 app.use((0, cookie_parser_1.default)());
 app.use((req, res, next) => {
     const user = req.user;
-    if (user?.role === 'provider_external' &&
+    if (['provider_external', 'maid_external', 'tutor_external'].includes(user?.role) &&
         !req.path.startsWith('/api/v1/services') &&
         !req.path.startsWith('/api/v1/society-help/gate/passes/provider') &&
         !req.path.startsWith('/api/v1/auth') &&

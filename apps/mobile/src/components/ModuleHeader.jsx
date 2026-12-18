@@ -21,6 +21,8 @@ export function ModuleHeader({ title, subtitle, showBack = true, onBack, rightAc
                 return '/(app)/home/supplier';
             case 'provider_internal':
             case 'provider_external':
+            case 'maid_external':
+            case 'tutor_external':
                 return '/(app)/home/provider';
             // Delivery agent login/home option removed; fall back to default role home
             default:

@@ -25,7 +25,7 @@ export default function ProfileScreen() {
 
     const isFlatRole = user?.role === 'resident' || user?.role === 'president';
     const isGuardRole = user?.role === 'guard';
-    const isProviderRole = user?.role === 'provider_internal' || user?.role === 'provider_external';
+    const isProviderRole = ['provider_internal', 'provider_external', 'maid_external', 'tutor_external'].includes(user?.role);
     const isSupplierRole = user?.role === 'supplier';
     const hasUnitField = isFlatRole || isGuardRole;
 
@@ -108,8 +108,8 @@ export default function ProfileScreen() {
                 ? t('Wholesale Supplier & Vendor')
                 : user?.role === 'provider_internal'
                     ? `${t('In-House Staff')} • ${u?.serviceName || t('Society Support')}`
-                    : user?.role === 'provider_external'
-                        ? `${t('External Specialist')} • ${u?.serviceName || t('Household Help')}`
+                    : ['provider_external', 'maid_external', 'tutor_external'].includes(user?.role)
+                        ? `${t('External Specialist')} • ${u?.serviceName || (user?.role === 'tutor_external' ? t('Tutor') : user?.role === 'maid_external' ? t('Maid') : t('Household Help'))}`
                         : t('Resident Member');
 
     const roleHeroBg = user?.role === 'president'

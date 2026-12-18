@@ -115,8 +115,8 @@ export default function PresidentHomeScreen() {
                 onPress: () => router.push('/(app)/services/admin'),
             },
             secondaryAction: {
-                label: t('Provider Approvals'),
-                onPress: () => router.push('/(app)/services/admin/verification-queue'),
+                label: t('View Providers'),
+                onPress: () => router.push('/(app)/services/admin/providers?mode=view'),
             },
         },
         {

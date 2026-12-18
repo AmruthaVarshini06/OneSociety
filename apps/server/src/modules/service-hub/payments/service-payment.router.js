@@ -43,7 +43,7 @@ router.get('/earnings', auth_1.authenticate, async (req, res) => {
 });
 router.get('/', auth_1.authenticate, async (req, res) => {
     const { userId, role } = req.user;
-    if (['provider_external', 'provider_internal'].includes(role)) {
+    if (['provider_external', 'maid_external', 'tutor_external', 'provider_internal'].includes(role)) {
         const earnings = await svc.getProviderEarnings(userId);
         return res.json(earnings);
     }

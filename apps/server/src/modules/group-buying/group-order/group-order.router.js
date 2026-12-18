@@ -47,10 +47,10 @@ const delivery_router_1 = __importDefault(require("../delivery/delivery.router")
 const dispute_router_1 = __importDefault(require("../dispute/dispute.router"));
 const router = (0, express_1.Router)();
 router.use(auth_1.authenticate);
-router.get('/', (0, requireRole_1.requireRole)('resident', 'president', 'supplier', 'guard', 'delivery_partner', 'provider_internal', 'provider_external'), ctrl.listGroupOrders);
+router.get('/', (0, requireRole_1.requireRole)('resident', 'president', 'supplier', 'guard', 'delivery_partner', 'provider_internal', 'provider_external', 'maid_external', 'tutor_external'), ctrl.listGroupOrders);
 router.get('/suggestions', (0, requireRole_1.requireRole)('president'), ctrl.listSuggestions);
 router.delete('/suggestions/:id', (0, requireRole_1.requireRole)('president'), ctrl.dismissSuggestion);
-router.get('/:id', (0, requireRole_1.requireRole)('resident', 'president', 'supplier', 'guard', 'delivery_partner', 'provider_internal', 'provider_external'), ctrl.getGroupOrder);
+router.get('/:id', (0, requireRole_1.requireRole)('resident', 'president', 'supplier', 'guard', 'delivery_partner', 'provider_internal', 'provider_external', 'maid_external', 'tutor_external'), ctrl.getGroupOrder);
 router.post('/', (0, requireRole_1.requireRole)('president'), ctrl.createGroupOrder);
 router.post('/suggest', (0, requireRole_1.requireRole)('resident', 'president'), ctrl.suggestGroupOrder);
 router.patch('/:id/cancel', (0, requireRole_1.requireRole)('president'), ctrl.cancelGroupOrder);

@@ -517,10 +517,17 @@ async function login(identifier, password, societyId, expectedProviderCategory, 
     const resolvedFlatCode = user.requested_flat_number || (user.block_name && user.flat_num ? `${user.block_name}-${user.flat_num}` : user.flat_num || null);
     user.flatCode = resolvedFlatCode;
     user.approvalStatus = approvalStatus;
+    const EXTERNAL_PROVIDER_ROLES = ['provider_external', 'maid_external', 'tutor_external'];
     let providerCategory = null;
-    if (user.role === 'provider_external' || expectedProviderCategory) {
-        if (expectedProviderCategory && user.role !== 'provider_external') {
+    if (EXTERNAL_PROVIDER_ROLES.includes(user.role) || expectedProviderCategory) {
+        if (expectedProviderCategory && !EXTERNAL_PROVIDER_ROLES.includes(user.role)) {
             throw createHttpError(403, 'This login is only for external Maid or Tutor accounts');
+        }
+        if (expectedProviderCategory === 'MAID' && user.role === 'tutor_external') {
+            throw createHttpError(403, 'This account is registered as a TUTOR, not a MAID');
+        }
+        if (expectedProviderCategory === 'TUTOR' && user.role === 'maid_external') {
+            throw createHttpError(403, 'This account is registered as a MAID, not a TUTOR');
         }
         const spRes = await (0, supabase_1.query)(`SELECT category, is_active, is_removed FROM service_providers WHERE user_id = $1 AND society_id = $2 AND COALESCE(is_removed, false) = false LIMIT 1`, [user.id, societyId]);
         const sp = spRes.rows[0];
@@ -528,7 +535,11 @@ async function login(identifier, password, societyId, expectedProviderCategory, 
             throw createHttpError(403, 'Provider account is inactive or removed');
         }
         const catUpper = String(sp.category || '').toUpperCase();
-        providerCategory = catUpper.includes('TUTOR') || catUpper.includes('EDUCATION') ? 'TUTOR' : 'MAID';
+        providerCategory = user.role === 'tutor_external'
+            ? 'TUTOR'
+            : user.role === 'maid_external'
+                ? 'MAID'
+                : (catUpper.includes('TUTOR') || catUpper.includes('EDUCATION') ? 'TUTOR' : 'MAID');
         if (expectedProviderCategory && providerCategory !== expectedProviderCategory) {
             throw createHttpError(403, `This account is registered as a ${providerCategory}, not a ${expectedProviderCategory}`);
         }
@@ -558,7 +569,7 @@ async function getDemoAccounts(societyId) {
         (0, supabase_1.query)(
             `SELECT EXISTS (
                SELECT 1 FROM users
-               WHERE society_id = $1 AND is_active = TRUE AND role = 'provider_external'
+               WHERE society_id = $1 AND is_active = TRUE AND role IN ('provider_external', 'maid_external', 'tutor_external')
              ) AS available`,
             [societyId],
         ),

@@ -268,16 +268,18 @@ async function createExternalProviderAccount(data) {
     }
     const rawCat = String(data.serviceCategory || data.category || data.categorySlug || 'MAID').toUpperCase();
     const normalizedCategory = rawCat.includes('TUTOR') || rawCat.includes('EDUCATION') ? 'TUTOR' : 'MAID';
+    const externalRole = normalizedCategory === 'TUTOR' ? 'tutor_external' : 'maid_external';
     const defaultPass = rawPass;
     const hash = await argon2_1.default.hash(defaultPass);
     const uRes = await (0, supabase_1.query)(`INSERT INTO users (username, email, full_name, phone, password_hash, role, society_id, must_change_password, is_active)
-     VALUES ($1, $2, $3, $4, $5, 'provider_external', $6, false, true)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, false, true)
      RETURNING id, username, email, full_name, phone, role, is_active`, [
         cleanUsername,
         data.email ? String(data.email).trim() : null,
         String(data.name).trim(),
         String(data.phone).trim(),
         hash,
+        externalRole,
         data.societyId,
     ]);
     const newUser = uRes.rows[0];
@@ -490,7 +492,7 @@ async function getExternalProvidersForAdmin(societyId) {
        LEFT JOIN users u ON sp.user_id = u.id
        WHERE sp.society_id = $1
          AND COALESCE(sp.is_removed, false) = false
-         AND (sp.account_type <> 'INTERNAL' OR u.role = 'provider_external')
+         AND (sp.account_type <> 'INTERNAL' OR u.role IN ('provider_external', 'maid_external', 'tutor_external'))
        ORDER BY sp.created_at DESC`, [societyId]);
     return res.rows.map((r) => {
         const cat = String(r.category || '').toUpperCase();
@@ -600,15 +602,16 @@ async function setExternalProviderActive(providerId, societyId, isActive) {
     return res.rows[0];
 }
 async function removeExternalProvider(providerId, societyId) {
-    const existingRes = await (0, supabase_1.query)('SELECT * FROM service_providers WHERE id = $1 AND society_id = $2', [providerId, societyId]);
+    const existingRes = await (0, supabase_1.query)('SELECT id, user_id FROM service_providers WHERE id = $1 AND society_id = $2', [providerId, societyId]);
     const existing = existingRes.rows[0];
     if (!existing)
         throw Object.assign(new Error('External provider not found'), { statusCode: 404 });
-    await (0, supabase_1.query)(`UPDATE service_providers SET is_removed = true, is_active = false, status = 'REMOVED', updated_at = NOW() WHERE id = $1 AND society_id = $2`, [providerId, societyId]);
+    await (0, supabase_1.query)('DELETE FROM provider_documents WHERE provider_id = $1', [providerId]);
+    await (0, supabase_1.query)('DELETE FROM service_providers WHERE id = $1 AND society_id = $2', [providerId, societyId]);
     if (existing.user_id) {
-        await (0, supabase_1.query)('UPDATE users SET is_active = false WHERE id = $1', [existing.user_id]);
+        await (0, supabase_1.query)('DELETE FROM users WHERE id = $1 AND society_id = $2', [existing.user_id, societyId]);
     }
-    return { removed: true, id: providerId };
+    return { removed: true, deleted: true, id: providerId };
 }
 async function getExternalProviderDashboard(userId) {
     const provRes = await (0, supabase_1.query)(`SELECT sp.*, u.username, u.email AS user_email, u.phone AS user_phone, u.full_name, u.is_active AS user_active

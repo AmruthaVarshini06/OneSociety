@@ -178,7 +178,7 @@ export default function ServiceChatScreen() {
     const isAgreementLocked = request?.status === 'AGREED' || request?.status === 'ACTIVE';
     const unitLabel = t(BILLING_UNITS.find((u) => u.value === billingUnit)?.label || billingUnit);
 
-    const isProviderRole = ['provider_internal', 'provider_external'].includes(currentUser?.role);
+    const isProviderRole = ['provider_internal', 'provider_external', 'maid_external', 'tutor_external'].includes(currentUser?.role);
     const partnerName = isProviderRole
         ? request?.seekerName || request?.seekerId?.username || t('Resident')
         : request?.provider_name || request?.providerProfileId?.name || t('Service Provider');

@@ -97,6 +97,8 @@ const ROLE_EXCLUDED_TYPES = {
     supplier: ['grouporder.suggestion'],
     provider_internal: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
     provider_external: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
+    maid_external: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
+    tutor_external: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
 };
 async function getUserNotifications(userId, options) {
     const page = options?.page ?? 1;
@@ -114,7 +116,7 @@ async function getUserNotifications(userId, options) {
     if (userRole === 'guard' || userRole === 'supplier') {
         filterSql += ` AND type NOT LIKE 'SERVICE_%' AND type NOT LIKE 'RENTAL_%'`;
     }
-    if (userRole === 'provider_external') {
+    if (['provider_external', 'maid_external', 'tutor_external'].includes(userRole)) {
         filterSql += ` AND type NOT LIKE 'RENTAL_%' AND type NOT LIKE 'ISSUE_%'`;
     }
     let queryText = `SELECT * FROM notifications WHERE ${filterSql}`;

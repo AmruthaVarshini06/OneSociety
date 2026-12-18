@@ -2,21 +2,27 @@ import React, { useState } from 'react';
 import { StyleSheet, ScrollView, View, Alert, RefreshControl, TouchableOpacity, TextInput, Platform } from 'react-native';
 import { Text, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getAllAdminProviders, convertExternalToPermanent } from '../../../../src/services/service-hub-admin';
-import { reviewProvider } from '../../../../src/services/service-hub-providers';
+import { getAllAdminProviders, removeAdminProvider } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
-
-const formatCategorySlug = (slug) => {
-    const raw = String(slug || 'General').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
-    return raw.replace(/\b\w/g, (ch) => ch.toUpperCase());
-};
 
 export default function AdminAllProvidersScreen() {
     const { t } = useTranslation();
+    const params = useLocalSearchParams();
+    const navigation = useNavigation();
     const queryClient = useQueryClient();
+    const isDeleteMode = params?.mode === 'delete';
+
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('ALL');
+    const [deletingId, setDeletingId] = useState(null);
+
+    React.useLayoutEffect(() => {
+        navigation.setOptions({
+            title: isDeleteMode ? t('Delete Provider') : t('View Providers'),
+        });
+    }, [isDeleteMode, navigation, t]);
 
     const { data: providers = [], isLoading, isRefetching, refetch } = useQuery({
         queryKey: ['admin-all-providers'],
@@ -26,80 +32,69 @@ export default function AdminAllProvidersScreen() {
         },
     });
 
-    const convertMutation = useMutation({
-        mutationFn: async (profileId) => {
-            return convertExternalToPermanent(profileId);
+    const deleteMutation = useMutation({
+        mutationFn: async (providerId) => {
+            setDeletingId(providerId);
+            return removeAdminProvider(providerId);
         },
         onSuccess: () => {
+            setDeletingId(null);
             queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            Alert.alert(
-                t('Converted to Permanent'),
-                t('Account converted to PERMANENT. As per society rules, this action is IRREVERSIBLE and can never be changed back to temporary.')
-            );
+            if (Platform.OS !== 'web') {
+                Alert.alert(t('Deleted'), t('Provider has been permanently deleted from the database.'));
+            }
         },
         onError: (err) => {
-            Alert.alert(t('Conversion Error'), err.response?.data?.message || err.message);
+            setDeletingId(null);
+            Alert.alert(t('Delete Error'), err.response?.data?.message || err.message);
         },
     });
 
-    const suspendMutation = useMutation({
-        mutationFn: async ({ profileId, action }) => {
-            return reviewProvider(profileId, { decision: action, notes: `President action: ${action}` });
-        },
-        onSuccess: (_, vars) => {
-            queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            Alert.alert(
-                t('Updated'),
-                vars.action === 'SUSPEND' ? t('Provider account has been suspended.') : t('Provider account has been reactivated.')
-            );
-        },
-    });
-
-    const handleConvert = (p) => {
+    const handleDelete = (p) => {
         const pid = p._id || p.id;
         const msg = t(
-            'Converting {{name}} to PERMANENT is a permanent, one-way change. Once converted, this account can NEVER become TEMPORARY again. Do you want to proceed?',
-            { name: p.name }
+            'Are you sure you want to permanently delete {{name}} ({{category}})? This will remove the provider and their login account from the database.',
+            { name: p.name, category: p.category === 'TUTOR' ? t('Tutor') : t('Maid') }
         );
-        if (Platform.OS === 'web' && typeof window !== 'undefined') {
-            if (window.confirm(msg)) {
-                convertMutation.mutate(pid);
+        if (Platform.OS === 'web' && typeof globalThis !== 'undefined' && typeof globalThis.confirm === 'function') {
+            if (globalThis.confirm(msg)) {
+                deleteMutation.mutate(pid);
             }
             return;
         }
-        Alert.alert(t('ONE-WAY CONVERSION RULE'), msg, [
+        Alert.alert(t('Delete Provider'), msg, [
             { text: t('Cancel'), style: 'cancel' },
-            { text: t('Confirm Permanent Conversion'), style: 'destructive', onPress: () => convertMutation.mutate(pid) },
+            { text: t('Delete'), style: 'destructive', onPress: () => deleteMutation.mutate(pid) },
         ]);
     };
 
-    const verifiedCount = providers.filter((p) => p.status === 'VERIFIED').length;
-    const temporaryCount = providers.filter((p) => p.accountType === 'TEMPORARY').length;
-    const suspendedCount = providers.filter((p) => p.status === 'SUSPENDED').length;
+    const getCategory = (p) => {
+        const cat = String(p.category || p.rawCategory || '').toUpperCase();
+        return cat.includes('TUTOR') || cat.includes('EDUCATION') ? 'TUTOR' : 'MAID';
+    };
+
+    const maidCount = providers.filter((p) => getCategory(p) === 'MAID').length;
+    const tutorCount = providers.filter((p) => getCategory(p) === 'TUTOR').length;
 
     const filteredProviders = providers.filter((p) => {
-        if (activeFilter === 'VERIFIED' && p.status !== 'VERIFIED') return false;
-        if (activeFilter === 'NEIGHBOUR' && p.providerType !== 'INTERNAL') return false;
-        if (activeFilter === 'EXTERNAL' && p.providerType === 'INTERNAL') return false;
-        if (activeFilter === 'TEMPORARY' && p.accountType !== 'TEMPORARY') return false;
-        if (activeFilter === 'SUSPENDED' && p.status !== 'SUSPENDED') return false;
+        const cat = getCategory(p);
+        if (activeFilter === 'MAID' && cat !== 'MAID') return false;
+        if (activeFilter === 'TUTOR' && cat !== 'TUTOR') return false;
 
         const q = searchQuery.trim().toLowerCase();
         if (!q) return true;
         return (
             String(p.name || '').toLowerCase().includes(q) ||
-            String(p.categorySlug || '').toLowerCase().includes(q) ||
-            String(p.flatCode || '').toLowerCase().includes(q)
+            String(p.username || '').toLowerCase().includes(q) ||
+            String(p.phone || '').toLowerCase().includes(q) ||
+            cat.toLowerCase().includes(q)
         );
     });
 
     const filterPills = [
         { key: 'ALL', label: `${t('All')} (${providers.length})` },
-        { key: 'VERIFIED', label: `${t('Verified')} (${verifiedCount})` },
-        { key: 'NEIGHBOUR', label: t('Neighbours') },
-        { key: 'EXTERNAL', label: t('External') },
-        { key: 'TEMPORARY', label: `${t('Temporary')} (${temporaryCount})` },
-        { key: 'SUSPENDED', label: `${t('Suspended')} (${suspendedCount})` },
+        { key: 'MAID', label: `${t('Maid')} (${maidCount})` },
+        { key: 'TUTOR', label: `${t('Tutor')} (${tutorCount})` },
     ];
 
     return (
@@ -109,13 +104,19 @@ export default function AdminAllProvidersScreen() {
             refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} colors={['#0284C7']} />}
         >
             <View style={styles.innerWrap}>
-                <View style={styles.heroCard}>
+                <View style={[styles.heroCard, isDeleteMode && styles.heroCardDelete]}>
                     <View style={styles.heroTopRow}>
                         <View style={styles.heroTextCol}>
-                            <Text style={styles.heroEyebrow}>{t('SKILLS MARKETPLACE • DIRECTORY')}</Text>
-                            <Text style={styles.heroTitle}>{t('Society Providers Directory')}</Text>
+                            <Text style={styles.heroEyebrow}>
+                                {isDeleteMode ? t('SERVICEHUB • DELETE PROVIDER') : t('SERVICEHUB • VIEW PROVIDERS')}
+                            </Text>
+                            <Text style={styles.heroTitle}>
+                                {isDeleteMode ? t('Delete Service Providers') : t('All Service Providers')}
+                            </Text>
                             <Text style={styles.heroSub}>
-                                {t('Manage provider statuses, suspend accounts, and convert temporary external providers.')}
+                                {isDeleteMode
+                                    ? t('Filter Maid or Tutor accounts and delete them permanently from the database.')
+                                    : t('Browse all registered Maid and Tutor service providers in your society.')}
                             </Text>
                         </View>
                         <TouchableOpacity
@@ -139,20 +140,12 @@ export default function AdminAllProvidersScreen() {
                             <Text style={styles.statLabel}>{t('Total Providers')}</Text>
                         </View>
                         <View style={styles.statTile}>
-                            <Text style={styles.statValue}>{verifiedCount}</Text>
-                            <Text style={styles.statLabel}>{t('Verified')}</Text>
+                            <Text style={styles.statValue}>{maidCount}</Text>
+                            <Text style={styles.statLabel}>{t('Maid')}</Text>
                         </View>
                         <View style={styles.statTile}>
-                            <Text style={styles.statValue}>{temporaryCount}</Text>
-                            <Text style={styles.statLabel}>{t('Temporary')}</Text>
-                        </View>
-                        <View style={[styles.statTile, suspendedCount > 0 && styles.statTileAlert]}>
-                            <Text style={[styles.statValue, suspendedCount > 0 && styles.statValueAlert]}>
-                                {suspendedCount}
-                            </Text>
-                            <Text style={[styles.statLabel, suspendedCount > 0 && styles.statLabelAlert]}>
-                                {t('Suspended')}
-                            </Text>
+                            <Text style={styles.statValue}>{tutorCount}</Text>
+                            <Text style={styles.statLabel}>{t('Tutor')}</Text>
                         </View>
                     </View>
                 </View>
@@ -162,7 +155,7 @@ export default function AdminAllProvidersScreen() {
                         <MaterialCommunityIcons name="magnify" size={18} color="#64748B" />
                         <TextInput
                             style={styles.searchInput}
-                            placeholder={t('Search by provider name, category, or flat...')}
+                            placeholder={t('Search by name, username, or phone...')}
                             placeholderTextColor="#94A3B8"
                             value={searchQuery}
                             onChangeText={setSearchQuery}
@@ -180,7 +173,10 @@ export default function AdminAllProvidersScreen() {
                             return (
                                 <TouchableOpacity
                                     key={pill.key}
-                                    style={[styles.filterPill, active && styles.filterPillActive]}
+                                    style={[
+                                        styles.filterPill,
+                                        active && (isDeleteMode ? styles.filterPillDeleteActive : styles.filterPillActive),
+                                    ]}
                                     onPress={() => setActiveFilter(pill.key)}
                                 >
                                     <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
@@ -194,7 +190,7 @@ export default function AdminAllProvidersScreen() {
 
                 {isLoading ? (
                     <View style={styles.loadingBox}>
-                        <ActivityIndicator size="large" color="#0284C7" />
+                        <ActivityIndicator size="large" color={isDeleteMode ? '#DC2626' : '#0284C7'} />
                     </View>
                 ) : filteredProviders.length === 0 ? (
                     <View style={styles.emptyCard}>
@@ -202,130 +198,87 @@ export default function AdminAllProvidersScreen() {
                             <MaterialCommunityIcons name="account-search-outline" size={30} color="#64748B" />
                         </View>
                         <Text style={styles.emptyTitle}>{t('No Providers Found')}</Text>
-                        <Text style={styles.emptySub}>{t('Try adjusting your search or filter selection.')}</Text>
+                        <Text style={styles.emptySub}>{t('Try adjusting your search or Maid / Tutor filter.')}</Text>
                     </View>
                 ) : (
                     <View style={styles.cardsGrid}>
                         {filteredProviders.map((p) => {
                             const pid = p._id || p.id;
-                            const isNeighbour = p.providerType === 'INTERNAL';
-                            const rawStatus = String(p.status || (p.isVerified === false ? 'PENDING' : 'VERIFIED')).toUpperCase();
-                            const isSuspended = rawStatus === 'SUSPENDED';
-                            const isTemporary = p.accountType === 'TEMPORARY';
-                            const statusBg = rawStatus === 'VERIFIED' ? '#DCFCE7' : isSuspended ? '#FEE2E2' : '#FEF3C7';
-                            const statusColor = rawStatus === 'VERIFIED' ? '#15803D' : isSuspended ? '#B91C1C' : '#B45309';
-                            const statusLabel =
-                                rawStatus === 'VERIFIED'
-                                    ? t('Verified')
-                                    : isSuspended
-                                      ? t('Suspended')
-                                      : t('Pending');
-                            const ratingVal =
-                                (p.ratingCount ?? 0) > 0 && p.averageRating
-                                    ? `★ ${Number(p.averageRating).toFixed(1)} (${p.ratingCount} ${t('reviews')})`
-                                    : t('No reviews yet');
-                            const trustVal = `${p.trustScore ?? 100}%`;
+                            const cat = getCategory(p);
+                            const isTutor = cat === 'TUTOR';
+                            const accent = isTutor ? '#15803D' : '#D97706';
+                            const iconBg = isTutor ? '#F0FDF4' : '#FFFBEB';
+                            const isBusy = deletingId === pid && deleteMutation.isPending;
 
                             return (
                                 <View
                                     key={pid}
-                                    style={[
-                                        styles.providerCard,
-                                        { borderLeftColor: isSuspended ? '#DC2626' : isNeighbour ? '#15803D' : '#1D4ED8' },
-                                    ]}
+                                    style={[styles.providerCard, { borderLeftColor: isDeleteMode ? '#DC2626' : accent }]}
                                 >
                                     <View style={styles.cardHeader}>
                                         <View style={styles.identityRow}>
-                                            <View
-                                                style={[
-                                                    styles.avatarCircle,
-                                                    { backgroundColor: isNeighbour ? '#DCFCE7' : '#DBEAFE' },
-                                                ]}
-                                            >
+                                            <View style={[styles.avatarCircle, { backgroundColor: iconBg }]}>
                                                 <MaterialCommunityIcons
-                                                    name={isNeighbour ? 'home-account' : 'account-wrench-outline'}
+                                                    name={isTutor ? 'school' : 'broom'}
                                                     size={21}
-                                                    color={isNeighbour ? '#15803D' : '#1D4ED8'}
+                                                    color={accent}
                                                 />
                                             </View>
                                             <View style={styles.nameCol}>
                                                 <Text style={styles.providerName}>{p.name}</Text>
-                                                <Text
-                                                    style={[
-                                                        styles.providerType,
-                                                        { color: isNeighbour ? '#15803D' : '#1D4ED8' },
-                                                    ]}
-                                                >
-                                                    {isNeighbour
-                                                        ? `${t('Neighbour')} • ${t('Flat')} ${p.flatCode || t('Resident')}`
-                                                        : `${t('External')} • ${p.accountType || t('Permanent')}`}
+                                                <Text style={[styles.providerType, { color: accent }]}>
+                                                    {isTutor ? t('Tutor') : t('Maid')}
+                                                    {p.username ? ` • @${p.username}` : ''}
                                                 </Text>
                                             </View>
                                         </View>
-                                        <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-                                            <Text style={[styles.statusBadgeText, { color: statusColor }]}>
-                                                {statusLabel}
+                                        <View style={[styles.statusBadge, { backgroundColor: iconBg }]}>
+                                            <Text style={[styles.statusBadgeText, { color: accent }]}>
+                                                {isTutor ? t('TUTOR') : t('MAID')}
                                             </Text>
                                         </View>
                                     </View>
 
                                     <View style={styles.infoGrid}>
                                         <View style={styles.infoTile}>
-                                            <Text style={styles.infoLabel}>{t('Category')}</Text>
+                                            <Text style={styles.infoLabel}>{t('Phone')}</Text>
                                             <Text style={styles.infoVal} numberOfLines={1}>
-                                                {formatCategorySlug(p.categorySlug)}
+                                                {p.phone || '-'}
                                             </Text>
                                         </View>
                                         <View style={styles.infoTile}>
-                                            <Text style={styles.infoLabel}>{t('Rating')}</Text>
-                                            <Text style={styles.infoValAmber}>{ratingVal}</Text>
+                                            <Text style={styles.infoLabel}>{t('Experience')}</Text>
+                                            <Text style={styles.infoVal}>
+                                                {p.experienceYears || 0} {t('yrs')}
+                                            </Text>
                                         </View>
                                         <View style={styles.infoTile}>
-                                            <Text style={styles.infoLabel}>{t('Trust Score')}</Text>
-                                            <Text style={styles.infoValGreen}>{trustVal}</Text>
+                                            <Text style={styles.infoLabel}>{t('Hours')}</Text>
+                                            <Text style={styles.infoVal} numberOfLines={1}>
+                                                {p.workingHours || '08:00 - 18:00'}
+                                            </Text>
                                         </View>
-                                        {p.accessExpiresAt ? (
-                                            <View style={styles.infoTile}>
-                                                <Text style={styles.infoLabel}>{t('Access Expiry')}</Text>
-                                                <Text style={styles.infoValAmber}>
-                                                    {new Date(p.accessExpiresAt).toLocaleDateString()}
+                                    </View>
+
+                                    {isDeleteMode ? (
+                                        <View style={styles.btnRow}>
+                                            <TouchableOpacity
+                                                style={[styles.deleteBtn, isBusy && styles.deleteBtnDisabled]}
+                                                activeOpacity={0.85}
+                                                disabled={isBusy}
+                                                onPress={() => handleDelete(p)}
+                                            >
+                                                {isBusy ? (
+                                                    <ActivityIndicator size={15} color="#FFFFFF" />
+                                                ) : (
+                                                    <MaterialCommunityIcons name="trash-can-outline" size={16} color="#FFFFFF" />
+                                                )}
+                                                <Text style={styles.deleteBtnText}>
+                                                    {isBusy ? t('Deleting...') : t('Delete Provider')}
                                                 </Text>
-                                            </View>
-                                        ) : null}
-                                    </View>
-
-                                    <View style={styles.btnRow}>
-                                        {isTemporary ? (
-                                            <TouchableOpacity
-                                                style={styles.convertBtn}
-                                                activeOpacity={0.85}
-                                                onPress={() => handleConvert(p)}
-                                            >
-                                                <MaterialCommunityIcons name="account-arrow-up-outline" size={15} color="#FFFFFF" />
-                                                <Text style={styles.convertBtnText}>{t('Convert to Permanent')}</Text>
                                             </TouchableOpacity>
-                                        ) : null}
-
-                                        {!isSuspended ? (
-                                            <TouchableOpacity
-                                                style={styles.suspendBtn}
-                                                activeOpacity={0.85}
-                                                onPress={() => suspendMutation.mutate({ profileId: pid, action: 'SUSPEND' })}
-                                            >
-                                                <MaterialCommunityIcons name="account-off-outline" size={15} color="#DC2626" />
-                                                <Text style={styles.suspendBtnText}>{t('Suspend')}</Text>
-                                            </TouchableOpacity>
-                                        ) : (
-                                            <TouchableOpacity
-                                                style={styles.reactivateBtn}
-                                                activeOpacity={0.85}
-                                                onPress={() => suspendMutation.mutate({ profileId: pid, action: 'ACTIVATE' })}
-                                            >
-                                                <MaterialCommunityIcons name="account-check-outline" size={15} color="#FFFFFF" />
-                                                <Text style={styles.reactivateBtnText}>{t('Reactivate')}</Text>
-                                            </TouchableOpacity>
-                                        )}
-                                    </View>
+                                        </View>
+                                    ) : null}
                                 </View>
                             );
                         })}
@@ -338,59 +291,49 @@ export default function AdminAllProvidersScreen() {
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F1F5F9' },
-    content: { padding: 16, paddingBottom: 60 },
-    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
-
+    content: { padding: 16, paddingBottom: 40 },
+    innerWrap: { width: '100%', maxWidth: 940, alignSelf: 'center', gap: 14 },
     heroCard: {
-        backgroundColor: '#0369A1',
-        borderRadius: 18,
-        padding: 20,
-        gap: 16,
-        shadowColor: '#0C4A6E',
-        shadowOpacity: 0.16,
-        shadowRadius: 12,
-        shadowOffset: { width: 0, height: 4 },
-        elevation: 3,
+        backgroundColor: '#0C4A6E',
+        borderRadius: 20,
+        padding: 18,
+        gap: 14,
+    },
+    heroCardDelete: {
+        backgroundColor: '#7F1D1D',
     },
     heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
-    heroTextCol: { flex: 1 },
-    heroEyebrow: { fontSize: 11, fontWeight: '800', color: '#BAE6FD', letterSpacing: 0.8, marginBottom: 4 },
-    heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', marginBottom: 4 },
+    heroTextCol: { flex: 1, gap: 4 },
+    heroEyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: '#BAE6FD' },
+    heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
     heroSub: { fontSize: 13, color: '#E0F2FE', lineHeight: 19 },
     refreshBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        backgroundColor: 'rgba(255,255,255,0.18)',
+        backgroundColor: 'rgba(255,255,255,0.16)',
+        borderRadius: 12,
         paddingHorizontal: 12,
         paddingVertical: 8,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.22)',
     },
-    refreshBtnText: { fontSize: 12, fontWeight: '700', color: '#E0F2FE' },
-
-    statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    refreshBtnText: { fontSize: 12.5, fontWeight: '700', color: '#F0F9FF' },
+    statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     statTile: {
         flex: 1,
-        minWidth: 140,
-        backgroundColor: 'rgba(255,255,255,0.14)',
+        minWidth: 100,
+        backgroundColor: 'rgba(255,255,255,0.12)',
         borderRadius: 12,
-        paddingVertical: 11,
-        paddingHorizontal: 14,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
     },
-    statTileAlert: { backgroundColor: '#FEE2E2' },
-    statValue: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
-    statValueAlert: { color: '#B91C1C' },
-    statLabel: { fontSize: 11, fontWeight: '600', color: '#E0F2FE', marginTop: 2 },
-    statLabelAlert: { color: '#991B1B' },
-
+    statValue: { fontSize: 19, fontWeight: '800', color: '#FFFFFF' },
+    statLabel: { fontSize: 11, fontWeight: '600', color: '#BAE6FD', marginTop: 2 },
     filterPanel: {
         backgroundColor: '#FFFFFF',
-        borderRadius: 14,
-        padding: 12,
+        borderRadius: 16,
         borderWidth: 1,
         borderColor: '#E2E8F0',
+        padding: 12,
         gap: 10,
     },
     searchBox: {
@@ -398,123 +341,89 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 8,
         backgroundColor: '#F8FAFC',
-        borderRadius: 10,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-    },
-    searchInput: { flex: 1, fontSize: 13, color: '#0F172A', paddingVertical: 2 },
-    filterPillsRow: { flexDirection: 'row', gap: 8 },
-    filterPill: {
+        borderRadius: 12,
         paddingHorizontal: 12,
-        paddingVertical: 6,
+        minHeight: 42,
+    },
+    searchInput: { flex: 1, fontSize: 13.5, color: '#0F172A', paddingVertical: 6 },
+    filterPillsRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
+    filterPill: {
+        paddingHorizontal: 14,
+        paddingVertical: 8,
         borderRadius: 999,
         backgroundColor: '#F1F5F9',
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    filterPillActive: { backgroundColor: '#E0F2FE', borderColor: '#0284C7' },
-    filterPillText: { fontSize: 12, fontWeight: '600', color: '#475569' },
-    filterPillTextActive: { color: '#0369A1', fontWeight: '700' },
-
-    loadingBox: { paddingVertical: 40, alignItems: 'center' },
+    filterPillActive: { backgroundColor: '#0284C7', borderColor: '#0284C7' },
+    filterPillDeleteActive: { backgroundColor: '#DC2626', borderColor: '#DC2626' },
+    filterPillText: { fontSize: 12.5, fontWeight: '700', color: '#475569' },
+    filterPillTextActive: { color: '#FFFFFF' },
+    loadingBox: { paddingVertical: 48, alignItems: 'center' },
     emptyCard: {
         backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        padding: 28,
-        alignItems: 'center',
+        borderRadius: 18,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        gap: 6,
+        padding: 28,
+        alignItems: 'center',
+        gap: 8,
     },
     emptyIconWrap: {
-        width: 52,
-        height: 52,
-        borderRadius: 26,
+        width: 56,
+        height: 56,
+        borderRadius: 16,
         backgroundColor: '#F1F5F9',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 4,
     },
-    emptyTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
+    emptyTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
     emptySub: { fontSize: 13, color: '#64748B', textAlign: 'center' },
-
-    cardsGrid: { gap: 12 },
+    cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     providerCard: {
+        flex: 1,
+        minWidth: 300,
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
-        padding: 16,
         borderWidth: 1,
         borderColor: '#E2E8F0',
         borderLeftWidth: 4,
+        padding: 16,
         gap: 12,
     },
     cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
-    identityRow: { flexDirection: 'row', alignItems: 'center', gap: 11, flex: 1 },
+    identityRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
     avatarCircle: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-    nameCol: { flex: 1, gap: 2 },
-    providerName: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-    providerType: { fontSize: 12, fontWeight: '600' },
-    statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+    nameCol: { flex: 1 },
+    providerName: { fontSize: 15.5, fontWeight: '800', color: '#0F172A' },
+    providerType: { fontSize: 12, fontWeight: '700', marginTop: 2 },
+    statusBadge: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
     statusBadgeText: { fontSize: 11, fontWeight: '800' },
-
-    infoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    infoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     infoTile: {
         flex: 1,
-        minWidth: 160,
+        minWidth: 92,
         backgroundColor: '#F8FAFC',
         borderRadius: 10,
-        padding: 10,
+        padding: 9,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        gap: 2,
     },
-    infoLabel: { fontSize: 11, fontWeight: '600', color: '#64748B' },
-    infoVal: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
-    infoValAmber: { fontSize: 13, fontWeight: '700', color: '#B45309' },
-    infoValGreen: { fontSize: 13, fontWeight: '800', color: '#15803D' },
-
-    btnRow: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-        gap: 8,
-        paddingTop: 6,
-        borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
-        flexWrap: 'wrap',
-    },
-    convertBtn: {
+    infoLabel: { fontSize: 10.5, fontWeight: '700', color: '#64748B', textTransform: 'uppercase' },
+    infoVal: { fontSize: 12.5, fontWeight: '700', color: '#0F172A', marginTop: 2 },
+    btnRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
+    deleteBtn: {
+        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
         gap: 6,
-        backgroundColor: '#D97706',
-        paddingHorizontal: 13,
-        paddingVertical: 8,
+        backgroundColor: '#DC2626',
         borderRadius: 10,
+        paddingVertical: 11,
     },
-    convertBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
-    suspendBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: '#FEF2F2',
-        borderWidth: 1,
-        borderColor: '#FECACA',
-        paddingHorizontal: 13,
-        paddingVertical: 8,
-        borderRadius: 10,
-    },
-    suspendBtnText: { fontSize: 12, fontWeight: '700', color: '#DC2626' },
-    reactivateBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        backgroundColor: '#15803D',
-        paddingHorizontal: 13,
-        paddingVertical: 8,
-        borderRadius: 10,
-    },
-    reactivateBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+    deleteBtnDisabled: { opacity: 0.7 },
+    deleteBtnText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
 });

@@ -48,7 +48,7 @@ router.get('/', auth_1.authenticate, async (req, res) => {
             ORDER BY visits.scheduled_date ASC`, [agreementId, req.user.societyId]);
         return res.json(visits.rows);
     }
-    if (role === 'provider_external' || role === 'provider_internal') {
+    if (['provider_external', 'maid_external', 'tutor_external', 'provider_internal'].includes(role)) {
         if (date === 'today') {
             return res.json(await svc.getTodayVisits(userId));
         }

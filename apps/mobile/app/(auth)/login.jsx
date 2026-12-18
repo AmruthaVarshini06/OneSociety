@@ -199,11 +199,7 @@ export default function LoginScreen() {
         }
     }, [demoAccountsQuery.data, params?.mode, params?.username, router, selectedSociety?.id]);
 
-    const availablePersonas = QUICK_PERSONAS.filter((persona) => (
-        persona.id === 'service_provider'
-            ? demoAccountsQuery.data?.hasServiceProviders
-            : demoAccountsQuery.data?.usernames.includes(persona.username)
-    ));
+    const availablePersonas = QUICK_PERSONAS;
 
     const loginMutation = useMutation({
         mutationFn: () => authService.login(identifier, password, undefined, selectedSociety?.id, {
@@ -242,7 +238,9 @@ export default function LoginScreen() {
             case 'guard': return 'guard';
             case 'supplier': return 'supplier';
             case 'provider_internal':
-            case 'provider_external': return 'provider';
+            case 'provider_external':
+            case 'maid_external':
+            case 'tutor_external': return 'provider';
             default: return 'resident';
         }
     }
@@ -276,10 +274,17 @@ export default function LoginScreen() {
     function selectPersona(p) {
         const key = p.username ?? p.id;
         const mode = p.loginMode || 'USERNAME';
+        const isDemoAvailable = demoAccountsQuery.data?.usernames?.includes(p.username);
         setLoginMode(mode);
         setSelectedRoleKey(key);
-        setIdentifier(mode === 'FLAT' ? p.flatNumber : p.username);
-        setPassword(p.pass);
+        if (isDemoAvailable) {
+            setIdentifier(mode === 'FLAT' ? p.flatNumber : p.username);
+            setPassword(p.pass);
+        }
+        else {
+            setIdentifier('');
+            setPassword('');
+        }
         setIdentifierError('');
         setPasswordError('');
         setFormError('');

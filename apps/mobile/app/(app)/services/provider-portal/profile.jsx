@@ -55,7 +55,7 @@ export default function ProviderProfileEditScreen() {
     const router = useRouter();
     const queryClient = useQueryClient();
     const user = useAuthStore((s) => s.user);
-    const isExternal = user?.role === 'provider_external';
+    const isExternal = ['provider_external', 'maid_external', 'tutor_external'].includes(user?.role);
 
     const [editingId, setEditingId] = useState(null);
     const [category, setCategory] = useState('Domestic Help');

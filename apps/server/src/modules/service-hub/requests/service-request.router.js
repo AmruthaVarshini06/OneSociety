@@ -40,7 +40,7 @@ const router = (0, express_1.Router)();
 router.post('/', auth_1.authenticate, async (req, res, next) => {
     try {
         const { userId, societyId, role } = req.user;
-        if (role === 'provider_external')
+        if (['provider_external', 'maid_external', 'tutor_external'].includes(role))
             return res.status(403).json({ message: 'External providers cannot create requests' });
         const request = await svc.createServiceRequest({
             ...req.body,
