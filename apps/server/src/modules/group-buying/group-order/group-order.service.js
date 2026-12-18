@@ -48,7 +48,12 @@ function emitDemandUpdate(societyId, groupOrderId, totalDemandedQuantity, minimu
     });
 }
 function mapOrder(row) {
-    const tiers = Array.isArray(row.pricing_tiers) ? row.pricing_tiers : typeof row.pricing_tiers === 'string' ? JSON.parse(row.pricing_tiers) : [];
+    const rawTiers = Array.isArray(row.pricing_tiers) ? row.pricing_tiers : typeof row.pricing_tiers === 'string' ? JSON.parse(row.pricing_tiers) : [];
+    const tiers = rawTiers.map((t) => ({
+        ...t,
+        minQuantity: Number(t.minQuantity ?? t.minQty ?? 0),
+        pricePerUnit: Number(t.pricePerUnit ?? t.pricePaise ?? 0),
+    }));
     return {
         id: row.id,
         _id: row.id,

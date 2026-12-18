@@ -5,7 +5,6 @@ import { createCommunityEvent } from '../../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { SECURITY_EVENT_TYPES } from '../../../../src/utils/security-events';
 export default function NewEventScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -140,14 +139,6 @@ export default function NewEventScreen() {
                 {t(cat)}
               </Text>
             </TouchableOpacity>))}
-        </View>
-        <Text style={[styles.label, styles.securityCategoryLabel]}>{t('Security & Operations')}</Text>
-        <View style={styles.chipRow}>
-            {SECURITY_EVENT_TYPES.map((cat) => (<TouchableOpacity key={cat} style={[styles.chip, eventType === cat && styles.chipActive]} onPress={() => setEventType(cat)}>
-                <Text style={[styles.chipText, eventType === cat && styles.chipTextActive]}>
-                  {t(cat)}
-                </Text>
-              </TouchableOpacity>))}
         </View>
       </View>
 

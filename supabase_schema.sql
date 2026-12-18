@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS escrow_entries (
     owner_id UUID REFERENCES users(id) ON DELETE SET NULL,
     type VARCHAR(30) NOT NULL, -- HOLD, RELEASE, REFUND, DEDUCT
     amount_paise BIGINT NOT NULL,
-    purpose VARCHAR(50) NOT NULL,
+    purpose VARCHAR(255) NOT NULL,
     reference_id UUID,
     idempotency_key VARCHAR(255) UNIQUE NOT NULL,
     status VARCHAR(30) DEFAULT 'CONFIRMED',

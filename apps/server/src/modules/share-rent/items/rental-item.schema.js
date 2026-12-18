@@ -18,7 +18,7 @@ exports.createRentalItemSchema = zod_1.z
     .object({
     name: zod_1.z.string().min(2, 'Name must be at least 2 characters').max(100),
     category: zod_1.z.string().min(2, 'Category is required').max(50),
-    description: zod_1.z.string().min(10, 'Description must be at least 10 characters').max(1000),
+    description: zod_1.z.string().min(3, 'Description must be at least 3 characters').max(1000),
     photos: zod_1.z.array(zod_1.z.string()).min(1, 'At least 1 baseline condition photo is required'),
     ageYears: zod_1.z.number().min(0).default(0),
     condition: zod_1.z.enum(['LIKE_NEW', 'GOOD', 'FAIR', 'HEAVILY_USED']).default('GOOD'),

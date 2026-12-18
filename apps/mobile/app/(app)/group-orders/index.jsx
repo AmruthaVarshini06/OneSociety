@@ -91,12 +91,17 @@ function getDealPriceText(order, t) {
 
 function OrderCard({ order }) {
     const { t } = useTranslation();
-    const meta = STATUS_META[order.status] ?? {
-        color: '#475569',
-        bg: '#F1F5F9',
-        label: order.status,
-        icon: 'tag-outline',
-    };
+    const isDemandDeadlinePassed =
+        order.status === 'DEMAND_OPEN' &&
+        Boolean(order.demandCloseAt && new Date(order.demandCloseAt).getTime() <= Date.now());
+    const meta = isDemandDeadlinePassed
+        ? { color: '#B91C1C', bg: '#FEE2E2', label: 'Demand Closed', icon: 'clock-alert-outline' }
+        : (STATUS_META[order.status] ?? {
+            color: '#475569',
+            bg: '#F1F5F9',
+            label: order.status,
+            icon: 'tag-outline',
+        });
     const label = t(meta.label);
     const minQty = Math.max(order.minimumQuantity || 1, 1);
     const progress = Math.min((order.totalDemandedQuantity || 0) / minQty, 1);

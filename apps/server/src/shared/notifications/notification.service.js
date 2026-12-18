@@ -5,6 +5,8 @@ exports.sendSocietyNotification = sendSocietyNotification;
 exports.getUserNotifications = getUserNotifications;
 exports.markNotificationRead = markNotificationRead;
 exports.markAllNotificationsRead = markAllNotificationsRead;
+exports.deleteNotification = deleteNotification;
+exports.clearAllNotifications = clearAllNotifications;
 const supabase_1 = require("../../config/supabase");
 const whatsapp_mock_1 = require("./adapters/whatsapp.mock");
 const expo_push_1 = require("./adapters/expo.push");
@@ -89,6 +91,8 @@ async function sendSocietyNotification(societyId, title, body, type, referenceId
     }
 }
 const ROLE_EXCLUDED_TYPES = {
+    resident: ['grouporder.suggestion', 'offer.submitted', 'SERVICE_COMPLAINT_NEW'],
+    president: ['SERVICE_REQUEST_NEW', 'SERVICE_REQUEST_ACCEPTED', 'SERVICE_REQUEST_REJECTED'],
     guard: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
     supplier: ['grouporder.suggestion'],
     provider_internal: ['grouporder.suggestion', 'offer.submitted', 'offer.selected', 'grouporder.demand_open', 'grouporder.offers_open', 'grouporder.cancelled', 'group-buy'],
@@ -140,5 +144,13 @@ async function markNotificationRead(notificationId, userId) {
 }
 async function markAllNotificationsRead(userId) {
     const res = await (0, supabase_1.query)(`UPDATE notifications SET is_read = true WHERE user_id = $1 AND is_read = false`, [userId]);
+    return res.rowCount || 0;
+}
+async function deleteNotification(notificationId, userId) {
+    const res = await (0, supabase_1.query)(`DELETE FROM notifications WHERE id = $1 AND user_id = $2 RETURNING id`, [notificationId, userId]);
+    return res.rowCount > 0;
+}
+async function clearAllNotifications(userId) {
+    const res = await (0, supabase_1.query)(`DELETE FROM notifications WHERE user_id = $1`, [userId]);
     return res.rowCount || 0;
 }

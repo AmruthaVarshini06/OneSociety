@@ -32,7 +32,7 @@ export default function SocietyHelpLayout() {
               </TouchableOpacity>),
         }}>
       <Stack.Screen name="index" options={{ title: t('Society Help') }}/>
-      <Stack.Screen name="passes" options={{ title: t('My Passes & Visitor QR') }}/>
+      <Stack.Screen name="passes" options={{ title: t('Visitor Passes & QR') }}/>
       <Stack.Screen name="visitor-link/[code]" options={{ title: t('Visitor Pass') }}/>
       <Stack.Screen name="maintenance/index" options={{ title: t('Maintenance Accounts') }}/>
       <Stack.Screen name="maintenance/pay" options={{ title: t('Pay Maintenance') }}/>

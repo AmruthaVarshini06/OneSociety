@@ -33,33 +33,45 @@ export default function ResidentHomeScreen() {
         return null;
     }
 
-    const displayName = user?.fullName || user?.username || t('Suresh Kumar');
+    const rawName = user?.fullName || user?.username || t('Suresh Kumar');
+    const displayName = rawName
+        .replace(/[._]+/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
     const flatTag = user?.flatCode ? t('Flat {{flat}}', { flat: user.flatCode }) : t('Flat A-102 • Block A');
-    const totalDue = unpaidDues.reduce((sum, d) => sum + Number(d.amount || 0), 0) || 2500;
+    const totalDue = unpaidDues.reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.innerWrap}>
-            <Surface style={styles.profileHeader} elevation={2}>
+            <View style={styles.profileHeader}>
               <View style={styles.profileTopRow}>
                 <View style={styles.profileInfo}>
-                  <Text style={styles.societyName}>{t('Green Valley Apartments')}</Text>
-                  <Text variant="headlineSmall" style={styles.residentName}>
-                    {displayName}
-                  </Text>
+                  <Text style={styles.societyName}>{t('GREEN VALLEY APARTMENTS • RESIDENT PORTAL')}</Text>
+                  <Text style={styles.residentName}>{displayName}</Text>
                   <View style={styles.flatTagRow}>
-                    <Chip icon="home" style={styles.flatChip} textStyle={styles.flatChipText}>
-                      {flatTag}
-                    </Chip>
-                    <Chip icon="shield-check" style={styles.verifiedChip} textStyle={styles.verifiedChipText}>
-                      {t('Verified Member')}
-                    </Chip>
+                    <View style={styles.flatPill}>
+                      <MaterialCommunityIcons name="home-outline" size={14} color="#DBEAFE" />
+                      <Text style={styles.flatPillText}>{flatTag}</Text>
+                    </View>
+                    <View style={styles.verifiedPill}>
+                      <MaterialCommunityIcons name="shield-check" size={14} color="#15803D" />
+                      <Text style={styles.verifiedPillText}>{t('Verified Member')}</Text>
+                    </View>
                   </View>
                 </View>
-                <Avatar.Icon size={52} icon="account" style={styles.avatarIcon} color="#1E3A8A"/>
+                <TouchableOpacity
+                  style={styles.avatarBtn}
+                  activeOpacity={0.85}
+                  onPress={() => router.push('/(app)/profile')}
+                >
+                  <MaterialCommunityIcons name="account" size={26} color="#1E3A8A" />
+                </TouchableOpacity>
               </View>
-            </Surface>
+            </View>
 
             {unpaidDues.length > 0 && (
               <Surface style={styles.duesAlert} elevation={1}>
@@ -241,27 +253,71 @@ const styles = StyleSheet.create({
         backgroundColor: '#1E3A8A',
         borderRadius: 20,
         padding: 20,
+        gap: 14,
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.14,
+        shadowRadius: 12,
+        elevation: 4,
     },
     profileTopRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 12,
     },
-    profileInfo: { flex: 1, paddingRight: 8 },
+    profileInfo: { flex: 1 },
     societyName: {
-        fontSize: 12,
-        fontWeight: '700',
+        fontSize: 11,
+        fontWeight: '800',
         color: '#93C5FD',
         textTransform: 'uppercase',
-        letterSpacing: 0.8,
+        letterSpacing: 1,
     },
-    residentName: { fontWeight: '900', color: '#FFFFFF', marginTop: 2 },
+    residentName: { fontSize: 24, fontWeight: '900', color: '#FFFFFF', marginTop: 2 },
     flatTagRow: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-    flatChip: { backgroundColor: 'rgba(255,255,255,0.16)', height: 28 },
-    flatChipText: { fontSize: 11, color: '#FFFFFF', fontWeight: '700' },
-    verifiedChip: { backgroundColor: '#DCFCE7', height: 28 },
-    verifiedChipText: { fontSize: 11, color: '#15803D', fontWeight: '700' },
-    avatarIcon: { backgroundColor: '#FFFFFF' },
+    flatPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: 'rgba(255,255,255,0.16)',
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
+    flatPillText: { fontSize: 12, color: '#FFFFFF', fontWeight: '700' },
+    verifiedPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: '#DCFCE7',
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
+    verifiedPillText: { fontSize: 12, color: '#15803D', fontWeight: '800' },
+    avatarBtn: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    heroQuickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    heroTile: {
+        flex: 1,
+        minWidth: 145,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: 'rgba(255,255,255,0.13)',
+        borderRadius: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+    },
+    heroTileLabel: { fontSize: 11, fontWeight: '600', color: '#BFDBFE' },
+    heroTileValue: { fontSize: 14, fontWeight: '800', color: '#FFFFFF', marginTop: 1 },
     duesAlert: {
         backgroundColor: '#FFFBEB',
         borderRadius: 16,

@@ -341,7 +341,7 @@ export default function ShiftHandoverScreen() {
             {sent.map((item) => (
               <View key={item.id} style={styles.msgCard}>
                 <View style={styles.msgTopRow}>
-                  <Text style={styles.msgSender}>{t('To: {{name}}', { name: item.toGuardName })}</Text>
+                  <Text style={styles.msgSender}>{`${t('To:')} ${item.toGuardName || t('Next Shift')}`}</Text>
                   <View style={[styles.msgStatusBadge, item.isRead ? styles.msgReadBadge : styles.msgPendingBadge]}>
                     <Text style={[styles.msgStatusText, item.isRead ? styles.msgReadText : styles.msgPendingText]}>
                       {item.isRead ? t('Read') : t('Delivered')}

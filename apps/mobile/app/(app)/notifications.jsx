@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { getNotifications, markNotificationRead, markAllNotificationsRead, } from '../../src/services/notifications';
+import { getNotifications, markNotificationRead, markAllNotificationsRead, deleteNotification, clearAllNotifications, } from '../../src/services/notifications';
 import { resolveNotificationRoute } from '../../src/services/pushNotifications';
 import { useAuthStore } from '../../src/store/auth';
 import TranslatedText from '../../src/components/TranslatedText';
@@ -129,6 +129,16 @@ export default function NotificationsScreen() {
         onSuccess: invalidateAll,
     });
 
+    const deleteNotifMutation = useMutation({
+        mutationFn: (id) => deleteNotification(id),
+        onSuccess: invalidateAll,
+    });
+
+    const clearAllMutation = useMutation({
+        mutationFn: () => clearAllNotifications(),
+        onSuccess: invalidateAll,
+    });
+
     const handleNotificationPress = (notif) => {
         const notifId = notif.id || notif._id;
         if (!notif.isRead && notifId) {
@@ -165,16 +175,28 @@ export default function NotificationsScreen() {
                     {t('Updates on maintenance dues, complaints, rentals, and group orders')}
                   </Text>
                 </View>
-                {unreadCount > 0 && (
-                  <TouchableOpacity
-                    style={styles.markAllBtn}
-                    disabled={markAllReadMutation.isPending}
-                    onPress={() => markAllReadMutation.mutate()}
-                  >
-                    <MaterialCommunityIcons name="check-all" size={16} color="#1E3A8A"/>
-                    <Text style={styles.markAllText}>{t('notifications.markAllRead')}</Text>
-                  </TouchableOpacity>
-                )}
+                <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                  {unreadCount > 0 && (
+                    <TouchableOpacity
+                      style={styles.markAllBtn}
+                      disabled={markAllReadMutation.isPending}
+                      onPress={() => markAllReadMutation.mutate()}
+                    >
+                      <MaterialCommunityIcons name="check-all" size={16} color="#1E3A8A"/>
+                      <Text style={styles.markAllText}>{t('notifications.markAllRead')}</Text>
+                    </TouchableOpacity>
+                  )}
+                  {notifications.length > 0 && (
+                    <TouchableOpacity
+                      style={[styles.markAllBtn, { backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' }]}
+                      disabled={clearAllMutation.isPending}
+                      onPress={() => clearAllMutation.mutate()}
+                    >
+                      <MaterialCommunityIcons name="trash-can-outline" size={15} color="#FFFFFF"/>
+                      <Text style={[styles.markAllText, { color: '#FFFFFF' }]}>{t('Clear All')}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             </View>
 
@@ -293,18 +315,32 @@ export default function NotificationsScreen() {
                                   </View>
                                 ) : <View />}
 
-                                {!notif.isRead && notifId && (
-                                  <TouchableOpacity
-                                    style={styles.inlineReadBtn}
-                                    onPress={(e) => {
-                                        e?.stopPropagation?.();
-                                        markReadMutation.mutate(notifId);
-                                    }}
-                                  >
-                                    <MaterialCommunityIcons name="check" size={14} color="#1E40AF"/>
-                                    <Text style={styles.inlineReadText}>{t('Mark read')}</Text>
-                                  </TouchableOpacity>
-                                )}
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                  {!notif.isRead && notifId && (
+                                    <TouchableOpacity
+                                      style={styles.inlineReadBtn}
+                                      onPress={(e) => {
+                                          e?.stopPropagation?.();
+                                          markReadMutation.mutate(notifId);
+                                      }}
+                                    >
+                                      <MaterialCommunityIcons name="check" size={14} color="#1E40AF"/>
+                                      <Text style={styles.inlineReadText}>{t('Mark read')}</Text>
+                                    </TouchableOpacity>
+                                  )}
+                                  {notifId && (
+                                    <TouchableOpacity
+                                      style={[styles.inlineReadBtn, { backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1 }]}
+                                      onPress={(e) => {
+                                          e?.stopPropagation?.();
+                                          deleteNotifMutation.mutate(notifId);
+                                      }}
+                                    >
+                                      <MaterialCommunityIcons name="close" size={14} color="#DC2626"/>
+                                      <Text style={[styles.inlineReadText, { color: '#DC2626' }]}>{t('Clear')}</Text>
+                                    </TouchableOpacity>
+                                  )}
+                                </View>
                               </View>
                             </View>
                           </TouchableOpacity>

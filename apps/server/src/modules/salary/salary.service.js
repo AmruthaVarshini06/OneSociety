@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.recordWatchmanSalaryPayment = recordWatchmanSalaryPayment;
 exports.getGuardSalaryRecords = getGuardSalaryRecords;
+exports.getSocietyGuards = getSocietyGuards;
 const supabase_1 = require("../../config/supabase");
 const maintenance_service_1 = require("../society-help/services/maintenance.service");
 
@@ -25,9 +26,22 @@ async function recordWatchmanSalaryPayment(societyId, presidentUserId, guardUser
         amountPaise: dto.amountPaise,
         payee: `${guardName} (Watchman Salary)`,
         paymentMode: 'BANK_TRANSFER',
-        description: `Watchman salary for ${dto.month} (Ref: ${dto.reference})`,
+        description: dto.reference ? `Watchman salary for ${dto.month} (Ref: ${dto.reference})` : `Watchman salary for ${dto.month}`,
         proofPhotos: [dto.proofPhoto],
     });
+}
+
+async function getSocietyGuards(societyId) {
+    const res = await (0, supabase_1.query)(
+        `SELECT id, username, full_name, phone FROM users WHERE society_id = $1 AND role = 'guard' ORDER BY COALESCE(full_name, username) ASC`,
+        [societyId]
+    );
+    return res.rows.map((g) => ({
+        id: g.id,
+        username: g.username,
+        fullName: g.full_name || g.username,
+        phone: g.phone || '',
+    }));
 }
 
 /**

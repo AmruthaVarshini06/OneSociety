@@ -61,13 +61,13 @@ export default function PresidentHomeScreen() {
             title: t('Resident Approvals'),
             category: t('MEMBER ACCESS'),
             subtitle: pendingResidents > 0
-                ? t('{{count}} pending resident signup request(s) awaiting your approval.', { count: pendingResidents })
+                ? `${pendingResidents} ${t('pending resident signup request(s) awaiting your approval.')}`
                 : t('Review resident signup requests, inspect flat/contact details, and approve or reject access.'),
             icon: 'account-check',
             iconBg: '#DCFCE7',
             accent: '#15803D',
             primaryAction: {
-                label: pendingResidents > 0 ? t('Review Pending ({{count}})', { count: pendingResidents }) : t('Resident Approvals'),
+                label: pendingResidents > 0 ? `${t('Review Pending')} (${pendingResidents})` : t('Resident Approvals'),
                 onPress: () => router.push('/(app)/society-help/admin/resident-approvals'),
             },
         },
@@ -117,22 +117,6 @@ export default function PresidentHomeScreen() {
             secondaryAction: {
                 label: t('Provider Approvals'),
                 onPress: () => router.push('/(app)/services/admin/verification-queue'),
-            },
-        },
-        {
-            title: t('Share & Rent Oversight'),
-            category: t('NEIGHBOURHOOD SHARING'),
-            subtitle: t('Review contested item prices · Monitor safe escrow security deposits · Mediate item damage claims'),
-            icon: 'swap-horizontal-bold',
-            iconBg: '#F0FDF4',
-            accent: '#16A34A',
-            primaryAction: {
-                label: t('Price Appeals Queue'),
-                onPress: () => router.push('/(app)/rentals/admin/reviews'),
-            },
-            secondaryAction: {
-                label: t('Dispute Settlement'),
-                onPress: () => router.push('/(app)/rentals/admin/disputes'),
             },
         },
         {

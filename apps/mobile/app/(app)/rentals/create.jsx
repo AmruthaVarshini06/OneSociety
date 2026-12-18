@@ -294,8 +294,14 @@ export default function CreateRentalItemScreen() {
             }
         }
         catch (err) {
-            const msg = err?.response?.data?.message || err?.response?.data?.error || (err instanceof Error ? err.message : t('Failed to publish listing'));
-            setFormError(msg);
+            const data = err?.response?.data;
+            const firstDetail = Array.isArray(data?.errors)
+                ? (data.errors[0]?.message || data.errors[0])
+                : Array.isArray(data?.details)
+                  ? (data.details[0]?.message || data.details[0])
+                  : '';
+            const msg = firstDetail || data?.message || data?.error || (err instanceof Error ? err.message : t('Failed to publish listing'));
+            setFormError(String(msg));
         }
         finally {
             setIsSubmitting(false);
