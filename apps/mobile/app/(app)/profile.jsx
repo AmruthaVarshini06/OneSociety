@@ -119,7 +119,7 @@ export default function ProfileScreen() {
             : user?.role === 'supplier'
                 ? '#0F766E'
                 : isProviderRole
-                    ? '#9A3412'
+                    ? '#1E3A8A'
                     : '#1E3A8A';
 
     const roleIcon = user?.role === 'president'
