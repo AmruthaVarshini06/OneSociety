@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generatePaymentWindow = generatePaymentWindow;
 exports.generateRecurringMonthlyWindows = generateRecurringMonthlyWindows;
+exports.createServicePaymentOrder = createServicePaymentOrder;
 exports.recordPayment = recordPayment;
 exports.confirmReceipt = confirmReceipt;
 exports.markOverdue = markOverdue;
@@ -9,6 +10,7 @@ exports.getProviderEarnings = getProviderEarnings;
 exports.getSeekerPayments = getSeekerPayments;
 const supabase_1 = require("../../../config/supabase");
 const notification_service_1 = require("../../../shared/notifications/notification.service");
+const razorpay_adapter_1 = require("../../group-buying/payment/razorpay.adapter");
 function mapPayment(row) {
     return {
         id: row.id,
@@ -106,7 +108,7 @@ async function generateRecurringMonthlyWindows(agreementId, forMonth) {
         return;
     await generatePaymentWindow(agreementId, forMonth);
 }
-async function recordPayment(paymentId, seekerId, amountPaise, mode, offlineReference) {
+async function createServicePaymentOrder(paymentId, seekerId) {
     const check = await (0, supabase_1.query)('SELECT * FROM service_payments WHERE id = $1', [paymentId]);
     const payment = check.rows[0];
     if (!payment)
@@ -115,6 +117,33 @@ async function recordPayment(paymentId, seekerId, amountPaise, mode, offlineRefe
         throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
     if (payment.status === 'CONFIRMED')
         throw Object.assign(new Error('Already paid'), { statusCode: 400 });
+    const amountPaise = Number(payment.amount_paise || 0);
+    if (amountPaise <= 0)
+        throw Object.assign(new Error('Invalid payment amount'), { statusCode: 400 });
+    const rzOrder = await (0, razorpay_adapter_1.createRazorpayOrder)(amountPaise, `svc-${payment.id.slice(0, 12)}`, 'INR');
+    return {
+        orderId: rzOrder.id,
+        amountPaise,
+        currency: 'INR',
+        keyId: (0, razorpay_adapter_1.getRazorpayKeyId)(),
+        sandbox: String(rzOrder.id || '').startsWith('mock_'),
+    };
+}
+async function recordPayment(paymentId, seekerId, amountPaise, mode, offlineReference, rzpPayload) {
+    const check = await (0, supabase_1.query)('SELECT * FROM service_payments WHERE id = $1', [paymentId]);
+    const payment = check.rows[0];
+    if (!payment)
+        throw Object.assign(new Error('Payment not found'), { statusCode: 404 });
+    if (payment.seeker_id.toString() !== seekerId)
+        throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
+    if (payment.status === 'CONFIRMED')
+        throw Object.assign(new Error('Already paid'), { statusCode: 400 });
+    if (mode === 'IN_APP' && rzpPayload?.razorpayOrderId && rzpPayload?.razorpayPaymentId && rzpPayload?.razorpaySignature) {
+        const valid = (0, razorpay_adapter_1.verifyRazorpaySignature)(rzpPayload.razorpayOrderId, rzpPayload.razorpayPaymentId, rzpPayload.razorpaySignature);
+        if (!valid)
+            throw Object.assign(new Error('Invalid Razorpay payment signature'), { statusCode: 400 });
+    }
+    const finalRef = offlineReference || rzpPayload?.razorpayPaymentId || null;
     const isConfirmed = mode === 'IN_APP';
     const newStatus = isConfirmed ? 'CONFIRMED' : 'PAID_PENDING_CONFIRMATION';
     const confirmedAt = isConfirmed ? new Date().toISOString() : null;
@@ -123,7 +152,7 @@ async function recordPayment(paymentId, seekerId, amountPaise, mode, offlineRefe
      SET amount_paise = $1, mode = $2, paid_at = NOW(), offline_reference = $3,
          status = $4, confirmed_at = $5, confirmed_by = $6
      WHERE id = $7
-     RETURNING *`, [amountPaise, mode, offlineReference || null, newStatus, confirmedAt, confirmedBy, paymentId]);
+     RETURNING *`, [amountPaise, mode, finalRef, newStatus, confirmedAt, confirmedBy, paymentId]);
     if (!isConfirmed) {
         await (0, notification_service_1.sendNotification)(payment.provider_user_id.toString(), 'Payment received — confirm', `Seeker marked ₹${(amountPaise / 100).toFixed(2)} as paid via ${mode}. Please confirm receipt.`, 'SERVICE_PAYMENT_CONFIRM_REQUEST', paymentId, { paymentId });
     }

@@ -20,6 +20,8 @@ export default function MaintenanceAccountsScreen() {
     const [submittingQuery, setSubmittingQuery] = useState(false);
     const [downloadingPdf, setDownloadingPdf] = useState(false);
     const [showAllMonths, setShowAllMonths] = useState(false);
+    const [selectedLedgerMonth, setSelectedLedgerMonth] = useState('ALL');
+    const [expandedIncomeMonths, setExpandedIncomeMonths] = useState({});
 
     const handleDownloadStatement = async () => {
         try {
@@ -92,7 +94,20 @@ export default function MaintenanceAccountsScreen() {
     const balanceRs = Math.round((data?.currentBalancePaise || 0) / 100);
     const incomeRs = Math.round((data?.totalIncomePaise || 0) / 100);
     const expenseRs = Math.round((data?.totalExpensePaise || 0) / 100);
+    const getEntryMonthKey = (entry) => {
+        if (!entry?.date)
+            return 'Other';
+        const d = new Date(entry.date);
+        if (Number.isNaN(d.getTime()))
+            return 'Other';
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+    const availableLedgerMonths = Array.from(
+        new Set((data?.entries || []).map((e) => getEntryMonthKey(e)).filter((m) => m !== 'Other'))
+    ).sort((a, b) => b.localeCompare(a));
     const filteredEntries = (data?.entries || []).filter((e) => {
+        if (selectedLedgerMonth !== 'ALL' && getEntryMonthKey(e) !== selectedLedgerMonth)
+            return false;
         if (filterType === 'ALL')
             return true;
         if (filterType === 'SALARY') {
@@ -101,6 +116,33 @@ export default function MaintenanceAccountsScreen() {
         }
         return e.entryType === filterType;
     });
+    const ledgerDisplayItems = (() => {
+        const items = [];
+        const incomeGroups = {};
+        for (const entry of filteredEntries) {
+            if (entry.entryType === 'INCOME') {
+                const mk = getEntryMonthKey(entry);
+                if (!incomeGroups[mk]) {
+                    incomeGroups[mk] = {
+                        kind: 'INCOME_GROUP',
+                        monthKey: mk,
+                        totalPaise: 0,
+                        entries: [],
+                    };
+                    items.push(incomeGroups[mk]);
+                }
+                incomeGroups[mk].totalPaise += Number(entry.amountPaise || 0);
+                incomeGroups[mk].entries.push(entry);
+            }
+            else {
+                items.push({ kind: 'ENTRY', entry });
+            }
+        }
+        return items;
+    })();
+    const toggleIncomeGroup = (monthKey) => {
+        setExpandedIncomeMonths((prev) => ({ ...prev, [monthKey]: !prev[monthKey] }));
+    };
     const formatShortRupees = (val) => {
         if (val >= 100000)
             return `₹${(val / 100000).toFixed(1)}L`;
@@ -302,7 +344,84 @@ export default function MaintenanceAccountsScreen() {
         </View>
       </View>
 
-      {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 20 }}/>) : (filteredEntries.map((entry) => {
+      {availableLedgerMonths.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthFilterScroll} contentContainerStyle={styles.monthFilterRow}>
+          <TouchableOpacity
+            style={[styles.monthFilterChip, selectedLedgerMonth === 'ALL' && styles.monthFilterChipActive]}
+            onPress={() => setSelectedLedgerMonth('ALL')}
+          >
+            <Text style={[styles.monthFilterText, selectedLedgerMonth === 'ALL' && styles.monthFilterTextActive]}>
+              {t('All Months')}
+            </Text>
+          </TouchableOpacity>
+          {availableLedgerMonths.map((mk) => (
+            <TouchableOpacity
+              key={mk}
+              style={[styles.monthFilterChip, selectedLedgerMonth === mk && styles.monthFilterChipActive]}
+              onPress={() => setSelectedLedgerMonth(mk)}
+            >
+              <Text style={[styles.monthFilterText, selectedLedgerMonth === mk && styles.monthFilterTextActive]}>
+                {formatMonthLabel(mk)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      ) : null}
+
+      {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 20 }}/>) : (ledgerDisplayItems.map((item) => {
+            if (item.kind === 'INCOME_GROUP') {
+                const isExpanded = !!expandedIncomeMonths[item.monthKey];
+                const flatCount = item.entries.length;
+                return (
+                  <View key={`inc-${item.monthKey}`} style={[styles.txnCard, styles.incomeGroupCard]}>
+                    <TouchableOpacity style={styles.txnHeader} activeOpacity={0.75} onPress={() => toggleIncomeGroup(item.monthKey)}>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <Text style={styles.txnCategory}>{t('Maintenance Collections')}</Text>
+                          <View style={styles.flatCountPill}>
+                            <Text style={styles.flatCountText}>
+                              {`${flatCount} ${flatCount === 1 ? t('Flat') : t('Flats')}`}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.txnDesc}>
+                          {`${formatMonthLabel(item.monthKey)} • ${t('Tap to view flat-by-flat receipts')}`}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={[styles.txnAmount, { color: '#16A34A' }]}>
+                          +₹{formatLocaleNumber(item.totalPaise / 100)}
+                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 4 }}>
+                          <Text style={styles.expandLinkText}>
+                            {isExpanded ? t('Hide Flats') : t('View Flats')}
+                          </Text>
+                          <MaterialCommunityIcons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={15} color="#1E3A8A"/>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+
+                    {isExpanded ? (
+                      <View style={styles.flatBreakdownList}>
+                        {item.entries.map((sub, idx) => (
+                          <View key={sub._id} style={[styles.flatBreakdownRow, idx % 2 === 1 && styles.flatBreakdownAlt]}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.flatBreakdownName}>{sub.payeeOrPayer}</Text>
+                              <Text style={styles.flatBreakdownMeta}>
+                                {sub.entryNumber} • {formatLocaleDate(sub.date, { month: 'short', day: 'numeric' })} • {translateIfKnown(`paymentMode.${sub.paymentMode}`, sub.paymentMode)}
+                              </Text>
+                            </View>
+                            <Text style={styles.flatBreakdownAmt}>
+                              +₹{formatLocaleNumber(sub.amountPaise / 100)}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+            }
+            const entry = item.entry;
             const isIncome = entry.entryType === 'INCOME';
             return (<View key={entry._id} style={[styles.txnCard, entry.isAnomaly && styles.txnCardAnomaly]}>
               <View style={styles.txnHeader}>
@@ -656,4 +775,44 @@ const styles = StyleSheet.create({
         borderRadius: 999,
     },
     anomalyBadgeText: { fontSize: 10.5, fontWeight: '800', color: '#B91C1C' },
+    monthFilterScroll: { marginBottom: 10 },
+    monthFilterRow: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
+    monthFilterChip: {
+        paddingHorizontal: 11,
+        paddingVertical: 6,
+        borderRadius: 999,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    monthFilterChipActive: { backgroundColor: '#1E3A8A', borderColor: '#1E3A8A' },
+    monthFilterText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+    monthFilterTextActive: { color: '#FFFFFF' },
+    incomeGroupCard: { borderLeftWidth: 4, borderLeftColor: '#16A34A' },
+    flatCountPill: {
+        backgroundColor: '#DCFCE7',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 999,
+    },
+    flatCountText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
+    expandLinkText: { fontSize: 11.5, fontWeight: '700', color: '#1E3A8A' },
+    flatBreakdownList: {
+        marginTop: 10,
+        borderTopWidth: 1,
+        borderTopColor: '#E2E8F0',
+        paddingTop: 6,
+    },
+    flatBreakdownRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 7,
+        paddingHorizontal: 8,
+        borderRadius: 6,
+    },
+    flatBreakdownAlt: { backgroundColor: '#F8FAFC' },
+    flatBreakdownName: { fontSize: 12.5, fontWeight: '700', color: '#1E293B' },
+    flatBreakdownMeta: { fontSize: 11, color: '#64748B', marginTop: 1 },
+    flatBreakdownAmt: { fontSize: 12.5, fontWeight: '800', color: '#16A34A' },
 });

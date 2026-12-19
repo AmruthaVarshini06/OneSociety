@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Alert, RefreshControl } from 'react-native';
+import { StyleSheet, ScrollView, View, Alert, RefreshControl, Platform } from 'react-native';
 import { Card, Text, Button, Chip, SegmentedButtons, Dialog, Portal, TextInput, ActivityIndicator } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getSeekerPayments, recordPayment } from '../../../../src/services/service-hub-payments';
+import { getSeekerPayments, recordPayment, createServicePaymentOrder } from '../../../../src/services/service-hub-payments';
+import { openRazorpayCheckout } from '../../../../src/utils/razorpayCheckout';
+import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleDateTime, translateIfKnown, translateServiceOption } from '../../../../src/i18n';
 export default function SeekerPaymentsScreen() {
     const { t } = useTranslation();
+    const { user } = useAuthStore();
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState('ALL');
     const [payDialogVisible, setPayDialogVisible] = useState(false);
@@ -24,6 +27,28 @@ export default function SeekerPaymentsScreen() {
         mutationFn: async () => {
             if (!selectedPayment)
                 return;
+            if (paymentMode === 'IN_APP') {
+                const orderRes = await createServicePaymentOrder(selectedPayment._id);
+                const order = orderRes.data;
+                if (Platform.OS === 'web' && order && !order.sandbox && order.keyId && !String(order.orderId).startsWith('mock_')) {
+                    setPayDialogVisible(false);
+                    const rzpRes = await openRazorpayCheckout({
+                        keyId: order.keyId,
+                        orderId: order.orderId,
+                        amountPaise: order.amountPaise,
+                        name: 'OneSociety • Service Hub',
+                        description: selectedPayment.cycleMonth
+                            ? `Service Payment (${selectedPayment.cycleMonth})`
+                            : 'Service Provider Payment',
+                        prefill: {
+                            name: user?.fullName || user?.username || 'Resident',
+                            email: user?.email || '',
+                            contact: user?.phone || '',
+                        },
+                    });
+                    return recordPayment(selectedPayment._id, selectedPayment.amountPaise, 'IN_APP', undefined, rzpRes);
+                }
+            }
             return recordPayment(selectedPayment._id, selectedPayment.amountPaise, paymentMode, offlineRef);
         },
         onSuccess: () => {

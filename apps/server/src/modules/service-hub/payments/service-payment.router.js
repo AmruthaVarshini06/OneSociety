@@ -50,11 +50,19 @@ router.get('/', auth_1.authenticate, async (req, res) => {
     const payments = await svc.getSeekerPayments(userId);
     res.json(payments);
 });
+router.post('/:id/create-order', auth_1.authenticate, async (req, res) => {
+    const order = await svc.createServicePaymentOrder(req.params.id, req.user.userId);
+    res.json(order);
+});
 router.post('/:id/pay', auth_1.authenticate, async (req, res) => {
-    const { amountPaise, mode, offlineReference } = req.body;
+    const { amountPaise, mode, offlineReference, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
     if (!amountPaise || !mode)
         return res.status(400).json({ message: 'amountPaise and mode required' });
-    const payment = await svc.recordPayment(req.params.id, req.user.userId, Number(amountPaise), mode, offlineReference);
+    const payment = await svc.recordPayment(req.params.id, req.user.userId, Number(amountPaise), mode, offlineReference, {
+        razorpayOrderId,
+        razorpayPaymentId,
+        razorpaySignature,
+    });
     res.json(payment);
 });
 router.post('/:id/confirm-receipt', auth_1.authenticate, async (req, res) => {
