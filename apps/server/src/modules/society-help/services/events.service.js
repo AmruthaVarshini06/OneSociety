@@ -6,12 +6,28 @@ exports.addPresidentEventNote = addPresidentEventNote;
 const supabase_1 = require("../../../config/supabase");
 const gate_pass_service_1 = require("./gate-pass.service");
 const audit_service_1 = require("../../../shared/audit/audit.service");
+let eventColumnsEnsured = false;
+async function ensureCommunityEventsColumns() {
+    if (eventColumnsEnsured)
+        return;
+    await (0, supabase_1.query)(`ALTER TABLE community_events
+        ADD COLUMN IF NOT EXISTS host_id UUID,
+        ADD COLUMN IF NOT EXISTS loud_sound_type TEXT,
+        ADD COLUMN IF NOT EXISTS loud_sound_end_time TEXT,
+        ADD COLUMN IF NOT EXISTS expected_vehicles INTEGER DEFAULT 0,
+        ADD COLUMN IF NOT EXISTS use_common_areas BOOLEAN DEFAULT FALSE,
+        ADD COLUMN IF NOT EXISTS common_area_name TEXT,
+        ADD COLUMN IF NOT EXISTS notes TEXT,
+        ADD COLUMN IF NOT EXISTS quiet_hours_warning TEXT`);
+    eventColumnsEnsured = true;
+}
 function isDuringQuietHours(timeStr, quietStart = '22:00', quietEnd = '06:00') {
     if (!timeStr)
         return false;
     return timeStr >= quietStart || timeStr < quietEnd;
 }
 async function createCommunityEvent(societyId, hostUserId, hostFlatCode, dto) {
+    await ensureCommunityEventsColumns();
     const quietStart = '22:00';
     const quietEnd = '06:00';
     let isQuietHoursFlagged = false;
@@ -111,6 +127,7 @@ async function createCommunityEvent(societyId, hostUserId, hostFlatCode, dto) {
     };
 }
 async function getEventsDashboard(societyId, userRole, viewer = {}) {
+    await ensureCommunityEventsColumns();
     const res = await (0, supabase_1.query)(`SELECT * FROM community_events WHERE society_id = $1 ORDER BY start_date ASC`, [societyId]);
     const events = res.rows;
     const now = new Date();
@@ -142,7 +159,7 @@ async function getEventsDashboard(societyId, userRole, viewer = {}) {
             commonAreaName: ev.common_area_name,
             guestPassCode: (isStaff || isHost) ? ev.guest_pass_code : undefined,
             isHost,
-            estimatedVisitors: isStaff ? ev.estimated_visitors : undefined,
+            estimatedVisitors: ev.estimated_visitors ?? 0,
             expectedVehicles: isStaff ? ev.expected_vehicles : undefined,
             notes: isStaff ? ev.notes : undefined,
         };

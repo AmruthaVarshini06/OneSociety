@@ -6,8 +6,6 @@ exports.payDueInAppHandler = payDueInAppHandler;
 exports.recordOfflineDuePaymentHandler = recordOfflineDuePaymentHandler;
 exports.recordExpenseHandler = recordExpenseHandler;
 exports.recordOtherIncomeHandler = recordOtherIncomeHandler;
-exports.recordWatchmanSalaryHandler = recordWatchmanSalaryHandler;
-exports.getGuardSalaryRecordsHandler = getGuardSalaryRecordsHandler;
 exports.linkComplaintExpenseHandler = linkComplaintExpenseHandler;
 exports.getAccountsDashboardHandler = getAccountsDashboardHandler;
 exports.raiseExpenseQueryHandler = raiseExpenseQueryHandler;
@@ -135,40 +133,6 @@ async function recordOtherIncomeHandler(req, res) {
         res.status(400).json({ error: err.message || 'Failed to record income.' });
     }
 }
-async function recordWatchmanSalaryHandler(req, res) {
-    try {
-        const user = req.user;
-        if (user.role !== 'president') {
-            res.status(403).json({ error: 'Only the president can disburse security salaries.' });
-            return;
-        }
-        const { guardUserId, month, amountPaise, reference, proofPhoto } = req.body;
-        if (!guardUserId || !month || !amountPaise) {
-            res.status(400).json({ error: 'guardUserId, month, and amountPaise are required.' });
-            return;
-        }
-        const entry = await (0, maintenance_service_1.recordWatchmanSalaryPayment)(user.societyId, user.userId, guardUserId, {
-            month,
-            amountPaise: Number(amountPaise),
-            reference: reference || 'NEFT-SALARY',
-            proofPhoto: proofPhoto || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
-        });
-        res.status(201).json(entry);
-    }
-    catch (err) {
-        res.status(400).json({ error: err.message || 'Failed to record watchman salary.' });
-    }
-}
-async function getGuardSalaryRecordsHandler(req, res) {
-    try {
-        const user = req.user;
-        const records = await (0, maintenance_service_1.getGuardSalaryRecords)(user.societyId, user.userId);
-        res.json(records);
-    }
-    catch (err) {
-        res.status(500).json({ error: err.message || 'Failed to fetch guard salary records.' });
-    }
-}
 async function linkComplaintExpenseHandler(req, res) {
     try {
         const user = req.user;
@@ -248,22 +212,24 @@ async function replyExpenseQueryHandler(req, res) {
 async function getQueriesForEntryHandler(req, res) {
     try {
         const { ledgerEntryId } = req.params;
-        const qRes = await (0, supabase_1.query)(`SELECT eq.*, u.full_name as resident_name 
+        const qRes = await (0, supabase_1.query)(`SELECT eq.*, u.full_name as resident_name, u.username as resident_username
        FROM expense_queries eq
-       LEFT JOIN users u ON eq.resident_id = u.id
+       LEFT JOIN users u ON eq.resident_user_id = u.id
        WHERE eq.ledger_entry_id = $1 
        ORDER BY eq.created_at ASC`, [ledgerEntryId]);
         res.json(qRes.rows.map(r => ({
             _id: r.id,
             id: r.id,
             ledgerEntryId: r.ledger_entry_id,
-            residentUserId: r.resident_id,
-            residentName: r.resident_name,
-            question: r.query_text,
-            presidentReply: r.response_text,
-            status: r.status,
+            residentUserId: r.resident_user_id,
+            residentFlatCode: r.resident_flat_code,
+            residentName: r.resident_name || r.resident_username,
+            question: r.question,
+            answer: r.president_reply,
+            presidentReply: r.president_reply,
+            status: r.president_reply ? 'ANSWERED' : 'OPEN',
             createdAt: r.created_at,
-            repliedAt: r.responded_at,
+            repliedAt: r.replied_at,
         })));
     }
     catch (err) {

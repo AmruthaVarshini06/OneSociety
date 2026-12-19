@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAgreement, proposeRevision, respondToRevision, terminateAgreement } from '../../../../src/services/service-hub-agreements';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, translateServiceOption } from '../../../../src/i18n';
 const DAYS_MAP = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default function ServiceAgreementScreen() {
     const { t } = useTranslation();
@@ -72,7 +73,13 @@ export default function ServiceAgreementScreen() {
     const isSeeker = agreement.seekerId?.toString() === currentUser?.userId;
     const isProvider = agreement.providerUserId?.toString() === currentUser?.userId;
     const priceRs = (agreement.pricePaise / 100).toFixed(0);
-    const scheduleDays = agreement.schedule?.daysOfWeek?.map((d) => t(DAYS_MAP[d])).join(', ');
+    const scheduleDays = agreement.schedule?.daysOfWeek
+        ?.map((d) => {
+        const dayKey = typeof d === 'number' ? DAYS_MAP[d] : (DAYS_MAP[d] || String(d));
+        return t(dayKey);
+    })
+        .filter(Boolean)
+        .join(', ');
     const pw = agreement.paymentWindow;
     const paymentWindowDesc = pw?.type === 'SAME_DAY_HOURS'
         ? t('Same Day: {{from}} - {{to}}', { from: pw.sameDayHours?.from, to: pw.sameDayHours?.to })
@@ -131,7 +138,7 @@ export default function ServiceAgreementScreen() {
           <View style={styles.detailRow}>
             <Text variant="labelMedium" style={styles.detailKey}>{t('Agreed Price:')}</Text>
             <Text variant="titleMedium" style={styles.priceHighlight}>
-              ₹{priceRs} / {agreement.billingUnit?.toLowerCase()}
+              ₹{priceRs} / {translateServiceOption(agreement.billingUnit)}
             </Text>
           </View>
 
@@ -159,11 +166,11 @@ export default function ServiceAgreementScreen() {
           <View style={styles.detailRow}>
             <Text variant="labelMedium" style={styles.detailKey}>{t('Work Duration:')}</Text>
             <Text variant="bodyMedium">
-              {new Date(agreement.schedule?.startDate).toDateString()}
+              {formatLocaleDate(agreement.schedule?.startDate)}
               {agreement.schedule?.isOngoing
             ? ` ${t('(Ongoing Monthly)')}`
             : agreement.schedule?.endDate
-                ? ` ${t('to')} ${new Date(agreement.schedule.endDate).toDateString()}`
+                ? ` ${t('to')} ${formatLocaleDate(agreement.schedule.endDate)}`
                 : ''}
             </Text>
           </View>
@@ -236,7 +243,7 @@ export default function ServiceAgreementScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, gap: 12 },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     statusCard: { backgroundColor: '#E8EAF6', borderRadius: 12 },

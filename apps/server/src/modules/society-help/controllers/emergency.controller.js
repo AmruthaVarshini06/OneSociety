@@ -42,6 +42,7 @@ async function acknowledgeEmergencyHandler(req, res) {
         const guardName = dbUser?.full_name || dbUser?.username || 'Security Guard';
         const alert = await (0, emergency_service_1.acknowledgeEmergencyAlert)({
             alertId,
+            societyId: user.societyId,
             guardUserId: user.userId,
             guardName,
             notes,
@@ -59,6 +60,7 @@ async function cancelEmergencyHandler(req, res) {
         const { reason } = req.body;
         const alert = await (0, emergency_service_1.cancelEmergencyAlert)({
             alertId,
+            societyId: user.societyId,
             residentUserId: user.userId,
             reason,
         });

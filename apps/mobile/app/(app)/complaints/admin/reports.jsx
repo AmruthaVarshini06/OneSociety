@@ -1,157 +1,712 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
-import { Text, Card, Chip, ActivityIndicator, } from 'react-native-paper';
-import { getPresidentReports } from '../../../../src/services/complaints';
+import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import { Text, ActivityIndicator } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { getPresidentReports, getComplaintsFeed, getPresidentDashboard } from '../../../../src/services/complaints';
+import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../../src/i18n';
+
+const formatCategoryLabel = (raw) => {
+    const str = String(raw || 'General').trim();
+    if (str.toLowerCase().includes('clubhouse')) return 'Clubhouse & Gym';
+    if (str === str.toUpperCase() && str.length > 2) {
+        return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+    }
+    return str;
+};
+
+const CATEGORY_META = [
+    { match: 'security', icon: 'shield-account-outline', color: '#4F46E5', bg: '#EEF2FF' },
+    { match: 'lift', icon: 'elevator-passenger-outline', color: '#D97706', bg: '#FEF3C7' },
+    { match: 'clean', icon: 'broom', color: '#059669', bg: '#D1FAE5' },
+    { match: 'electric', icon: 'lightning-bolt-outline', color: '#EA580C', bg: '#FFEDD5' },
+    { match: 'water', icon: 'water-outline', color: '#0284C7', bg: '#E0F2FE' },
+    { match: 'clubhouse', icon: 'pool', color: '#7C3AED', bg: '#F3E8FF' },
+    { match: 'parking', icon: 'car-outline', color: '#475569', bg: '#F1F5F9' },
+    { match: 'drain', icon: 'pipe-leak', color: '#0D9488', bg: '#CCFBF1' },
+    { match: 'garden', icon: 'flower-outline', color: '#16A34A', bg: '#DCFCE7' },
+    { match: 'fire', icon: 'fire-extinguisher', color: '#DC2626', bg: '#FEE2E2' },
+];
+
+const getCategoryVisual = (cat, index) => {
+    const lower = String(cat || '').toLowerCase();
+    const found = CATEGORY_META.find((m) => lower.includes(m.match));
+    if (found) return found;
+    const fallbacks = [
+        { icon: 'wrench-outline', color: '#B45309', bg: '#FEF3C7' },
+        { icon: 'tools', color: '#1D4ED8', bg: '#DBEAFE' },
+        { icon: 'hammer-wrench', color: '#0F766E', bg: '#CCFBF1' },
+    ];
+    return fallbacks[index % fallbacks.length];
+};
 export default function ComplaintsReportsScreen() {
     const { t } = useTranslation();
+    const accessToken = useAuthStore((s) => s.accessToken);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [reports, setReports] = useState(null);
+    const [issues, setIssues] = useState([]);
+    const [dashboard, setDashboard] = useState(null);
+    const [authError, setAuthError] = useState(false);
+
     const fetchReports = useCallback(async () => {
+        if (!useAuthStore.getState().accessToken) {
+            setLoading(false);
+            setRefreshing(false);
+            return;
+        }
         try {
-            const res = await getPresidentReports();
-            setReports(res.data);
-        }
-        catch (err) {
-            console.error('Failed to load reports:', err);
-        }
-        finally {
+            setAuthError(false);
+            const [repRes, feedRes, dashRes] = await Promise.all([
+                getPresidentReports(),
+                getComplaintsFeed().catch(() => ({ data: { feed: [] } })),
+                getPresidentDashboard().catch(() => ({ data: null })),
+            ]);
+            setReports(repRes.data || {});
+            setIssues(feedRes.data?.feed || []);
+            setDashboard(dashRes.data || null);
+        } catch (err) {
+            if (err?.response?.status === 401) {
+                setAuthError(true);
+                setReports({});
+            } else {
+                console.warn('Failed to load reports:', err?.message || err);
+                setReports((prev) => prev || {});
+            }
+        } finally {
             setLoading(false);
             setRefreshing(false);
         }
     }, []);
+
     useEffect(() => {
-        fetchReports();
-    }, [fetchReports]);
+        if (accessToken) {
+            fetchReports();
+        }
+    }, [accessToken, fetchReports]);
+
     const onRefresh = () => {
         setRefreshing(true);
         fetchReports();
     };
+
     if (loading || !reports) {
-        return (<View style={styles.centerContainer}>
-        <ActivityIndicator size="large"/>
-      </View>);
+        return (
+            <View style={styles.centerContainer}>
+                <ActivityIndicator size="large" color="#D97706" />
+            </View>
+        );
     }
-    return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}>
-      
-      <View style={styles.kpiRow}>
-        <Card style={[styles.kpiCard, { backgroundColor: '#EFF6FF' }]} mode="contained">
-          <Card.Content>
-            <Text style={styles.kpiVal}>{reports.reopenRatePercent}%</Text>
-            <Text style={styles.kpiLabel}>{t('Reopen Rate')}</Text>
-          </Card.Content>
-        </Card>
 
-        <Card style={[styles.kpiCard, { backgroundColor: '#F0FDF4' }]} mode="contained">
-          <Card.Content>
-            <Text style={styles.kpiVal}>{reports.repeatProblemAreas?.length || 0}</Text>
-            <Text style={styles.kpiLabel}>{t('Repeat Areas')}</Text>
-          </Card.Content>
-        </Card>
-      </View>
-
-      
-      <Card style={styles.sectionCard} mode="elevated">
-        <Card.Content>
-          <Text style={styles.sectionTitle}>{t('🔁 Repeat Problem Areas')}</Text>
-          <Text style={styles.sectionSub}>{t('Areas with multiple reports needing structural fixes:')}</Text>
-
-          {reports.repeatProblemAreas?.length === 0 ? (<Text style={styles.emptyText}>{t('No repeat hotspot areas detected.')}</Text>) : (reports.repeatProblemAreas?.map((item, idx) => (<View key={idx} style={styles.repeatItem}>
-                <View style={styles.repeatLeft}>
-                  <Text style={styles.repeatArea}>📍 {item.area}</Text>
-                  <Text style={styles.repeatCat}>{t('Category: {{category}}', { category: t(item.category) })}</Text>
+    if (authError) {
+        return (
+            <View style={styles.centerContainer}>
+                <View style={styles.authErrorCard}>
+                    <MaterialCommunityIcons name="lock-alert-outline" size={32} color="#B45309" />
+                    <Text style={styles.sectionTitle}>{t('Session Expired')}</Text>
+                    <Text style={styles.emptyText}>
+                        {t('Please sign in again or tap Retry to reload Reports & Audits.')}
+                    </Text>
+                    <TouchableOpacity style={styles.retryBtn} onPress={onRefresh}>
+                        <Text style={styles.retryBtnText}>{t('Retry')}</Text>
+                    </TouchableOpacity>
                 </View>
-                <Chip style={styles.repeatBadge} compact>
-                  {t('{{count}} reports', { count: item.count })}
-                </Chip>
-              </View>)))}
-        </Card.Content>
-      </Card>
+            </View>
+        );
+    }
 
-      
-      <Card style={styles.sectionCard} mode="elevated">
-        <Card.Content>
-          <Text style={styles.sectionTitle}>{t('💰 Repair Spending by Category')}</Text>
-          {Object.keys(reports.spendingByCategory || {}).length === 0 ? (<Text style={styles.emptyText}>{t('No repair expenses recorded yet.')}</Text>) : (Object.entries(reports.spendingByCategory).map(([cat, paise], idx) => (<View key={idx} style={styles.spendRow}>
-                <Text style={styles.spendCat}>{t(cat)}</Text>
-                <Text style={styles.spendVal}>{t('Rs.')} {Math.round(paise / 100).toLocaleString()}</Text>
-              </View>)))}
-        </Card.Content>
-      </Card>
+    const computeCategoryBreakdown = () => {
+        const existing = reports.byCategory || {};
+        if (Object.keys(existing).length > 0) return existing;
+        const map = {};
+        issues.forEach((i) => {
+            const key = i.category || 'General';
+            map[key] = (map[key] || 0) + 1;
+        });
+        return map;
+    };
 
-      
-      <Card style={styles.sectionCard} mode="elevated">
-        <Card.Content>
-          <Text style={styles.sectionTitle}>{t('📊 Issues by Category')}</Text>
-          {Object.entries(reports.byCategory || {}).map(([cat, count], idx) => (<View key={idx} style={styles.statRow}>
-              <Text style={styles.statLabel}>{t(cat)}</Text>
-              <Chip style={styles.statChip} compact>{count}</Chip>
-            </View>))}
-        </Card.Content>
-      </Card>
+    const computeBlockBreakdown = () => {
+        const existing = reports.byBlock || {};
+        if (Object.keys(existing).length > 0) return existing;
+        const map = {};
+        issues.forEach((i) => {
+            const area = `${i.location?.specificArea || ''} ${i.title || ''}`;
+            const match = area.match(/Block\s+([A-Z0-9]+)/i);
+            const block = match ? match[1].toUpperCase() : 'Common';
+            map[block] = (map[block] || 0) + 1;
+        });
+        return map;
+    };
 
-      
-      <Card style={styles.sectionCard} mode="elevated">
-        <Card.Content>
-          <Text style={styles.sectionTitle}>{t('🏢 Issues by Block')}</Text>
-          <View style={styles.blockGrid}>
-            {Object.entries(reports.byBlock || {}).map(([block, count], idx) => (<View key={idx} style={styles.blockItem}>
-                <Text style={styles.blockName}>{t('Block {{block}}', { block })}</Text>
-                <Text style={styles.blockCount}>{t('{{count}} issues', { count })}</Text>
-              </View>))}
-          </View>
-        </Card.Content>
-      </Card>
+    const byCategory = computeCategoryBreakdown();
+    const byBlock = computeBlockBreakdown();
+    const spendingByCategory = reports.spendingByCategory || {};
+    const repeatAreas = reports.repeatProblemAreas || [];
+    const vendorPerformance = reports.vendorPerformance || [];
 
-      
-      <Card style={styles.sectionCard} mode="elevated">
-        <Card.Content>
-          <Text style={styles.sectionTitle}>{t('🛠️ Vendor Performance Audit')}</Text>
-          {reports.vendorPerformance?.length === 0 ? (<Text style={styles.emptyText}>{t('No vendor jobs completed yet.')}</Text>) : (reports.vendorPerformance?.map((v, idx) => (<View key={idx} style={styles.vendorAuditRow}>
-                <View>
-                  <Text style={styles.vendorAuditName}>{v.vendor}</Text>
-                  <Text style={styles.vendorAuditStats}>
-                    {t('Avg resolution: {{days}}d • Reopen rate: {{rate}}%', { days: v.avgDaysToSolve, rate: v.reopenRate })}
-                  </Text>
+    const totalIssues = dashboard?.totalIssuesCount || issues.length;
+    const reopenedCount = issues.filter((i) => i.status === 'REOPENED').length;
+    const reopenRate =
+        typeof reports.reopenRatePercent === 'number'
+            ? reports.reopenRatePercent
+            : totalIssues > 0
+              ? Math.round((reopenedCount / totalIssues) * 100)
+              : 0;
+
+    const totalSpentPaise =
+        Object.values(spendingByCategory).reduce((acc, v) => acc + (Number(v) || 0), 0) ||
+        dashboard?.totalSpentThisMonthPaise ||
+        0;
+
+    const categoryEntries = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
+    const maxCategoryCount = Math.max(1, ...categoryEntries.map(([, c]) => c));
+    const totalCategoryCount = Math.max(1, categoryEntries.reduce((acc, [, c]) => acc + c, 0));
+
+    const spendingEntries = Object.entries(spendingByCategory).sort((a, b) => b[1] - a[1]);
+    const maxSpendPaise = Math.max(1, ...spendingEntries.map(([, p]) => p));
+
+    const blockEntries = Object.entries(byBlock).sort((a, b) => b[1] - a[1]);
+    const maxBlockCount = Math.max(1, ...blockEntries.map(([, c]) => c));
+    const totalBlockCount = Math.max(1, blockEntries.reduce((acc, [, c]) => acc + c, 0));
+    const hasSecondaryAuditData =
+        spendingEntries.length > 0 || repeatAreas.length > 0 || vendorPerformance.length > 0;
+
+    const statusSummary = [
+        { key: 'NEW', label: t('New'), color: '#4338CA', bg: '#EEF2FF', count: issues.filter((i) => i.status === 'NEW').length },
+        { key: 'CONTACTED', label: t('Contacted'), color: '#0369A1', bg: '#E0F2FE', count: issues.filter((i) => i.status === 'CONTACTED').length },
+        { key: 'IN_PROGRESS', label: t('In Progress'), color: '#B45309', bg: '#FEF3C7', count: issues.filter((i) => i.status === 'IN_PROGRESS').length },
+        { key: 'SOLVED', label: t('Solved'), color: '#15803D', bg: '#DCFCE7', count: issues.filter((i) => i.status === 'SOLVED').length },
+        { key: 'REOPENED', label: t('Reopened'), color: '#B91C1C', bg: '#FEE2E2', count: reopenedCount },
+    ];
+
+    return (
+        <ScrollView
+            style={styles.container}
+            contentContainerStyle={styles.content}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#D97706']} />}
+        >
+            <View style={styles.innerWrap}>
+                <View style={styles.heroCard}>
+                    <View style={styles.heroTopRow}>
+                        <View style={styles.heroTextCol}>
+                            <Text style={styles.heroEyebrow}>{t('FACILITY REPAIRS • AUDIT & ANALYTICS')}</Text>
+                            <Text style={styles.heroTitle}>{t('Reports & Audits')}</Text>
+                            <Text style={styles.heroSub}>
+                                {t('Track issue distribution, block hotspots, repair expenditure, and vendor SLA performance.')}
+                            </Text>
+                        </View>
+                        <TouchableOpacity
+                            style={styles.refreshBtn}
+                            activeOpacity={0.85}
+                            onPress={onRefresh}
+                            disabled={refreshing}
+                        >
+                            {refreshing ? (
+                                <ActivityIndicator size={15} color="#FEF3C7" />
+                            ) : (
+                                <MaterialCommunityIcons name="refresh" size={17} color="#FEF3C7" />
+                            )}
+                            <Text style={styles.refreshBtnText}>{t('Refresh')}</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.statsGrid}>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{totalIssues}</Text>
+                            <Text style={styles.statLabel}>{t('Total Issues')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{reopenRate}%</Text>
+                            <Text style={styles.statLabel}>{t('Reopen Rate')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{repeatAreas.length}</Text>
+                            <Text style={styles.statLabel}>{t('Repeat Areas')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>
+                                ₹{Math.round(totalSpentPaise / 100).toLocaleString('en-IN')}
+                            </Text>
+                            <Text style={styles.statLabel}>{t('Total Repair Spend')}</Text>
+                        </View>
+                    </View>
                 </View>
-                <Chip style={styles.vendorJobsBadge} compact>
-                  {t('{{count}} jobs', { count: v.jobs })}
-                </Chip>
-              </View>)))}
-        </Card.Content>
-      </Card>
-    </ScrollView>);
+
+                <View style={styles.statusStrip}>
+                    {statusSummary.map((st) => (
+                        <View key={st.key} style={[styles.statusPill, { backgroundColor: st.bg }]}>
+                            <Text style={[styles.statusPillCount, { color: st.color }]}>{st.count}</Text>
+                            <Text style={[styles.statusPillLabel, { color: st.color }]}>{st.label}</Text>
+                        </View>
+                    ))}
+                </View>
+
+                <View style={styles.twoColGrid}>
+                    <View style={styles.gridCard}>
+                        <View style={styles.sectionHeader}>
+                            <View style={[styles.sectionIconWrap, { backgroundColor: '#FEF3C7' }]}>
+                                <MaterialCommunityIcons name="chart-bar" size={18} color="#B45309" />
+                            </View>
+                            <View style={styles.sectionHeaderText}>
+                                <Text style={styles.sectionTitle}>{t('Issues by Category')}</Text>
+                                <Text style={styles.sectionSub}>{t('Distribution of complaint clusters by trade')}</Text>
+                            </View>
+                        </View>
+
+                        {categoryEntries.length === 0 ? (
+                            <View style={styles.emptyBox}>
+                                <MaterialCommunityIcons name="chart-box-outline" size={20} color="#64748B" />
+                                <Text style={styles.emptyText}>{t('No issue categories recorded yet.')}</Text>
+                            </View>
+                        ) : (
+                            <View style={styles.catRankedList}>
+                                {categoryEntries.map(([cat, count], idx) => {
+                                    const vis = getCategoryVisual(cat, idx);
+                                    const barPct = Math.max(14, Math.round((count / maxCategoryCount) * 100));
+                                    const sharePct = Math.round((count / totalCategoryCount) * 100);
+                                    return (
+                                        <View key={idx} style={styles.catRankedRow}>
+                                            <View style={[styles.catRankedIcon, { backgroundColor: vis.bg }]}>
+                                                <MaterialCommunityIcons name={vis.icon} size={17} color={vis.color} />
+                                            </View>
+                                            <View style={styles.catRankedMid}>
+                                                <Text style={styles.catRankedName} numberOfLines={1}>
+                                                    {t(formatCategoryLabel(cat))}
+                                                </Text>
+                                                <View style={styles.catRankedTrack}>
+                                                    <View
+                                                        style={[
+                                                            styles.catRankedFill,
+                                                            { width: `${barPct}%`, backgroundColor: vis.color },
+                                                        ]}
+                                                    />
+                                                </View>
+                                            </View>
+                                            <View style={styles.catRankedRight}>
+                                                <Text style={styles.catRankedCount}>{count}</Text>
+                                                <View style={[styles.catSharePill, { backgroundColor: vis.bg }]}>
+                                                    <Text style={[styles.catShareText, { color: vis.color }]}>
+                                                        {sharePct}%
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                        </View>
+                                    );
+                                })}
+                            </View>
+                        )}
+                    </View>
+
+                    <View style={styles.gridCard}>
+                        <View style={styles.sectionHeader}>
+                            <View style={[styles.sectionIconWrap, { backgroundColor: '#DBEAFE' }]}>
+                                <MaterialCommunityIcons name="office-building-outline" size={18} color="#1D4ED8" />
+                            </View>
+                            <View style={styles.sectionHeaderText}>
+                                <Text style={styles.sectionTitle}>{t('Issues by Block')}</Text>
+                                <Text style={styles.sectionSub}>{t('Volume across residential blocks & common zones')}</Text>
+                            </View>
+                        </View>
+
+                        {blockEntries.length === 0 ? (
+                            <View style={styles.emptyBox}>
+                                <MaterialCommunityIcons name="home-city-outline" size={20} color="#64748B" />
+                                <Text style={styles.emptyText}>{t('No block data available yet.')}</Text>
+                            </View>
+                        ) : (
+                            <View style={styles.catRankedList}>
+                                {blockEntries.map(([block, count], idx) => {
+                                    const barPct = Math.max(14, Math.round((count / maxBlockCount) * 100));
+                                    const sharePct = Math.round((count / totalBlockCount) * 100);
+                                    const isCommon = block === 'Common';
+                                    const color = isCommon ? '#1D4ED8' : '#0284C7';
+                                    const bg = isCommon ? '#DBEAFE' : '#E0F2FE';
+                                    return (
+                                        <View key={idx} style={styles.catRankedRow}>
+                                            <View style={[styles.catRankedIcon, { backgroundColor: bg }]}>
+                                                <MaterialCommunityIcons
+                                                    name={isCommon ? 'home-city-outline' : 'office-building-outline'}
+                                                    size={17}
+                                                    color={color}
+                                                />
+                                            </View>
+                                            <View style={styles.catRankedMid}>
+                                                <Text style={styles.catRankedName} numberOfLines={1}>
+                                                    {isCommon ? t('Common Areas') : t('Block {{block}}', { block })}
+                                                </Text>
+                                                <View style={styles.catRankedTrack}>
+                                                    <View
+                                                        style={[
+                                                            styles.catRankedFill,
+                                                            { width: `${barPct}%`, backgroundColor: color },
+                                                        ]}
+                                                    />
+                                                </View>
+                                            </View>
+                                            <View style={styles.catRankedRight}>
+                                                <Text style={styles.catRankedCount}>{count}</Text>
+                                                <View style={[styles.catSharePill, { backgroundColor: bg }]}>
+                                                    <Text style={[styles.catShareText, { color }]}>
+                                                        {sharePct}%
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                        </View>
+                                    );
+                                })}
+                            </View>
+                        )}
+                    </View>
+                </View>
+
+                {!hasSecondaryAuditData ? (
+                    <View style={styles.sectionCard}>
+                        <View style={styles.sectionHeader}>
+                            <View style={[styles.sectionIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                                <MaterialCommunityIcons name="clipboard-check-outline" size={18} color="#15803D" />
+                            </View>
+                            <View style={styles.sectionHeaderText}>
+                                <Text style={styles.sectionTitle}>{t('Spending, Hotspots & Vendor Audit')}</Text>
+                                <Text style={styles.sectionSub}>
+                                    {t('Repair expenses, repeat problem areas, and vendor SLA metrics')}
+                                </Text>
+                            </View>
+                        </View>
+                        <View style={styles.emptyBox}>
+                            <MaterialCommunityIcons name="check-circle-outline" size={20} color="#16A34A" />
+                            <Text style={styles.emptyText}>
+                                {t('No repair expenses, repeat hotspots, or vendor audits recorded yet.')}
+                            </Text>
+                        </View>
+                    </View>
+                ) : (
+                    <>
+                        <View style={styles.twoColGrid}>
+                            <View style={styles.gridCard}>
+                                <View style={styles.sectionHeader}>
+                                    <View style={[styles.sectionIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                                        <MaterialCommunityIcons name="cash-multiple" size={18} color="#15803D" />
+                                    </View>
+                                    <View style={styles.sectionHeaderText}>
+                                        <Text style={styles.sectionTitle}>{t('Repair Spending by Category')}</Text>
+                                        <Text style={styles.sectionSub}>{t('Verified repair payouts by trade')}</Text>
+                                    </View>
+                                </View>
+
+                                {spendingEntries.length === 0 ? (
+                                    <View style={styles.emptyBox}>
+                                        <MaterialCommunityIcons name="receipt-text-outline" size={20} color="#64748B" />
+                                        <Text style={styles.emptyText}>{t('No repair expenses recorded yet.')}</Text>
+                                    </View>
+                                ) : (
+                                    <View style={styles.barsList}>
+                                        {spendingEntries.map(([cat, paise], idx) => {
+                                            const pct = Math.max(10, Math.round((paise / maxSpendPaise) * 100));
+                                            return (
+                                                <View key={idx} style={styles.barItem}>
+                                                    <View style={styles.barLabelRow}>
+                                                        <Text style={styles.barLabel}>{t(formatCategoryLabel(cat))}</Text>
+                                                        <Text style={styles.spendVal}>
+                                                            ₹{Math.round(paise / 100).toLocaleString('en-IN')}
+                                                        </Text>
+                                                    </View>
+                                                    <View style={styles.barTrack}>
+                                                        <View style={[styles.barFillGreen, { width: `${pct}%` }]} />
+                                                    </View>
+                                                </View>
+                                            );
+                                        })}
+                                    </View>
+                                )}
+                            </View>
+
+                            <View style={styles.gridCard}>
+                                <View style={styles.sectionHeader}>
+                                    <View style={[styles.sectionIconWrap, { backgroundColor: '#FEE2E2' }]}>
+                                        <MaterialCommunityIcons name="repeat" size={18} color="#B91C1C" />
+                                    </View>
+                                    <View style={styles.sectionHeaderText}>
+                                        <Text style={styles.sectionTitle}>{t('Repeat Problem Areas')}</Text>
+                                        <Text style={styles.sectionSub}>{t('Hotspots needing structural fixes')}</Text>
+                                    </View>
+                                </View>
+
+                                {repeatAreas.length === 0 ? (
+                                    <View style={styles.emptyBox}>
+                                        <MaterialCommunityIcons name="check-circle-outline" size={20} color="#16A34A" />
+                                        <Text style={styles.emptyText}>{t('No repeat hotspot areas detected.')}</Text>
+                                    </View>
+                                ) : (
+                                    <View style={styles.barsList}>
+                                        {repeatAreas.map((item, idx) => (
+                                            <View key={idx} style={styles.repeatItem}>
+                                                <View style={styles.repeatLeft}>
+                                                    <View style={styles.repeatTitleRow}>
+                                                        <MaterialCommunityIcons name="map-marker-alert-outline" size={15} color="#B91C1C" />
+                                                        <Text style={styles.repeatArea}>{item.area}</Text>
+                                                    </View>
+                                                    <Text style={styles.repeatCat}>
+                                                        {t('Category: {{category}}', { category: t(formatCategoryLabel(item.category)) })}
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.repeatBadge}>
+                                                    <Text style={styles.repeatBadgeText}>
+                                                        {t('{{count}} reports', { count: item.count })}
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                        ))}
+                                    </View>
+                                )}
+                            </View>
+                        </View>
+
+                        <View style={styles.sectionCard}>
+                            <View style={styles.sectionHeader}>
+                                <View style={[styles.sectionIconWrap, { backgroundColor: '#F3E8FF' }]}>
+                                    <MaterialCommunityIcons name="account-hard-hat" size={18} color="#7E22CE" />
+                                </View>
+                                <View style={styles.sectionHeaderText}>
+                                    <Text style={styles.sectionTitle}>{t('Vendor Performance Audit')}</Text>
+                                    <Text style={styles.sectionSub}>{t('Resolution speed and reopen rate per assigned vendor')}</Text>
+                                </View>
+                            </View>
+
+                            {vendorPerformance.length === 0 ? (
+                                <View style={styles.emptyBox}>
+                                    <MaterialCommunityIcons name="wrench-clock" size={20} color="#64748B" />
+                                    <Text style={styles.emptyText}>{t('No vendor jobs completed yet.')}</Text>
+                                </View>
+                            ) : (
+                                vendorPerformance.map((v, idx) => (
+                                    <View key={idx} style={styles.vendorAuditRow}>
+                                        <View style={styles.vendorAuditLeft}>
+                                            <Text style={styles.vendorAuditName}>{v.vendor}</Text>
+                                            <Text style={styles.vendorAuditStats}>
+                                                {t('Avg resolution: {{days}}d • Reopen rate: {{rate}}%', {
+                                                    days: v.avgDaysToSolve,
+                                                    rate: v.reopenRate,
+                                                })}
+                                            </Text>
+                                        </View>
+                                        <View style={styles.vendorJobsBadge}>
+                                            <Text style={styles.vendorJobsText}>{t('{{count}} jobs', { count: v.jobs })}</Text>
+                                        </View>
+                                    </View>
+                                ))
+                            )}
+                        </View>
+                    </>
+                )}
+            </View>
+        </ScrollView>
+    );
 }
+
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    content: { padding: 14, paddingBottom: 50 },
-    kpiRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-    kpiCard: { flex: 1, borderRadius: 10 },
-    kpiVal: { fontSize: 24, fontWeight: '700', color: '#1E293B' },
-    kpiLabel: { fontSize: 12, color: '#64748B', marginTop: 2 },
-    sectionCard: { backgroundColor: '#FFFFFF', borderRadius: 12, marginBottom: 12 },
-    sectionTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginBottom: 2 },
-    sectionSub: { fontSize: 12, color: '#64748B', marginBottom: 10 },
-    emptyText: { color: '#94A3B8', fontSize: 13, fontStyle: 'italic', marginVertical: 6 },
-    repeatItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: 8, marginBottom: 6 },
-    repeatLeft: { flex: 1 },
-    repeatArea: { fontSize: 13, fontWeight: '700', color: '#1E293B' },
-    repeatCat: { fontSize: 11, color: '#64748B', marginTop: 2 },
-    repeatBadge: { backgroundColor: '#FEE2E2', height: 26 },
-    spendRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-    spendCat: { fontSize: 13, color: '#334155' },
-    spendVal: { fontSize: 13, fontWeight: '700', color: '#16A34A' },
-    statRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5 },
-    statLabel: { fontSize: 13, color: '#334155', flex: 1 },
-    statChip: { height: 24 },
-    blockGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-    blockItem: { backgroundColor: '#F1F5F9', borderRadius: 8, padding: 10, width: '48%' },
-    blockName: { fontSize: 13, fontWeight: '700', color: '#1E293B' },
-    blockCount: { fontSize: 12, color: '#64748B', marginTop: 2 },
-    vendorAuditRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F8FAFC', padding: 10, borderRadius: 8, marginBottom: 6 },
-    vendorAuditName: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
-    vendorAuditStats: { fontSize: 11, color: '#64748B', marginTop: 2 },
-    vendorJobsBadge: { height: 26 },
+    container: { flex: 1, backgroundColor: 'transparent' },
+    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', padding: 16 },
+    authErrorCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 24,
+        alignItems: 'center',
+        gap: 10,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        maxWidth: 400,
+        width: '100%',
+    },
+    retryBtn: { backgroundColor: '#D97706', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10, marginTop: 4 },
+    retryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+    content: { padding: 16, paddingBottom: 60 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
+
+    heroCard: {
+        backgroundColor: '#B45309',
+        borderRadius: 18,
+        padding: 20,
+        gap: 16,
+        shadowColor: '#78350F',
+        shadowOpacity: 0.16,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 3,
+    },
+    heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+    heroTextCol: { flex: 1 },
+    heroEyebrow: { fontSize: 11, fontWeight: '800', color: '#FDE68A', letterSpacing: 0.8, marginBottom: 4 },
+    heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', marginBottom: 4 },
+    heroSub: { fontSize: 13, color: '#FEF3C7', lineHeight: 19 },
+    refreshBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: 'rgba(255,255,255,0.18)',
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.22)',
+    },
+    refreshBtnText: { fontSize: 12, fontWeight: '700', color: '#FEF3C7' },
+
+    statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    statTile: {
+        flex: 1,
+        minWidth: 140,
+        backgroundColor: 'rgba(255,255,255,0.14)',
+        borderRadius: 12,
+        paddingVertical: 11,
+        paddingHorizontal: 14,
+    },
+    statValue: { fontSize: 19, fontWeight: '800', color: '#FFFFFF' },
+    statLabel: { fontSize: 11, fontWeight: '600', color: '#FEF3C7', marginTop: 2 },
+
+    statusStrip: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        padding: 10,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    statusPill: {
+        flex: 1,
+        minWidth: 96,
+        borderRadius: 10,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+        alignItems: 'center',
+        gap: 2,
+    },
+    statusPillCount: { fontSize: 16, fontWeight: '800' },
+    statusPillLabel: { fontSize: 11, fontWeight: '700' },
+
+    twoColGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+    gridCard: {
+        flexGrow: 1,
+        flexBasis: 360,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 18,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 14,
+    },
+    sectionCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 18,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 12,
+    },
+    sectionHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    sectionIconWrap: { width: 38, height: 38, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
+    sectionHeaderText: { flex: 1, gap: 2 },
+    sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+    sectionSub: { fontSize: 12, color: '#64748B', lineHeight: 17 },
+
+    emptyBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: '#F8FAFC',
+        borderRadius: 12,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    emptyText: { fontSize: 13, color: '#64748B', flex: 1 },
+
+    catRankedList: { gap: 8 },
+    catRankedRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: '#F8FAFC',
+        borderRadius: 12,
+        paddingVertical: 9,
+        paddingHorizontal: 11,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    catRankedIcon: { width: 34, height: 34, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+    catRankedMid: { flex: 1, gap: 5 },
+    catRankedName: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
+    catRankedTrack: { height: 6, backgroundColor: '#E2E8F0', borderRadius: 999, overflow: 'hidden' },
+    catRankedFill: { height: '100%', borderRadius: 999 },
+    catRankedRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    catRankedCount: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
+    catSharePill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+    catShareText: { fontSize: 11, fontWeight: '800' },
+
+    barsList: { gap: 11 },
+    barItem: { gap: 5 },
+    barLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    barLabel: { fontSize: 13, fontWeight: '700', color: '#1E293B', flex: 1 },
+    barMetaRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    sharePctText: { fontSize: 11, fontWeight: '600', color: '#64748B' },
+    spendVal: { fontSize: 13, fontWeight: '800', color: '#15803D' },
+    countBadge: { backgroundColor: '#FEF3C7', paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999 },
+    countBadgeText: { fontSize: 12, fontWeight: '800', color: '#B45309' },
+    barTrack: { height: 8, backgroundColor: '#F1F5F9', borderRadius: 999, overflow: 'hidden' },
+    barFillAmber: { height: '100%', backgroundColor: '#D97706', borderRadius: 999 },
+    barFillGreen: { height: '100%', backgroundColor: '#16A34A', borderRadius: 999 },
+
+    blockGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    blockItem: {
+        width: '48%',
+        backgroundColor: '#F8FAFC',
+        borderRadius: 12,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 4,
+    },
+    blockTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+    blockName: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+    blockCountPill: { backgroundColor: '#DBEAFE', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+    blockCountPillText: { fontSize: 11, fontWeight: '800', color: '#1D4ED8' },
+    blockCount: { fontSize: 12, fontWeight: '500', color: '#64748B' },
+
+    repeatItem: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        padding: 12,
+        borderRadius: 12,
+        gap: 10,
+    },
+    repeatLeft: { flex: 1, gap: 3 },
+    repeatTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    repeatArea: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+    repeatCat: { fontSize: 12, color: '#64748B' },
+    repeatBadge: { backgroundColor: '#FEE2E2', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+    repeatBadgeText: { fontSize: 12, fontWeight: '800', color: '#B91C1C' },
+
+    vendorAuditRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        padding: 12,
+        borderRadius: 12,
+        gap: 10,
+    },
+    vendorAuditLeft: { flex: 1, gap: 2 },
+    vendorAuditName: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+    vendorAuditStats: { fontSize: 12, color: '#64748B' },
+    vendorJobsBadge: { backgroundColor: '#F3E8FF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+    vendorJobsText: { fontSize: 12, fontWeight: '700', color: '#7E22CE' },
 });

@@ -6,18 +6,23 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { listProviders } from '../../../../src/services/service-hub-providers';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber, translateIfKnown, translateServiceCategory, translateServiceOption } from '../../../../src/i18n';
 export default function CategoryProvidersScreen() {
     const { t } = useTranslation();
     const { slug } = useLocalSearchParams();
+    const categorySlug = Array.isArray(slug) ? slug[0] : slug;
     const router = useRouter();
-    const [providerTypeFilter, setProviderTypeFilter] = useState('ALL');
+    const supportsExternal = slug === 'domestic-help' || slug === 'education-tutoring';
+    const [providerTypeFilter, setProviderTypeFilter] = useState(supportsExternal ? 'ALL' : 'INTERNAL');
     const [workTypeFilter, setWorkTypeFilter] = useState('ALL');
     const [minRating, setMinRating] = useState(undefined);
     const { data: providers = [], isLoading, refetch } = useQuery({
         queryKey: ['category-providers', slug, providerTypeFilter, workTypeFilter, minRating],
         queryFn: async () => {
             const params = { categorySlug: slug, onlyVerified: true };
-            if (providerTypeFilter !== 'ALL')
+            if (!supportsExternal)
+                params.providerType = 'INTERNAL';
+            else if (providerTypeFilter !== 'ALL')
                 params.providerType = providerTypeFilter;
             if (workTypeFilter !== 'ALL')
                 params.workType = workTypeFilter;
@@ -29,17 +34,18 @@ export default function CategoryProvidersScreen() {
     });
     const formatProviderRate = (p) => {
         if (p.indicativeRate?.amountPaise) {
-            const rs = Math.round(p.indicativeRate.amountPaise / 100).toLocaleString('en-IN');
-            return `₹${rs} / ${(p.indicativeRate.unit || 'mo').toLowerCase()}`;
+            const rs = formatLocaleNumber(Math.round(p.indicativeRate.amountPaise / 100));
+            const rawUnit = (p.indicativeRate.unit || 'mo').toLowerCase();
+            return `₹${rs} / ${translateIfKnown(`rateUnit.${rawUnit}`, rawUnit)}`;
         }
         if (p.monthly_rate_paise) {
-            return `₹${Math.round(Number(p.monthly_rate_paise) / 100).toLocaleString('en-IN')} / mo`;
+            return `₹${formatLocaleNumber(Math.round(Number(p.monthly_rate_paise) / 100))} / ${translateIfKnown('rateUnit.mo', 'mo')}`;
         }
         if (p.daily_rate_paise) {
-            return `₹${Math.round(Number(p.daily_rate_paise) / 100).toLocaleString('en-IN')} / day`;
+            return `₹${formatLocaleNumber(Math.round(Number(p.daily_rate_paise) / 100))} / ${translateIfKnown('rateUnit.day', 'day')}`;
         }
         if (p.hourly_rate_paise) {
-            return `₹${Math.round(Number(p.hourly_rate_paise) / 100).toLocaleString('en-IN')} / hr`;
+            return `₹${formatLocaleNumber(Math.round(Number(p.hourly_rate_paise) / 100))} / ${translateIfKnown('rateUnit.hr', 'hr')}`;
         }
         return t('Negotiable');
     };
@@ -47,7 +53,7 @@ export default function CategoryProvidersScreen() {
       <View style={styles.innerWrap}>
         <View style={styles.heroCard}>
           <Text variant="headlineSmall" style={styles.title}>
-            {slug ? String(slug).replace(/-/g, ' ').toUpperCase() : t('PROVIDERS')}
+            {categorySlug ? translateServiceCategory(String(categorySlug)) : t('PROVIDERS')}
           </Text>
           <Text variant="bodySmall" style={styles.subtitle}>
             {t('Verified providers with background & reference verification')}
@@ -55,18 +61,22 @@ export default function CategoryProvidersScreen() {
         </View>
 
         <View style={styles.filterPanel}>
-          <Text variant="labelMedium" style={styles.filterTitle}>{t('Provider Source')}</Text>
-          <View style={styles.pillRow}>
-            {[
-            { value: 'ALL', label: t('All') },
-            { value: 'INTERNAL', label: t('Neighbours Only') },
-            { value: 'EXTERNAL', label: t('External Only') },
-        ].map((item) => (<TouchableOpacity key={item.value} style={[styles.sourcePill, providerTypeFilter === item.value && styles.sourcePillActive]} onPress={() => setProviderTypeFilter(item.value)}>
-                <Text style={[styles.sourcePillText, providerTypeFilter === item.value && styles.sourcePillTextActive]}>
-                  {item.label}
-                </Text>
-              </TouchableOpacity>))}
-          </View>
+          <Text variant="labelMedium" style={styles.filterTitle}>
+            {supportsExternal ? t('Provider Type') : t('Resident Only Service')}
+          </Text>
+          {supportsExternal && (
+            <View style={styles.pillRow}>
+              {[
+              { value: 'ALL', label: t('All') },
+              { value: 'EXTERNAL', label: t('External Service Provider') },
+              { value: 'INTERNAL', label: t('Resident Only') },
+          ].map((item) => (<TouchableOpacity key={item.value} style={[styles.sourcePill, providerTypeFilter === item.value && styles.sourcePillActive]} onPress={() => setProviderTypeFilter(item.value)}>
+                  <Text style={[styles.sourcePillText, providerTypeFilter === item.value && styles.sourcePillTextActive]}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>))}
+            </View>
+          )}
 
           <View style={styles.chipRow}>
             <Chip selected={workTypeFilter === 'ALL'} onPress={() => setWorkTypeFilter('ALL')} style={[styles.filterChip, workTypeFilter === 'ALL' && styles.filterChipActive]}>
@@ -102,7 +112,8 @@ export default function CategoryProvidersScreen() {
           {providers.map((p, idx) => {
             const pId = p.id || p._id;
             const isNeighbour = (p.providerType || p.account_type) === 'INTERNAL';
-            const typeLabel = p.accountType || p.account_type || 'Verified';
+            const rawTypeLabel = p.accountType || p.account_type || 'Verified';
+            const typeLabel = translateIfKnown(rawTypeLabel, t(rawTypeLabel));
             const initials = String(p.name || 'SP').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
             return (<Card key={pId || idx} style={styles.card} mode="elevated" onPress={() => router.push(`/(app)/services/provider/${pId}`)}>
                 <Card.Content style={{ flex: 1, justifyContent: 'space-between', gap: 12 }}>
@@ -144,7 +155,7 @@ export default function CategoryProvidersScreen() {
                     </View>
 
                     {p.optionsOffered && p.optionsOffered.length > 0 && (<View style={styles.optionsWrap}>
-                        {p.optionsOffered.slice(0, 3).map((opt, i) => (<Chip key={i} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optionChip}>{opt}</Chip>))}
+                        {p.optionsOffered.slice(0, 3).map((opt, i) => (<Chip key={i} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optionChip}>{translateServiceOption(opt)}</Chip>))}
                         {p.optionsOffered.length > 3 && (<Text variant="labelSmall" style={styles.moreOpts}>
                             {t('+{{count}} more', { count: p.optionsOffered.length - 3 })}
                           </Text>)}
@@ -162,7 +173,7 @@ export default function CategoryProvidersScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 920, alignSelf: 'center', gap: 14 },
     heroCard: { backgroundColor: '#1E3A8A', borderRadius: 20, padding: 20 },

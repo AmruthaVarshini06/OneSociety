@@ -6,8 +6,6 @@ exports.payMaintenanceInApp = payMaintenanceInApp;
 exports.recordOfflineMaintenancePayment = recordOfflineMaintenancePayment;
 exports.recordExpense = recordExpense;
 exports.recordOtherIncome = recordOtherIncome;
-exports.recordWatchmanSalaryPayment = recordWatchmanSalaryPayment;
-exports.getGuardSalaryRecords = getGuardSalaryRecords;
 exports.linkComplaintExpense = linkComplaintExpense;
 exports.getMaintenanceAccounts = getMaintenanceAccounts;
 exports.raiseExpenseQuery = raiseExpenseQuery;
@@ -235,34 +233,6 @@ async function recordOtherIncome(societyId, presidentUserId, dto) {
         balanceAfterPaise: Number(row.balance_after_paise),
     };
 }
-async function recordWatchmanSalaryPayment(societyId, presidentUserId, guardUserId, dto) {
-    const guardRes = await (0, supabase_1.query)('SELECT username, full_name FROM users WHERE id = $1', [guardUserId]);
-    const guard = guardRes.rows[0];
-    const guardName = guard?.full_name || guard?.username || 'Security Guard';
-    return recordExpense(societyId, presidentUserId, {
-        category: 'Security staff salary',
-        amountPaise: dto.amountPaise,
-        payee: `${guardName} (Watchman Salary)`,
-        paymentMode: 'BANK_TRANSFER',
-        description: `Watchman salary for ${dto.month} (Ref: ${dto.reference})`,
-        proofPhotos: [dto.proofPhoto],
-    });
-}
-async function getGuardSalaryRecords(societyId, guardUserId) {
-    const res = await (0, supabase_1.query)(`SELECT * FROM maintenance_ledgers 
-     WHERE society_id = $1 AND category = 'Security staff salary'
-     ORDER BY transaction_date DESC`, [societyId]);
-    return res.rows.map(r => ({
-        _id: r.id,
-        id: r.id,
-        entryNumber: r.entry_number,
-        date: r.transaction_date,
-        amountPaise: Number(r.amount_paise),
-        payeeOrPayer: r.payee_or_payer,
-        description: r.description,
-        proofPhotos: r.proof_photos,
-    }));
-}
 async function linkComplaintExpense(societyId, presidentUserId, clusterId) {
     const clusterRes = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1 AND society_id = $2', [clusterId, societyId]);
     if (clusterRes.rows.length === 0)
@@ -361,14 +331,14 @@ async function getMaintenanceAccounts(societyId) {
 }
 async function raiseExpenseQuery(societyId, residentUserId, dto) {
     const res = await (0, supabase_1.query)(`INSERT INTO expense_queries (
-      society_id, resident_id, ledger_entry_id, query_text, status
-    ) VALUES ($1, $2, $3, $4, 'OPEN')
-    RETURNING *`, [societyId, residentUserId, dto.ledgerEntryId, dto.question.trim()]);
+      society_id, resident_user_id, resident_flat_code, ledger_entry_id, question
+    ) VALUES ($1, $2, $3, $4, $5)
+    RETURNING *`, [societyId, residentUserId, dto.flatCode || 'A-102', dto.ledgerEntryId, dto.question.trim()]);
     return res.rows[0];
 }
 async function replyExpenseQuery(queryId, presidentUserId, reply) {
     const res = await (0, supabase_1.query)(`UPDATE expense_queries
-     SET response_text = $1, status = 'ANSWERED', responded_at = NOW()
+     SET president_reply = $1, replied_at = NOW()
      WHERE id = $2
      RETURNING *`, [reply.trim(), queryId]);
     if (res.rows.length === 0)

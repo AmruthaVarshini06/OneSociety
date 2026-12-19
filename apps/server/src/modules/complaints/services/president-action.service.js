@@ -83,12 +83,16 @@ async function overrideIssuePriority(clusterId, presidentId, societyId, dto) {
     return { ...cluster, _id: cluster.id };
 }
 async function mergeClusters(sourceClusterId, targetClusterId, presidentId, societyId) {
-    await (0, supabase_1.query)('DELETE FROM issue_clusters WHERE id = $1', [sourceClusterId]);
-    const res = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1', [targetClusterId]);
+    const res = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1 AND society_id = $2', [targetClusterId, societyId]);
+    if (res.rows.length === 0)
+        throw new Error('Target issue not found');
+    const source = await (0, supabase_1.query)('DELETE FROM issue_clusters WHERE id = $1 AND society_id = $2 RETURNING id', [sourceClusterId, societyId]);
+    if (source.rows.length === 0)
+        throw new Error('Source issue not found');
     return { targetCluster: res.rows[0] };
 }
 async function splitCluster(clusterId, complaintIdToSplit, presidentId, societyId) {
-    const res = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1', [clusterId]);
+    const res = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1 AND society_id = $2', [clusterId, societyId]);
     return { originalCluster: res.rows[0] };
 }
 async function getPresidentDashboardMetrics(societyId) {

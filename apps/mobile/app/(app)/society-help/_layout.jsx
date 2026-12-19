@@ -1,12 +1,23 @@
+import { useEffect } from 'react';
 import { Stack, router, usePathname } from 'expo-router';
 import { TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { useAuthStore } from '../../../src/store/auth';
 export default function SocietyHelpLayout() {
     const { t } = useTranslation();
     const pathname = usePathname();
+    const user = useAuthStore((s) => s.user);
+    useEffect(() => {
+        if (user?.role === 'secondary_member') {
+            router.replace('/(app)/home/secondary');
+        }
+    }, [user?.role]);
+    if (user?.role === 'secondary_member') {
+        return null;
+    }
     const handleBack = (canGoBack) => {
-        if (canGoBack || router.canGoBack()) {
+        if (canGoBack) {
             router.back();
             return;
         }
@@ -32,7 +43,9 @@ export default function SocietyHelpLayout() {
               </TouchableOpacity>),
         }}>
       <Stack.Screen name="index" options={{ title: t('Society Help') }}/>
-      <Stack.Screen name="passes" options={{ title: t('My Passes & Visitor QR') }}/>
+      <Stack.Screen name="visitor-management" options={{ title: t('Visitor Management') }}/>
+      <Stack.Screen name="family-members" options={{ title: t('Family Members') }}/>
+      <Stack.Screen name="passes" options={{ title: t('Visitor Passes & QR') }}/>
       <Stack.Screen name="visitor-link/[code]" options={{ title: t('Visitor Pass') }}/>
       <Stack.Screen name="maintenance/index" options={{ title: t('Maintenance Accounts') }}/>
       <Stack.Screen name="maintenance/pay" options={{ title: t('Pay Maintenance') }}/>

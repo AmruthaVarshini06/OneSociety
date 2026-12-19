@@ -5,6 +5,7 @@ import { getMaintenanceAccounts, raiseExpenseQuery, getExpenseQueries, } from '.
 import apiClient from '../../../../src/api/client';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 export default function MaintenanceAccountsScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -67,6 +68,10 @@ export default function MaintenanceAccountsScreen() {
     const filteredEntries = (data?.entries || []).filter((e) => {
         if (filterType === 'ALL')
             return true;
+        if (filterType === 'SALARY') {
+            const text = `${e.category || ''} ${e.description || ''} ${e.paidTo || ''}`.toLowerCase();
+            return e.entryType === 'EXPENSE' && (text.includes('salary') || text.includes('watchman') || text.includes('guard') || text.includes('security'));
+        }
         return e.entryType === filterType;
     });
     const formatShortRupees = (val) => {
@@ -88,6 +93,19 @@ export default function MaintenanceAccountsScreen() {
         }
         return str;
     };
+    const parseMonthTimestamp = (raw) => {
+        if (!raw)
+            return 0;
+        const str = String(raw).trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})/);
+        if (isoMatch)
+            return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, 1).getTime();
+        const parsed = Date.parse(`1 ${str}`);
+        return Number.isNaN(parsed) ? 0 : parsed;
+    };
+    const sortedMonthlyChartData = [...(data?.monthlyChartData || [])].sort(
+        (a, b) => parseMonthTimestamp(a.month) - parseMonthTimestamp(b.month)
+    );
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
                 setRefreshing(true);
                 loadData();
@@ -96,7 +114,7 @@ export default function MaintenanceAccountsScreen() {
       
       <View style={styles.balanceCard}>
         <Text style={styles.balanceLabel}>{t('TOTAL SOCIETY FUND BALANCE')}</Text>
-        <Text style={styles.balanceAmount}>₹{balanceRs.toLocaleString('en-IN')}</Text>
+        <Text style={styles.balanceAmount}>₹{formatLocaleNumber(balanceRs)}</Text>
 
         <View style={styles.cashFlowRow}>
           <View style={styles.cashFlowBox}>
@@ -105,7 +123,7 @@ export default function MaintenanceAccountsScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cashFlowLabel}>{t('Dues Collected')}</Text>
-              <Text style={styles.cashFlowValue}>₹{incomeRs.toLocaleString('en-IN')}</Text>
+              <Text style={styles.cashFlowValue}>₹{formatLocaleNumber(incomeRs)}</Text>
             </View>
           </View>
           <View style={styles.cashFlowBox}>
@@ -114,7 +132,7 @@ export default function MaintenanceAccountsScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cashFlowLabel}>{t('Expense')}</Text>
-              <Text style={styles.cashFlowValue}>₹{expenseRs.toLocaleString('en-IN')}</Text>
+              <Text style={styles.cashFlowValue}>₹{formatLocaleNumber(expenseRs)}</Text>
             </View>
           </View>
         </View>
@@ -126,51 +144,7 @@ export default function MaintenanceAccountsScreen() {
       </View>
 
       
-      {data?.efficiencyIndicators ? (<View style={styles.indicatorsGrid}>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#DCFCE7' }]}>
-                <MaterialCommunityIcons name="file-check-outline" size={20} color="#16A34A"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#15803D' }]}>{data.efficiencyIndicators.proofSharePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Proof Share')}</Text>
-            <Text style={styles.indSub}>{t('Expenses with verified bills')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#DBEAFE' }]}>
-                <MaterialCommunityIcons name="cash-check" size={20} color="#2563EB"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#1D4ED8' }]}>{data.efficiencyIndicators.collectionRatePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Collection Rate')}</Text>
-            <Text style={styles.indSub}>{t('Dues paid on time')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#FEF3C7' }]}>
-                <MaterialCommunityIcons name="clock-outline" size={20} color="#D97706"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#B45309' }]}>{data.efficiencyIndicators.monthsBalanceRemaining} {t('mo')}</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Burn Runway')}</Text>
-            <Text style={styles.indSub}>{t('Fund runway at avg burn')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#F3E8FF' }]}>
-                <MaterialCommunityIcons name="wrench-outline" size={20} color="#7C3AED"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#6D28D9' }]}>{data.efficiencyIndicators.complaintLinkedSharePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Complaint Linked')}</Text>
-            <Text style={styles.indSub}>{t('Direct issue fixes')}</Text>
-          </View>
-        </View>) : null}
-
-      
-      {data?.monthlyChartData && data.monthlyChartData.length > 0 ? (<View style={styles.chartCard}>
+      {sortedMonthlyChartData.length > 0 ? (<View style={styles.chartCard}>
           <View style={styles.chartHeaderRow}>
             <Text style={styles.chartTitle}>{t('Monthly Collections vs Expenses')}</Text>
             <View style={styles.chartLegend}>
@@ -185,7 +159,7 @@ export default function MaintenanceAccountsScreen() {
             </View>
           </View>
           <View style={styles.chartRow}>
-            {data.monthlyChartData.map((m) => {
+            {sortedMonthlyChartData.map((m) => {
                 const maxVal = Math.max(m.incomeRs, m.expenseRs, 10000);
                 const incHeight = Math.max(16, (m.incomeRs / maxVal) * 84);
                 const expHeight = Math.max(16, (m.expenseRs / maxVal) * 84);
@@ -207,35 +181,12 @@ export default function MaintenanceAccountsScreen() {
         </View>) : null}
 
       
-      {data?.categorySpending && data.categorySpending.length > 0 ? (<View style={styles.categoryCard}>
-          <Text style={styles.chartTitle}>{t('Category Spending vs Budget')}</Text>
-          {data.categorySpending.map((cat) => (<View key={cat.category} style={styles.catRow}>
-              <View style={styles.catHeader}>
-                <Text style={styles.catName}>{cat.category}</Text>
-                <Text style={styles.catAmount}>₹{cat.amountRs.toLocaleString('en-IN')}</Text>
-              </View>
-              <View style={styles.progressTrack}>
-                <View style={[
-                    styles.progressBar,
-                    {
-                        width: `${Math.min(100, cat.sharePercent)}%`,
-                        backgroundColor: cat.amountRs > cat.budgetRs && cat.budgetRs > 0 ? '#DC2626' : '#1E3A8A',
-                    },
-                ]}/>
-              </View>
-              <Text style={styles.catMeta}>
-                {t('{{percent}}% of total expenses • Budget: ₹{{budget}}/mo', { percent: cat.sharePercent, budget: cat.budgetRs.toLocaleString('en-IN') })}
-              </Text>
-            </View>))}
-        </View>) : null}
-
-      
       <View style={styles.ledgerHeader}>
         <Text style={styles.chartTitle}>{t('Transparent Transaction Ledger')}</Text>
         <View style={styles.filterTabs}>
-          {['ALL', 'EXPENSE', 'INCOME'].map((tab) => (<TouchableOpacity key={tab} style={[styles.fTab, filterType === tab && styles.fTabActive]} onPress={() => setFilterType(tab)}>
+          {['ALL', 'EXPENSE', 'INCOME', 'SALARY'].map((tab) => (<TouchableOpacity key={tab} style={[styles.fTab, filterType === tab && styles.fTabActive]} onPress={() => setFilterType(tab)}>
               <Text style={[styles.fTabText, filterType === tab && styles.fTabTextActive]}>
-                {tab === 'INCOME' ? t('Dues Collected') : t(tab)}
+                {tab === 'INCOME' ? t('Dues Collected') : tab === 'SALARY' ? t('Salary') : t(tab)}
               </Text>
             </TouchableOpacity>))}
         </View>
@@ -246,20 +197,20 @@ export default function MaintenanceAccountsScreen() {
             return (<View key={entry._id} style={styles.txnCard}>
               <View style={styles.txnHeader}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.txnCategory}>{entry.category}</Text>
+                  <Text style={styles.txnCategory}>{translateIfKnown(`expenseCategory.${entry.category}`, entry.category)}</Text>
                   <Text style={styles.txnDesc}>{entry.description}</Text>
                 </View>
                 <Text style={[
                     styles.txnAmount,
                     isIncome ? { color: '#16A34A' } : { color: '#DC2626' },
                 ]}>
-                  {isIncome ? '+' : '-'}₹{(entry.amountPaise / 100).toLocaleString('en-IN')}
+                  {isIncome ? '+' : '-'}₹{formatLocaleNumber(entry.amountPaise / 100)}
                 </Text>
               </View>
 
               <View style={styles.txnMetaRow}>
                 <Text style={styles.txnMeta}>
-                  {entry.entryNumber} • {new Date(entry.date).toLocaleDateString([], { month: 'short', day: 'numeric' })} • {entry.paymentMode}
+                  {entry.entryNumber} • {formatLocaleDate(entry.date, { month: 'short', day: 'numeric' })} • {translateIfKnown(`paymentMode.${entry.paymentMode}`, entry.paymentMode)}
                 </Text>
                 <Text style={styles.txnPayee}>{entry.payeeOrPayer}</Text>
               </View>
@@ -315,8 +266,8 @@ export default function MaintenanceAccountsScreen() {
 
             {queryModalEntry ? (<ScrollView>
                 <Text style={styles.queryEntryName}>
-                  {queryModalEntry.category}: {queryModalEntry.description} (₹
-                  {(queryModalEntry.amountPaise / 100).toLocaleString('en-IN')})
+                  {translateIfKnown(`expenseCategory.${queryModalEntry.category}`, queryModalEntry.category)}: {queryModalEntry.description} (₹
+                  {formatLocaleNumber(queryModalEntry.amountPaise / 100)})
                 </Text>
 
                 
@@ -342,7 +293,7 @@ export default function MaintenanceAccountsScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center' },
     balanceCard: {

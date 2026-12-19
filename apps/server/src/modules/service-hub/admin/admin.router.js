@@ -37,6 +37,7 @@ const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const supabase_1 = require("../../../config/supabase");
 const providerSvc = __importStar(require("../providers/provider.service"));
+const complaintSvc = __importStar(require("../complaints/service-complaint.service"));
 const router = (0, express_1.Router)();
 function presidentOnly(req, res, next) {
     if (req.user?.role !== 'president')
@@ -54,13 +55,52 @@ router.get('/verification-queue', auth_1.authenticate, presidentOnly, async (req
 });
 router.get('/providers', auth_1.authenticate, presidentOnly, async (req, res) => {
     const { societyId } = req.user;
-    const providers = await providerSvc.listProviders({
-        societyId,
-        categorySlug: req.query.categorySlug,
-        providerType: req.query.providerType,
-        onlyVerified: false,
-    });
+    const providers = await providerSvc.getExternalProvidersForAdmin(societyId);
     res.json(providers);
+});
+router.patch('/providers/:id', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+    try {
+        const updated = await providerSvc.updateExternalProvider(req.params.id, req.user.societyId, req.body);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
+});
+router.patch('/providers/:id/verify', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+    try {
+        const updated = await providerSvc.verifyExternalProvider(req.params.id, req.user.societyId, req.body?.status, req.body?.reason, req.user.userId);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
+});
+router.patch('/providers/:id/active', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+    try {
+        const updated = await providerSvc.setExternalProviderActive(req.params.id, req.user.societyId, req.body?.isActive);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
+});
+router.delete('/providers/:id', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+    try {
+        const result = await providerSvc.removeExternalProvider(req.params.id, req.user.societyId);
+        res.json(result);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
 });
 router.get('/reports', auth_1.authenticate, presidentOnly, async (req, res) => {
     const { societyId } = req.user;
@@ -86,31 +126,38 @@ router.get('/reports', auth_1.authenticate, presidentOnly, async (req, res) => {
         byCategory: byCategory.rows,
     });
 });
-router.post('/external-accounts', auth_1.authenticate, presidentOnly, async (req, res) => {
-    const result = await providerSvc.createExternalProviderAccount({
-        societyId: req.user.societyId,
-        createdById: req.user.userId,
-        ...req.body,
-    });
-    res.status(201).json(result);
+router.post('/external-accounts', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+    try {
+        const result = await providerSvc.createExternalProviderAccount({
+            societyId: req.user.societyId,
+            createdById: req.user.userId,
+            ...req.body,
+        });
+        res.status(201).json(result);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
 });
-router.patch('/external-accounts/:id/deactivate', auth_1.authenticate, presidentOnly, async (req, res) => {
-    const result = await (0, supabase_1.query)(`UPDATE service_providers SET status = 'DEACTIVATED' WHERE id = $1 RETURNING *`, [req.params.id]);
-    if (result.rows.length === 0)
-        return res.status(404).json({ message: 'Provider not found' });
-    res.json(result.rows[0]);
+router.patch('/external-accounts/:id/deactivate', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+    try {
+        const updated = await providerSvc.setExternalProviderActive(req.params.id, req.user.societyId, false);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
 });
 router.post('/external-accounts/:id/convert-permanent', auth_1.authenticate, presidentOnly, async (req, res) => {
     const updated = await providerSvc.convertToPermanent(req.params.id, req.user.userId);
     res.json(updated);
 });
 router.get('/complaints', auth_1.authenticate, presidentOnly, async (req, res) => {
-    const result = await (0, supabase_1.query)(`SELECT sc.*, u.username as filed_by_username, sp.name as provider_name
-     FROM service_complaints sc
-     LEFT JOIN users u ON u.id = sc.filed_by
-     LEFT JOIN service_providers sp ON sp.id = sc.against_provider_id
-     WHERE sc.society_id = $1
-     ORDER BY sc.created_at DESC`, [req.user.societyId]);
-    res.json(result.rows);
+    const complaints = await complaintSvc.getAllComplaints(req.user.societyId, req.query.status);
+    res.json(complaints);
 });
 exports.default = router;

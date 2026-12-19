@@ -7,7 +7,8 @@
     "build": "node -e \"console.log('Server is pure JavaScript; no build needed')\"",
     "start": "node src/server.js",
     "test": "jest --forceExit --detectOpenHandles",
-    "seed": "node scripts/seed-supabase.js"
+    "seed": "node scripts/seed-supabase.js",
+    "seed:societies": "node scripts/seed-demo-societies.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -26,6 +27,7 @@
     "pg": "^8.23.1",
     "razorpay": "^2.9.8",
     "socket.io": "^4.7.5",
+    "tesseract.js": "^7.0.0",
     "uuid": "^9.0.1",
     "zod": "^3.23.8"
   },

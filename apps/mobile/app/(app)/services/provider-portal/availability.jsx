@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, ScrollView, View, Alert } from 'react-native';
 import { Card, Text, Button, Chip, TextInput } from 'react-native-paper';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { updateProfile } from '../../../../src/services/service-hub-providers';
+import { updateMyAvailability } from '../../../../src/services/service-hub-providers';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
 const DAYS = [
@@ -27,16 +27,13 @@ export default function ProviderAvailabilityScreen() {
         mutationFn: async () => {
             if (!user)
                 return;
-            return updateProfile(user.userId, {
-                availability: {
-                    daysOfWeek: selectedDays,
-                    workingHours: { from: fromTime, to: toTime },
-                    blockedDates: blockedDates.map((d) => new Date(d)),
-                },
-            });
+            const dayNames = DAYS.filter((d) => selectedDays.includes(d.value)).map((d) => d.label).join(', ');
+            const hoursStr = `${fromTime} - ${toTime}`;
+            return updateMyAvailability(dayNames, hoursStr);
         },
         onSuccess: () => {
-            Alert.alert(t('Saved'), t('Your working days, hours and blocked dates have been saved.'));
+            queryClient.invalidateQueries({ queryKey: ['external-provider-dashboard'] });
+            Alert.alert(t('Saved'), t('Your working days and hours have been saved.'));
         },
         onError: (err) => {
             Alert.alert(t('Error'), err.response?.data?.message || err.message);
@@ -107,7 +104,7 @@ export default function ProviderAvailabilityScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16 },
     card: { borderRadius: 12, backgroundColor: '#ffffff', elevation: 2 },
     label: { fontWeight: '600', color: '#37474F' },

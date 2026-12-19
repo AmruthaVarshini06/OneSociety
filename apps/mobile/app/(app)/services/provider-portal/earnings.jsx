@@ -84,7 +84,7 @@ export default function ProviderEarningsScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, gap: 12 },
     header: { marginBottom: 4 },
     title: { fontWeight: '700', color: '#1A237E' },

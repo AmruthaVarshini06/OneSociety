@@ -8,8 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getCommitmentSummary } from '../../../src/services/commitments';
 import { listIssues, presidentResolveIssue, settleOrderEscrow, } from '../../../src/services/disputes';
+import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 function formatPaise(paise) {
-    return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 export default function PresidentSettlementScreen() {
     const { t } = useTranslation();
@@ -90,7 +91,7 @@ export default function PresidentSettlementScreen() {
                 {t('Settlement: {{productName}}', { productName: order.productName })}
               </Text>
               <Chip style={{ backgroundColor: isSettled ? '#E8F5E9' : '#E3F2FD' }} textStyle={{ color: isSettled ? '#2E7D32' : '#1565C0', fontWeight: 'bold' }}>
-                {order.status}
+                {translateIfKnown(`groupOrders.status.${order.status}`, order.status)}
               </Chip>
             </View>
 
@@ -153,12 +154,12 @@ export default function PresidentSettlementScreen() {
                     {t('Flat {{flatLabel}} ({{residentName}})', { flatLabel: iss.flatLabel, residentName: iss.residentName })}
                   </Text>
                   <Chip style={{ height: 26 }} textStyle={{ fontSize: 11, fontWeight: 'bold' }}>
-                    {iss.status}
+                    {translateIfKnown(`groupOrders.status.${iss.status}`, iss.status)}
                   </Chip>
                 </View>
 
                 <Text style={styles.subtext}>
-                  {iss.issueType.replace('_', ' ')} • {t('Claim: {{amount}}', { amount: formatPaise(iss.refundAmountPaise) })}
+                  {translateIfKnown(`groupOrders.issueType.${iss.issueType}`, iss.issueType.replace('_', ' '))} • {t('Claim: {{amount}}', { amount: formatPaise(iss.refundAmountPaise) })}
                 </Text>
                 <Text style={[styles.subtext, { marginTop: 4, fontStyle: 'italic' }]}>
                   "{iss.description}"
@@ -210,7 +211,7 @@ export default function PresidentSettlementScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F5F5F5' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     scroll: { padding: 16 },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
     card: { backgroundColor: '#FFFFFF', marginBottom: 16 },

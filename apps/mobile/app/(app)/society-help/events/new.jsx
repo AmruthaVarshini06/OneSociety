@@ -132,7 +132,7 @@ export default function NewEventScreen() {
 
       
       <View style={styles.formGroup}>
-        <Text style={styles.label}>{t('Event Category')}</Text>
+        <Text style={styles.label}>{t('Community Event Category')}</Text>
         <View style={styles.chipRow}>
           {['Birthday', 'Puja', 'Housewarming', 'Engagement / Wedding', 'Other'].map((cat) => (<TouchableOpacity key={cat} style={[styles.chip, eventType === cat && styles.chipActive]} onPress={() => setEventType(cat)}>
               <Text style={[styles.chipText, eventType === cat && styles.chipTextActive]}>
@@ -232,7 +232,7 @@ export default function NewEventScreen() {
                   <Text style={styles.linkLabel}>{t('Shareable Pass Link:')}</Text>
                   <Text style={styles.linkText} numberOfLines={1}>{getShareableUrl(createdEvent.guestPassCode)}</Text>
                 </View>
-                {copiedBanner ? (<Text style={styles.copiedText}>✓ Link copied to clipboard!</Text>) : null}
+                {copiedBanner ? (<Text style={styles.copiedText}>{t('✓ Link copied to clipboard!')}</Text>) : null}
                 <TouchableOpacity style={styles.copyLinkBtn} onPress={handleCopyEventLink}>
                   <MaterialCommunityIcons name="content-copy" size={18} color="#FFFFFF"/>
                   <Text style={styles.copyLinkBtnText}>{t('Copy Pass Link')}</Text>
@@ -250,7 +250,7 @@ export default function NewEventScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16 },
     screenTitle: { fontSize: 20, fontWeight: '800', color: '#1E293B' },
     screenSubtitle: { fontSize: 13, color: '#64748B', marginTop: 4, marginBottom: 16 },
@@ -278,6 +278,7 @@ const styles = StyleSheet.create({
     chipActive: { backgroundColor: '#DBEAFE', borderColor: '#93C5FD' },
     chipText: { fontSize: 12, fontWeight: '600', color: '#475569' },
     chipTextActive: { color: '#1E40AF' },
+    securityCategoryLabel: { marginTop: 14 },
     toggleCard: {
         backgroundColor: '#FFFFFF',
         borderRadius: 12,

@@ -84,6 +84,8 @@ Group orders (one in each state, each with committed quantities spread across fl
 6. SETTLED: AC service (CoolCare), completed last month. Payout released, ratings given.
 Pass data: QR passes per flat for orders 3 and 4.
 
+Resident entry point: Home or Society Help → Group Buying. The app opens on active demand windows, where residents can submit or update quantities; the president opens official demand windows and manages supplier offers. The runnable Supabase seed includes a live rice demand window plus orders in later fulfillment stages.
+
 ## Section 3: Share and Rent
 Items (22), with owner flat, hourly rate / daily rate / deposit (rupees); "-" means that rate is not offered:
 | Type | Item | Owner | Rate | Deposit |

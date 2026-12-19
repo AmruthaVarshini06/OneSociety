@@ -1,20 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
-import { Card, Text, Button, Surface, Avatar } from 'react-native-paper';
+import { View, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
+import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
-import { getLiveGateDashboard, getMaintenanceAccounts } from '../../../src/services/society-help';
+import { authService } from '../../../src/services/auth';
+import { getLiveGateDashboard, getMaintenanceAccounts, listVisitorRequests } from '../../../src/services/society-help';
+import { formatLocaleNumber } from '../../../src/i18n';
 export default function PresidentHomeScreen() {
     const { t } = useTranslation();
     const user = useAuthStore((s) => s.user);
-    const [headcount, setHeadcount] = useState(4);
-    const [balanceRupees, setBalanceRupees] = useState(142500);
+    const [headcount, setHeadcount] = useState(0);
+    const [balanceRupees, setBalanceRupees] = useState(0);
+    const [pendingResidents, setPendingResidents] = useState(0);
+    const [escalatedVisitors, setEscalatedVisitors] = useState(0);
+    const [refreshing, setRefreshing] = useState(false);
+
     useEffect(() => {
         loadPresidentKpis();
     }, []);
+
     const loadPresidentKpis = async () => {
         try {
             const gateRes = await getLiveGateDashboard();
@@ -32,16 +39,66 @@ export default function PresidentHomeScreen() {
         }
         catch {
         }
+        try {
+            const reqRes = await authService.getResidentRequests('PENDING');
+            setPendingResidents(reqRes?.counts?.pending || 0);
+        }
+        catch {
+        }
+        try {
+            const escRes = await listVisitorRequests({ scope: 'ESCALATED', status: 'ESCALATED' });
+            setEscalatedVisitors((escRes.data?.requests || []).length);
+        }
+        catch {
+        }
     };
+
+    const onRefresh = async () => {
+        setRefreshing(true);
+        await loadPresidentKpis();
+        setRefreshing(false);
+    };
+
+    const displayName = user?.fullName || user?.username || t('Society President');
+    const flatLabel = user?.flatNumber || 'A-101';
+    const societyLabel = user?.societyName || 'Green Valley Apartments';
+
     const adminModules = [
         {
-            title: t('Society Help & Maintenance Accounts'),
-            category: 'GATE, FINANCE & EVENTS',
-            subtitle: 'Audit financial ledger with mandatory bill photos · Pay guard salaries · Public resident Q&A',
+            title: t('Escalated Visitors & Monitoring'),
+            category: t('GATE SECURITY'),
+            subtitle: escalatedVisitors > 0
+                ? `${escalatedVisitors} ${t('escalated visitor approval request(s) awaiting committee decision.')}`
+                : t('Review visitor requests escalated when residents are unavailable and monitor gate visitor history.'),
+            icon: 'shield-alert',
+            iconBg: '#FFEDD5',
+            accent: '#EA580C',
+            primaryAction: {
+                label: escalatedVisitors > 0 ? `${t('Escalated Queue')} (${escalatedVisitors})` : t('Visitor Monitoring'),
+                onPress: () => router.push('/(app)/society-help/admin/visitor-monitoring'),
+            },
+        },
+        {
+            title: t('Resident Approvals'),
+            category: t('MEMBER ACCESS'),
+            subtitle: pendingResidents > 0
+                ? `${pendingResidents} ${t('pending resident signup request(s) awaiting your approval.')}`
+                : t('Review resident signup requests, inspect flat/contact details, and approve or reject access.'),
+            icon: 'account-check',
+            iconBg: '#DCFCE7',
+            accent: '#15803D',
+            primaryAction: {
+                label: pendingResidents > 0 ? `${t('Review Pending')} (${pendingResidents})` : t('Resident Approvals'),
+                onPress: () => router.push('/(app)/society-help/admin/resident-approvals'),
+            },
+        },
+        {
+            title: t('Society Help & Accounts'),
+            category: t('GATE, FINANCE & EVENTS'),
+            subtitle: t('Audit financial ledger with bill photos, pay guard salaries, and answer resident queries.'),
             icon: 'shield-account',
             iconBg: '#EEF2FF',
-            iconColor: '#4F46E5',
-            btnColor: '#4F46E5',
+            accent: '#4F46E5',
             primaryAction: {
                 label: t('Financial Ledger'),
                 onPress: () => router.push('/(app)/society-help/admin/maintenance-control'),
@@ -53,12 +110,11 @@ export default function PresidentHomeScreen() {
         },
         {
             title: t('Smart Complaints Control'),
-            category: 'FACILITY REPAIRS',
-            subtitle: 'AI duplicate issue clusters (Lift, Water, Electricity) · Direct vendor quotation & repair tracking',
+            category: t('FACILITY REPAIRS'),
+            subtitle: t('AI duplicate issue clusters (Lift, Water, Electricity) · Direct vendor quotation & repair tracking'),
             icon: 'alert-decagram',
             iconBg: '#FFFBEB',
-            iconColor: '#D97706',
-            btnColor: '#D97706',
+            accent: '#D97706',
             primaryAction: {
                 label: t('Complaints Queue'),
                 onPress: () => router.push('/(app)/complaints/admin'),
@@ -70,172 +126,253 @@ export default function PresidentHomeScreen() {
         },
         {
             title: t('ServiceHub Provider Control'),
-            category: 'SKILLS MARKETPLACE',
-            subtitle: 'Verify external domestic help & tutors · Issue temporary & permanent passes · Resolve provider disputes',
+            category: t('SKILLS MARKETPLACE'),
+            subtitle: t('Verify external domestic help & tutors · Issue temporary & permanent passes · Resolve provider disputes'),
             icon: 'account-wrench',
             iconBg: '#F0F9FF',
-            iconColor: '#0284C7',
-            btnColor: '#0284C7',
+            accent: '#0284C7',
             primaryAction: {
                 label: t('Manage Providers'),
                 onPress: () => router.push('/(app)/services/admin'),
             },
             secondaryAction: {
-                label: t('Verification Queue'),
+                label: t('Provider Approvals'),
                 onPress: () => router.push('/(app)/services/admin/verification-queue'),
             },
         },
         {
-            title: t('Share & Rent Oversight'),
-            category: 'NEIGHBOURHOOD SHARING',
-            subtitle: 'Review contested item prices · Monitor safe escrow security deposits · Mediate item damage claims',
-            icon: 'swap-horizontal-bold',
-            iconBg: '#F0FDF4',
-            iconColor: '#16A34A',
-            btnColor: '#16A34A',
-            primaryAction: {
-                label: t('Price Appeals Queue'),
-                onPress: () => router.push('/(app)/rentals/admin/reviews'),
-            },
-            secondaryAction: {
-                label: 'Dispute Settlement',
-                onPress: () => router.push('/(app)/rentals/admin/disputes'),
-            },
-        },
-        {
-            title: 'Group Buying & Suppliers',
-            category: 'BULK ORDERS',
-            subtitle: 'Verify supplier GST credentials · Open demand windows · Supervise gate delivery manifests',
+            title: t('Group Buying & Suppliers'),
+            category: t('BULK ORDERS'),
+            subtitle: t('Verify supplier GST credentials, launch demand windows, and settle bulk escrow.'),
             icon: 'cart-outline',
             iconBg: '#EFF6FF',
-            iconColor: '#2563EB',
-            btnColor: '#2563EB',
+            accent: '#1D4ED8',
             primaryAction: {
-                label: 'Manage Suppliers',
-                onPress: () => router.push('/(app)/suppliers'),
+                label: t('Bulk Orders'),
+                onPress: () => router.push('/(app)/group-orders'),
             },
             secondaryAction: {
-                label: 'Bulk Orders',
-                onPress: () => router.push('/(app)/group-orders'),
+                label: t('Manage Suppliers'),
+                onPress: () => router.push('/(app)/suppliers'),
             },
         },
     ];
-    return (<SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        
-        <Surface style={styles.headerSurface} elevation={2}>
-          <View style={styles.headerTop}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.badgeText}>SOCIETY PRESIDENT & ADMINISTRATOR</Text>
-              <Text variant="headlineSmall" style={styles.presidentName}>
-                Ramesh Naidu
-              </Text>
-              <Text style={styles.subText}>Flat A-101 • Green Valley Apartments</Text>
-            </View>
-            <Avatar.Icon size={52} icon="crown" style={styles.crownAvatar} color="#FFFFFF"/>
-          </View>
 
-          
-          <View style={styles.kpiRow}>
-            <View style={styles.kpiCard}>
-              <MaterialCommunityIcons name="account-group" size={20} color="#4F46E5"/>
-              <View style={{ marginLeft: 8 }}>
-                <Text style={styles.kpiLabel}>People Inside</Text>
-                <Text style={styles.kpiValue}>{headcount} inside</Text>
-              </View>
-            </View>
-
-            <View style={styles.kpiCard}>
-              <MaterialCommunityIcons name="wallet" size={20} color="#16A34A"/>
-              <View style={{ marginLeft: 8 }}>
-                <Text style={styles.kpiLabel}>Treasury Balance</Text>
-                <Text style={styles.kpiValue}>₹{balanceRupees.toLocaleString('en-IN')}</Text>
-              </View>
-            </View>
-          </View>
-        </Surface>
-
-        <Text style={styles.sectionTitle}>ADMINISTRATION COMMAND MODULES</Text>
-
-        
-        {adminModules.map((m) => (<Card key={m.title} style={styles.card} mode="elevated">
-            <Card.Content>
-              <View style={styles.cardHeaderRow}>
-                <View style={[styles.iconBox, { backgroundColor: m.iconBg }]}>
-                  <MaterialCommunityIcons name={m.icon} size={24} color={m.iconColor}/>
-                </View>
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh}/>}
+        >
+          <View style={styles.innerWrap}>
+            <View style={styles.heroCard}>
+              <View style={styles.heroTop}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.categoryTag, { color: m.iconColor }]}>{m.category}</Text>
-                  <Text variant="titleMedium" style={styles.cardTitle}>{m.title}</Text>
+                  <Text style={styles.societyEyebrow}>{societyLabel.toUpperCase()}</Text>
+                  <Text variant="headlineSmall" style={styles.presidentName}>{displayName}</Text>
+                  <View style={styles.badgesRow}>
+                    <View style={styles.flatPill}>
+                      <MaterialCommunityIcons name="home-outline" size={13} color="#DBEAFE"/>
+                      <Text style={styles.flatPillText}>{t('Flat')} {flatLabel}</Text>
+                    </View>
+                    <View style={styles.rolePill}>
+                      <MaterialCommunityIcons name="crown" size={13} color="#FEF3C7"/>
+                      <Text style={styles.rolePillText}>{t('Society President')}</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <TouchableOpacity style={styles.avatarBtn} onPress={() => router.push('/(app)/profile')}>
+                  <MaterialCommunityIcons name="crown" size={26} color="#1E3A8A"/>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.kpiRow}>
+                <View style={styles.kpiCard}>
+                  <View style={styles.kpiIconBox}>
+                    <MaterialCommunityIcons name="account-group" size={20} color="#DBEAFE"/>
+                  </View>
+                  <View>
+                    <Text style={styles.kpiLabel}>{t('People Inside')}</Text>
+                    <Text style={styles.kpiValue}>{headcount} {t('inside')}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.kpiCard}>
+                  <View style={styles.kpiIconBox}>
+                    <MaterialCommunityIcons name="wallet-outline" size={20} color="#BBF7D0"/>
+                  </View>
+                  <View>
+                    <Text style={styles.kpiLabel}>{t('Treasury Balance')}</Text>
+                    <Text style={styles.kpiValue}>₹{balanceRupees.toLocaleString('en-IN')}</Text>
+                  </View>
                 </View>
               </View>
-              <Text style={styles.cardSub}>{m.subtitle}</Text>
-            </Card.Content>
-            <Card.Actions style={styles.cardActions}>
-              {m.secondaryAction && (<Button mode="outlined" compact onPress={m.secondaryAction.onPress}>
-                  {m.secondaryAction.label}
-                </Button>)}
-              <Button mode="contained" compact buttonColor={m.btnColor} onPress={m.primaryAction.onPress}>
-                {m.primaryAction.label}
-              </Button>
-            </Card.Actions>
-          </Card>))}
-      </ScrollView>
-    </SafeAreaView>);
+            </View>
+
+            <View style={styles.sectionBlock}>
+              <Text style={styles.sectionTitle}>{t('ADMINISTRATION COMMAND MODULES')}</Text>
+              <View style={styles.modulesGrid}>
+                {adminModules.map((m) => (
+                  <View key={m.title} style={[styles.moduleCard, { borderLeftColor: m.accent }]}>
+                    <View style={styles.cardHeaderRow}>
+                      <View style={[styles.iconBox, { backgroundColor: m.iconBg }]}>
+                        <MaterialCommunityIcons name={m.icon} size={24} color={m.accent}/>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.categoryTag, { color: m.accent }]}>{m.category}</Text>
+                        <Text variant="titleMedium" style={styles.cardTitle}>{m.title}</Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.cardSub}>{m.subtitle}</Text>
+
+                    <View style={styles.cardActions}>
+                      {m.secondaryAction && (
+                        <TouchableOpacity
+                          style={[styles.secBtn, { borderColor: m.accent }]}
+                          onPress={m.secondaryAction.onPress}
+                        >
+                          <Text style={[styles.secBtnText, { color: m.accent }]} numberOfLines={1}>
+                            {m.secondaryAction.label}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        style={[styles.priBtn, { backgroundColor: m.accent }]}
+                        onPress={m.primaryAction.onPress}
+                      >
+                        <Text style={styles.priBtnText} numberOfLines={1}>
+                          {m.primaryAction.label}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
 }
+
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
-    scroll: { flexGrow: 1, padding: 16, paddingBottom: 28, gap: 14 },
-    headerSurface: {
-        backgroundColor: '#FFFFFF',
+    container: { flex: 1, backgroundColor: 'transparent' },
+    scroll: { padding: 16, paddingBottom: 36 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 16 },
+    heroCard: {
+        backgroundColor: '#1E3A8A',
         borderRadius: 20,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
+        padding: 18,
+        gap: 16,
+        shadowColor: '#1E3A8A',
+        shadowOpacity: 0.16,
+        shadowRadius: 12,
+        elevation: 4,
     },
-    headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-    badgeText: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#6A1B9A',
-        letterSpacing: 0.8,
-    },
-    presidentName: { fontWeight: '900', color: '#0F172A', marginTop: 2 },
-    subText: { fontSize: 12, color: '#64748B', marginTop: 2 },
-    crownAvatar: { backgroundColor: '#6A1B9A' },
-    kpiRow: {
+    heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+    societyEyebrow: { fontSize: 11, fontWeight: '800', color: '#BFDBFE', letterSpacing: 0.8 },
+    presidentName: { fontWeight: '800', color: '#FFFFFF', marginTop: 2 },
+    badgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+    flatPill: {
         flexDirection: 'row',
-        gap: 10,
-        marginTop: 16,
-        paddingTop: 14,
-        borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: 'rgba(255,255,255,0.16)',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 999,
     },
+    flatPillText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
+    rolePill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: 'rgba(254,243,199,0.2)',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 999,
+    },
+    rolePillText: { fontSize: 11, fontWeight: '700', color: '#FEF3C7' },
+    avatarBtn: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: '#FFFFFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    kpiRow: { flexDirection: 'row', gap: 10 },
     kpiCard: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F8FAFC',
+        gap: 10,
+        backgroundColor: 'rgba(255,255,255,0.14)',
+        padding: 12,
+        borderRadius: 14,
+    },
+    kpiIconBox: {
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        backgroundColor: 'rgba(255,255,255,0.14)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    kpiLabel: { fontSize: 11, color: '#DBEAFE', fontWeight: '600' },
+    kpiValue: { fontSize: 15, fontWeight: '800', color: '#FFFFFF', marginTop: 1 },
+    sectionBlock: { gap: 10 },
+    sectionTitle: { fontSize: 11, fontWeight: '800', color: '#64748B', letterSpacing: 0.8 },
+    quickGrid: { flexDirection: 'row', gap: 10 },
+    quickTile: {
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        paddingVertical: 12,
+        paddingHorizontal: 8,
+        alignItems: 'center',
+        gap: 8,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        padding: 10,
-        borderRadius: 12,
     },
-    kpiLabel: { fontSize: 10, color: '#64748B', fontWeight: '700' },
-    kpiValue: { fontSize: 13, fontWeight: '900', color: '#0F172A', marginTop: 1 },
-    sectionTitle: {
-        fontSize: 11,
-        fontWeight: '800',
-        color: '#64748B',
-        letterSpacing: 0.8,
-        marginTop: 4,
-        marginBottom: -4,
+    quickIconBox: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+    quickLabel: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
+    modulesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    moduleCard: {
+        flexGrow: 1,
+        flexBasis: 340,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderLeftWidth: 4,
+        gap: 10,
     },
-    card: { borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
-    cardHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
+    cardHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     iconBox: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
     categoryTag: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
     cardTitle: { fontWeight: '800', color: '#0F172A' },
-    cardSub: { fontSize: 12, color: '#475569', lineHeight: 18, marginTop: 4 },
-    cardActions: { justifyContent: 'flex-end', paddingHorizontal: 16, paddingBottom: 14, gap: 8 },
+    cardSub: { fontSize: 12, color: '#475569', lineHeight: 18, flex: 1 },
+    cardActions: { flexDirection: 'row', gap: 8, marginTop: 4 },
+    secBtn: {
+        flex: 1,
+        borderWidth: 1,
+        borderRadius: 10,
+        paddingVertical: 10,
+        paddingHorizontal: 10,
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+    },
+    secBtnText: { fontSize: 12, fontWeight: '700' },
+    priBtn: {
+        flex: 1,
+        borderRadius: 10,
+        paddingVertical: 10,
+        paddingHorizontal: 10,
+        alignItems: 'center',
+    },
+    priBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
 });

@@ -5,6 +5,7 @@ import { getVisitorPassByCode } from '../../src/services/society-help';
 import { QrCodeDisplay } from '../../src/components/QrCodeDisplay';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime, translateIfKnown, translateServerMessage } from '../../src/i18n';
 export default function PublicVisitorPassScreen() {
     const { t } = useTranslation();
     const { code } = useLocalSearchParams();
@@ -15,7 +16,7 @@ export default function PublicVisitorPassScreen() {
         if (code) {
             getVisitorPassByCode(code)
                 .then((res) => setPass(res.data))
-                .catch((err) => setError(err.response?.data?.error || t('Pass not found or link expired.')))
+                .catch((err) => setError(err.response?.data?.error || 'PASS_NOT_FOUND'))
                 .finally(() => setLoading(false));
         }
     }, [code]);
@@ -26,10 +27,13 @@ export default function PublicVisitorPassScreen() {
       </View>);
     }
     if (error || !pass) {
+        const displayError = error && error !== 'PASS_NOT_FOUND'
+            ? translateServerMessage(error, 'Pass not found or link expired.')
+            : t('Pass not found or link expired.');
         return (<View style={styles.center}>
         <MaterialCommunityIcons name="alert-circle-outline" size={56} color="#DC2626"/>
         <Text style={styles.errorTitle}>{t('Invalid or Expired Pass')}</Text>
-        <Text style={styles.errorDesc}>{error || t('This pass could not be retrieved.')}</Text>
+        <Text style={styles.errorDesc}>{error ? displayError : t('This pass could not be retrieved.')}</Text>
       </View>);
     }
     const validUntil = pass.validUntil ?? pass.valid_until;
@@ -51,7 +55,7 @@ export default function PublicVisitorPassScreen() {
               {isValid ? t('VALID PASS') : pass.status === 'REVOKED' ? t('REVOKED') : t('EXPIRED')}
             </Text>
           </View>
-          <Text style={styles.passType}>{String(passType).replace(/_/g, ' ')}</Text>
+          <Text style={styles.passType}>{translateIfKnown(`passType.${passType}`, String(passType).replace(/_/g, ' '))}</Text>
         </View>
 
         <Text style={styles.visitorName}>{pass.visitorName ?? pass.visitor_name ?? pass.ownerName ?? pass.owner_name}</Text>
@@ -71,12 +75,7 @@ export default function PublicVisitorPassScreen() {
           <View style={styles.tableRow}>
             <Text style={styles.tableLabel}>{t('Valid Till')}</Text>
             <Text style={styles.tableVal}>
-              {validUntil ? new Date(validUntil).toLocaleString([], {
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }) : '-'}
+              {validUntil ? formatLocaleDateTime(validUntil) : '-'}
             </Text>
           </View>
         </View>

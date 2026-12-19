@@ -7,6 +7,7 @@ import { router, usePathname } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
 import { getMaintenanceDues } from '../../../src/services/society-help';
+import { formatLocaleNumber } from '../../../src/i18n';
 
 export default function ResidentHomeScreen() {
     const { t } = useTranslation();
@@ -32,40 +33,45 @@ export default function ResidentHomeScreen() {
         return null;
     }
 
-    const displayName = user?.fullName || user?.username || 'Suresh Kumar';
-    const flatTag = user?.flatCode ? `Flat ${user.flatCode}` : 'Flat A-102 • Block A';
-    const totalDue = unpaidDues.reduce((sum, d) => sum + Number(d.amount || 0), 0) || 2500;
-
-    const quickActions = [
-        { label: t('Society Help'), icon: 'shield-home', color: '#4F46E5', bg: '#EEF2FF', route: '/society-help' },
-        { label: t('Find Helper'), icon: 'account-wrench', color: '#0284C7', bg: '#F0F9FF', route: '/(app)/services' },
-        { label: t('Report Issue'), icon: 'alert-circle-outline', color: '#D97706', bg: '#FFFBEB', route: '/(app)/complaints/new?from=home' },
-        { label: t('My Bookings'), icon: 'calendar-check', color: '#0F766E', bg: '#F0FDFA', route: '/(app)/services/my-services?from=home' },
-    ];
+    const rawName = user?.fullName || user?.username || t('Suresh Kumar');
+    const displayName = rawName
+        .replace(/[._]+/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    const flatTag = user?.flatCode ? t('Flat {{flat}}', { flat: user.flatCode }) : t('Flat A-102 • Block A');
+    const totalDue = unpaidDues.reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.innerWrap}>
-            <Surface style={styles.profileHeader} elevation={2}>
+            <View style={styles.profileHeader}>
               <View style={styles.profileTopRow}>
                 <View style={styles.profileInfo}>
-                  <Text style={styles.societyName}>Green Valley Apartments</Text>
-                  <Text variant="headlineSmall" style={styles.residentName}>
-                    {displayName}
-                  </Text>
+                  <Text style={styles.societyName}>{t('GREEN VALLEY APARTMENTS • RESIDENT PORTAL')}</Text>
+                  <Text style={styles.residentName}>{displayName}</Text>
                   <View style={styles.flatTagRow}>
-                    <Chip icon="home" style={styles.flatChip} textStyle={styles.flatChipText}>
-                      {flatTag}
-                    </Chip>
-                    <Chip icon="shield-check" style={styles.verifiedChip} textStyle={styles.verifiedChipText}>
-                      {t('Verified Member')}
-                    </Chip>
+                    <View style={styles.flatPill}>
+                      <MaterialCommunityIcons name="home-outline" size={14} color="#DBEAFE" />
+                      <Text style={styles.flatPillText}>{flatTag}</Text>
+                    </View>
+                    <View style={styles.verifiedPill}>
+                      <MaterialCommunityIcons name="shield-check" size={14} color="#15803D" />
+                      <Text style={styles.verifiedPillText}>{t('Verified Member')}</Text>
+                    </View>
                   </View>
                 </View>
-                <Avatar.Icon size={52} icon="account" style={styles.avatarIcon} color="#1E3A8A"/>
+                <TouchableOpacity
+                  style={styles.avatarBtn}
+                  activeOpacity={0.85}
+                  onPress={() => router.push('/(app)/profile')}
+                >
+                  <MaterialCommunityIcons name="account" size={26} color="#1E3A8A" />
+                </TouchableOpacity>
               </View>
-            </Surface>
+            </View>
 
             {unpaidDues.length > 0 && (
               <Surface style={styles.duesAlert} elevation={1}>
@@ -74,7 +80,7 @@ export default function ResidentHomeScreen() {
                     <MaterialCommunityIcons name="cash-fast" size={22} color="#D97706"/>
                   </View>
                   <View style={{ marginLeft: 12, flex: 1 }}>
-                    <Text style={styles.duesTitle}>{t('Maintenance Due')}: ₹{totalDue.toLocaleString('en-IN')}</Text>
+                    <Text style={styles.duesTitle}>{t('Maintenance Due')}: ₹{formatLocaleNumber(totalDue)}</Text>
                     <Text style={styles.duesSub}>
                       {unpaidDues.length} {unpaidDues.length === 1 ? t('pending bill') : t('pending bills')} • {t('Instant digital receipt')}
                     </Text>
@@ -90,23 +96,6 @@ export default function ResidentHomeScreen() {
               </Surface>
             )}
 
-            <Text style={styles.sectionHeader}>{t('QUICK ACCESS')}</Text>
-            <View style={styles.quickGrid}>
-              {quickActions.map((item) => (
-                <TouchableOpacity
-                  key={item.label}
-                  style={styles.quickTile}
-                  activeOpacity={0.75}
-                  onPress={() => router.navigate(item.route)}
-                >
-                  <View style={[styles.quickIconBox, { backgroundColor: item.bg }]}>
-                    <MaterialCommunityIcons name={item.icon} size={22} color={item.color}/>
-                  </View>
-                  <Text style={styles.quickLabel} numberOfLines={1}>{item.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
             <Text style={styles.sectionHeader}>{t('SOCIETY HUB')}</Text>
             <Card style={[styles.featuredCard, { borderLeftColor: '#4F46E5' }]} mode="elevated">
               <Card.Content style={styles.featuredContent}>
@@ -116,7 +105,7 @@ export default function ResidentHomeScreen() {
                 <View style={styles.featuredTexts}>
                   <Text variant="titleMedium" style={styles.cardTitle}>{t('Society Help')}</Text>
                   <Text variant="bodySmall" style={styles.cardSub}>
-                    {t('Gate QR passes, visitor invites, maintenance ledger & events')}
+                    {t('Visitor passes, maintenance ledger, bill proof & community events')}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -264,27 +253,71 @@ const styles = StyleSheet.create({
         backgroundColor: '#1E3A8A',
         borderRadius: 20,
         padding: 20,
+        gap: 14,
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.14,
+        shadowRadius: 12,
+        elevation: 4,
     },
     profileTopRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 12,
     },
-    profileInfo: { flex: 1, paddingRight: 8 },
+    profileInfo: { flex: 1 },
     societyName: {
-        fontSize: 12,
-        fontWeight: '700',
+        fontSize: 11,
+        fontWeight: '800',
         color: '#93C5FD',
         textTransform: 'uppercase',
-        letterSpacing: 0.8,
+        letterSpacing: 1,
     },
-    residentName: { fontWeight: '900', color: '#FFFFFF', marginTop: 2 },
+    residentName: { fontSize: 24, fontWeight: '900', color: '#FFFFFF', marginTop: 2 },
     flatTagRow: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-    flatChip: { backgroundColor: 'rgba(255,255,255,0.16)', height: 28 },
-    flatChipText: { fontSize: 11, color: '#FFFFFF', fontWeight: '700' },
-    verifiedChip: { backgroundColor: '#DCFCE7', height: 28 },
-    verifiedChipText: { fontSize: 11, color: '#15803D', fontWeight: '700' },
-    avatarIcon: { backgroundColor: '#FFFFFF' },
+    flatPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: 'rgba(255,255,255,0.16)',
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
+    flatPillText: { fontSize: 12, color: '#FFFFFF', fontWeight: '700' },
+    verifiedPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        backgroundColor: '#DCFCE7',
+        borderRadius: 999,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
+    verifiedPillText: { fontSize: 12, color: '#15803D', fontWeight: '800' },
+    avatarBtn: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    heroQuickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    heroTile: {
+        flex: 1,
+        minWidth: 145,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: 'rgba(255,255,255,0.13)',
+        borderRadius: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+    },
+    heroTileLabel: { fontSize: 11, fontWeight: '600', color: '#BFDBFE' },
+    heroTileValue: { fontSize: 14, fontWeight: '800', color: '#FFFFFF', marginTop: 1 },
     duesAlert: {
         backgroundColor: '#FFFBEB',
         borderRadius: 16,
@@ -315,27 +348,6 @@ const styles = StyleSheet.create({
         marginTop: 4,
         marginBottom: -4,
     },
-    quickGrid: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-    quickTile: {
-        flex: 1,
-        minWidth: 130,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 14,
-        paddingVertical: 12,
-        paddingHorizontal: 10,
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        gap: 8,
-    },
-    quickIconBox: {
-        width: 42,
-        height: 42,
-        borderRadius: 12,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    quickLabel: { fontSize: 12, fontWeight: '700', color: '#1E293B', textAlign: 'center' },
     featuredCard: {
         borderRadius: 16,
         backgroundColor: '#FFFFFF',

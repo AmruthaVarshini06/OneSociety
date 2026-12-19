@@ -6,6 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { authService } from '../../src/services/auth';
 import { useAuthStore } from '../../src/store/auth';
+import { translateServerMessage } from '../../src/i18n';
 export default function ChangePasswordScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -33,7 +34,7 @@ export default function ChangePasswordScreen() {
             router.replace(`/(app)/home/${routeSegment}`);
         },
         onError: (error) => {
-            const message = error.response?.data?.message ?? t('common.error');
+            const message = translateServerMessage(error.response?.data?.message, 'common.error');
             setSnackbarMessage(message);
             setSnackbarVisible(true);
         },
@@ -41,12 +42,12 @@ export default function ChangePasswordScreen() {
     function getRoleRouteSegment(role) {
         switch (role) {
             case 'resident': return 'resident';
+            case 'secondary_member': return 'secondary';
             case 'president': return 'president';
             case 'guard': return 'guard';
             case 'supplier': return 'supplier';
             case 'provider_internal':
             case 'provider_external': return 'provider';
-            case 'delivery_partner': return 'delivery';
             default: return 'resident';
         }
     }

@@ -7,6 +7,8 @@ export default function HomeIndex() {
     switch (user.role) {
         case 'resident':
             return <Redirect href="/(app)/home/resident"/>;
+        case 'secondary_member':
+            return <Redirect href="/(app)/home/secondary"/>;
         case 'president':
             return <Redirect href="/(app)/home/president"/>;
         case 'guard':
@@ -16,8 +18,6 @@ export default function HomeIndex() {
         case 'provider_internal':
         case 'provider_external':
             return <Redirect href="/(app)/home/provider"/>;
-        case 'delivery_partner':
-            return <Redirect href="/(app)/home/delivery"/>;
         default:
             return <Redirect href="/(app)/home/resident"/>;
     }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Alert, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, FlatList, StyleSheet, Alert, RefreshControl, TouchableOpacity, Platform } from 'react-native';
 import { Text, Card, ActivityIndicator, Searchbar } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
 import { listItemRequests, getMyItemRequests, dismissItemRequest, cancelItemRequest } from '../../../../src/services/rental-requests';
+import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
 
 const CATEGORY_FILTERS = [
     { key: 'ALL', label: 'All' },
@@ -15,7 +16,6 @@ const CATEGORY_FILTERS = [
     { key: 'ELECTRONICS', label: 'Electronics' },
     { key: 'TOOLS', label: 'Tools' },
     { key: 'SPORTS', label: 'Sports' },
-    { key: 'OTHER', label: 'Other' },
 ];
 
 function isNeededSoon(dateStr) {
@@ -26,8 +26,7 @@ function isNeededSoon(dateStr) {
 }
 
 function formatNeededFrom(dateStr) {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return formatLocaleDateTime(dateStr, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
 function formatRequesterName(raw) {
@@ -81,7 +80,7 @@ function RequestCard({ item, isOwn, onDismiss, onCancel }) {
                   {isOwn ? t('My Request') : t('Flat {{flat}} • {{name}}', { flat: flatNumber, name: requesterName })}
                 </Text>
                 <View style={styles.catBadge}>
-                  <Text style={styles.catBadgeText}>{String(item.category || 'GENERAL').toUpperCase()}</Text>
+                  <Text style={styles.catBadgeText}>{translateIfKnown(`rentalCategory.${String(item.category || 'GENERAL').toUpperCase()}`, String(item.category || 'GENERAL').toUpperCase())}</Text>
                 </View>
               </View>
             </View>
@@ -207,12 +206,14 @@ export default function ItemRequestsScreen() {
         queryKey: ['item-requests-society'],
         queryFn: () => listItemRequests({ status: 'OPEN' }),
         enabled: viewMode === 'society',
+        refetchInterval: 10000,
     });
 
     const { data: myRequests = [], isLoading: myLoading, refetch: refetchMine, isRefetching: mineRefetching } = useQuery({
         queryKey: ['item-requests-mine'],
         queryFn: getMyItemRequests,
         enabled: viewMode === 'mine',
+        refetchInterval: 10000,
     });
 
     const dismissMutation = useMutation({
@@ -225,6 +226,11 @@ export default function ItemRequestsScreen() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['item-requests-mine'] });
             queryClient.invalidateQueries({ queryKey: ['item-requests-society'] });
+        },
+        onError: (err) => {
+            const msg = err?.response?.data?.error || err?.message || t('Failed to cancel request');
+            if (Platform.OS === 'web') window.alert(msg);
+            else Alert.alert(t('Error'), msg);
         },
     });
 
@@ -334,10 +340,7 @@ export default function ItemRequestsScreen() {
                 item={item}
                 isOwn={viewMode === 'mine'}
                 onDismiss={(id) => dismissMutation.mutate(id)}
-                onCancel={(id) => Alert.alert(t('Cancel Request'), t('Cancel your request for "{{name}}"?', { name: item.itemName }), [
-                    { text: t('No'), style: 'cancel' },
-                    { text: t('Yes, Cancel'), style: 'destructive', onPress: () => cancelMutation.mutate(id) },
-                ])}
+                onCancel={(id) => cancelMutation.mutate(id)}
               />
             </View>
           )}
@@ -375,7 +378,7 @@ export default function ItemRequestsScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     listContent: { padding: 16, gap: 12, paddingBottom: 32 },
     headerWrap: { width: '100%', maxWidth: 960, alignSelf: 'center', gap: 12, marginBottom: 4 },
     cardWrap: { width: '100%', maxWidth: 960, alignSelf: 'center' },

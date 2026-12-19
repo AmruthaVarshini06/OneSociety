@@ -14,10 +14,15 @@ async function testBoot() {
     console.log('[TEST] Testing Express /health endpoint...');
     const healthRes = await (0, supertest_1.default)(app_1.default).get('/health');
     console.log('[TEST] Health response status:', healthRes.status, healthRes.body);
+    const societyRes = await (0, supabase_1.query)(`SELECT id FROM societies WHERE lower(name) = lower($1) ORDER BY created_at LIMIT 1`, ['Green Valley Apartments']);
+    const societyId = societyRes.rows[0]?.id;
+    if (!societyId) {
+        throw new Error('Green Valley Apartments society is not seeded');
+    }
     console.log('[TEST] Testing Auth login against Supabase (resident: suresh.kumar)...');
     const loginRes = await (0, supertest_1.default)(app_1.default)
         .post('/api/v1/auth/login')
-        .send({ username: 'suresh.kumar', password: 'Demo@1234' });
+        .send({ username: 'suresh.kumar', password: 'Demo@1234', societyId });
     console.log('[TEST] Login status:', loginRes.status);
     console.log('[TEST] User full name:', loginRes.body?.user?.fullName);
     console.log('[TEST] Role:', loginRes.body?.user?.role);
