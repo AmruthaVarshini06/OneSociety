@@ -14,7 +14,7 @@ export default function PresidentAdminDashboardScreen() {
             key: 'add',
             eyebrow: t('ONBOARDING'),
             title: t('Add Service Provider'),
-            desc: t('Register a new external Maid, Cook, or Tutor and issue login credentials.'),
+            desc: t('Register a new external Maid, Tutor, Plumber, Electrician, or maintenance worker and issue login credentials.'),
             btnLabel: t('Add Provider'),
             icon: 'account-plus-outline',
             btnIcon: 'plus-circle-outline',
@@ -26,7 +26,7 @@ export default function PresidentAdminDashboardScreen() {
             key: 'delete',
             eyebrow: t('REMOVE ACCOUNT'),
             title: t('Delete Service Provider'),
-            desc: t('Filter Maid or Tutor providers and permanently delete accounts from the database.'),
+            desc: t('Filter Maid, Tutor, Plumber, Electrician, or other providers and permanently delete accounts from the database.'),
             btnLabel: t('Delete Provider'),
             icon: 'account-remove-outline',
             btnIcon: 'trash-can-outline',
@@ -45,7 +45,7 @@ export default function PresidentAdminDashboardScreen() {
                     </Text>
                     <Text style={styles.heroTitle}>{t('External Service Providers')}</Text>
                     <Text style={styles.heroSub}>
-                        {t('Register, verify, and manage external Maid and Tutor accounts for your society.')}
+                        {t('Register, verify, and manage Maid, Tutor, Plumber, Electrician, and maintenance accounts for your society.')}
                     </Text>
                 </View>
 

@@ -65,7 +65,7 @@ const QUICK_PERSONAS = [
     {
         id: 'service_provider',
         label: 'Service Provider',
-        role: 'Maid • Tutor',
+        role: 'Maid • Tutor • Maintenance',
         icon: 'briefcase-account',
         color: '#B45309',
         bg: '#FEF3C7',
@@ -241,6 +241,11 @@ export default function LoginScreen() {
             case 'provider_external':
             case 'maid_external':
             case 'tutor_external': return 'provider';
+            case 'plumber':
+            case 'electrician':
+            case 'security':
+            case 'housekeeping':
+            case 'other': return 'worker';
             default: return 'resident';
         }
     }

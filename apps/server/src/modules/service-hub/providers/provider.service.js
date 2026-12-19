@@ -250,6 +250,30 @@ async function registerInternalProvider(data) {
      RETURNING *`, [data.societyId, data.userId, data.name || 'Resident Provider', data.phone || '', data.category || 'Education & Tutoring', hourlyPaise, dailyPaise, monthlyPaise, expYears]);
     return res.rows[0];
 }
+function resolveExternalProviderType(rawCat, userRole) {
+    const role = String(userRole || '').toLowerCase();
+    const cat = String(rawCat || '').toUpperCase();
+    if (role === 'plumber' || cat.includes('PLUMB')) {
+        return { category: 'PLUMBER', role: 'plumber', serviceCategory: 'plumber', serviceRole: 'plumber', title: 'Plumber', label: 'Plumber' };
+    }
+    if (role === 'electrician' || cat.includes('ELECTRIC')) {
+        return { category: 'ELECTRICIAN', role: 'electrician', serviceCategory: 'electrician', serviceRole: 'electrician', title: 'Electrician', label: 'Electrician' };
+    }
+    if (role === 'security' || cat.includes('SECURITY')) {
+        return { category: 'SECURITY', role: 'security', serviceCategory: 'security', serviceRole: 'security', title: 'Security Staff', label: 'Security' };
+    }
+    if (role === 'housekeeping' || cat.includes('HOUSEKEEP')) {
+        return { category: 'HOUSEKEEPING', role: 'housekeeping', serviceCategory: 'housekeeping', serviceRole: 'housekeeping', title: 'Housekeeping Staff', label: 'Housekeeping' };
+    }
+    if (role === 'other' || cat === 'OTHER' || cat.includes('MAINTENANCE')) {
+        return { category: 'OTHER', role: 'other', serviceCategory: 'other', serviceRole: 'other', title: 'Maintenance Worker', label: 'Other' };
+    }
+    if (role === 'tutor_external' || cat.includes('TUTOR') || cat.includes('EDUCATION')) {
+        return { category: 'TUTOR', role: 'tutor_external', serviceCategory: null, serviceRole: null, title: 'External Tutor', label: 'Tutor' };
+    }
+    return { category: 'MAID', role: 'maid_external', serviceCategory: null, serviceRole: null, title: 'External Maid / Domestic Help', label: 'Maid' };
+}
+
 async function createExternalProviderAccount(data) {
     const cleanUsername = String(data.username || '').toLowerCase().trim();
     if (!cleanUsername || !data.name || !data.phone) {
@@ -267,13 +291,14 @@ async function createExternalProviderAccount(data) {
         throw Object.assign(new Error('Username already exists. Please choose another username.'), { statusCode: 409 });
     }
     const rawCat = String(data.serviceCategory || data.category || data.categorySlug || 'MAID').toUpperCase();
-    const normalizedCategory = rawCat.includes('TUTOR') || rawCat.includes('EDUCATION') ? 'TUTOR' : 'MAID';
-    const externalRole = normalizedCategory === 'TUTOR' ? 'tutor_external' : 'maid_external';
+    const resolved = resolveExternalProviderType(rawCat);
+    const normalizedCategory = resolved.category;
+    const externalRole = resolved.role;
     const defaultPass = rawPass;
     const hash = await argon2_1.default.hash(defaultPass);
-    const uRes = await (0, supabase_1.query)(`INSERT INTO users (username, email, full_name, phone, password_hash, role, society_id, must_change_password, is_active)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, false, true)
-     RETURNING id, username, email, full_name, phone, role, is_active`, [
+    const uRes = await (0, supabase_1.query)(`INSERT INTO users (username, email, full_name, phone, password_hash, role, society_id, service_category, approval_status, must_change_password, is_active)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'APPROVED', false, true)
+     RETURNING id, username, email, full_name, phone, role, service_category, is_active`, [
         cleanUsername,
         data.email ? String(data.email).trim() : null,
         String(data.name).trim(),
@@ -281,6 +306,7 @@ async function createExternalProviderAccount(data) {
         hash,
         externalRole,
         data.societyId,
+        resolved.serviceCategory,
     ]);
     const newUser = uRes.rows[0];
     const verificationStatus = ['VERIFIED', 'PENDING', 'REJECTED'].includes(String(data.verificationStatus || '').toUpperCase())
@@ -290,9 +316,9 @@ async function createExternalProviderAccount(data) {
     const expYears = Number(data.experienceYears) || 0;
     const pRes = await (0, supabase_1.query)(`INSERT INTO service_providers (
         society_id, user_id, account_type, name, phone, email, gender, address, emergency_contact,
-        category, title, description, experience_years, availability, working_hours,
+        category, service_role, title, description, experience_years, availability, working_hours,
         profile_photo_url, service_details, status, is_active, is_removed
-     ) VALUES ($1, $2, 'EXTERNAL', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, true, false)
+     ) VALUES ($1, $2, 'EXTERNAL', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, true, false)
      RETURNING *`, [
         data.societyId,
         newUser.id,
@@ -303,7 +329,8 @@ async function createExternalProviderAccount(data) {
         data.address || null,
         data.emergencyContact || null,
         normalizedCategory,
-        normalizedCategory === 'TUTOR' ? 'External Tutor' : 'External Maid / Domestic Help',
+        resolved.serviceRole,
+        resolved.title,
         data.description || serviceDetails.description || '',
         expYears,
         data.availability || serviceDetails.availableDays || 'Mon - Sat',
@@ -486,17 +513,19 @@ async function deleteOffering(offeringId, userId) {
     return { deleted: true, id: offeringId };
 }
 async function getExternalProvidersForAdmin(societyId) {
-    const res = await (0, supabase_1.query)(`SELECT sp.*, u.username, u.is_active AS user_active,
+    const res = await (0, supabase_1.query)(`SELECT sp.*, u.username, u.role AS user_role, u.is_active AS user_active,
               (SELECT COUNT(*)::int FROM provider_documents pd WHERE pd.provider_id = sp.id) AS doc_count
        FROM service_providers sp
        LEFT JOIN users u ON sp.user_id = u.id
        WHERE sp.society_id = $1
          AND COALESCE(sp.is_removed, false) = false
-         AND (sp.account_type <> 'INTERNAL' OR u.role IN ('provider_external', 'maid_external', 'tutor_external'))
+         AND (
+           sp.account_type <> 'INTERNAL'
+           OR u.role IN ('provider_external', 'maid_external', 'tutor_external', 'plumber', 'electrician', 'security', 'housekeeping', 'other')
+         )
        ORDER BY sp.created_at DESC`, [societyId]);
     return res.rows.map((r) => {
-        const cat = String(r.category || '').toUpperCase();
-        const normalizedCategory = cat.includes('TUTOR') || cat.includes('EDUCATION') ? 'TUTOR' : 'MAID';
+        const resolved = resolveExternalProviderType(r.category, r.user_role);
         const isActive = r.is_active !== false && r.user_active !== false;
         const verificationStatus = r.status === 'PENDING_VERIFICATION' ? 'PENDING' : (r.status || 'PENDING');
         return {
@@ -504,6 +533,8 @@ async function getExternalProvidersForAdmin(societyId) {
             _id: r.id,
             userId: r.user_id,
             username: r.username || '',
+            role: r.user_role || resolved.role,
+            serviceRole: r.service_role || resolved.serviceRole,
             name: r.name,
             phone: r.phone || '',
             email: r.email || '',
@@ -511,7 +542,7 @@ async function getExternalProvidersForAdmin(societyId) {
             address: r.address || '',
             emergencyContact: r.emergency_contact || '',
             profilePhotoUrl: r.profile_photo_url || null,
-            category: normalizedCategory,
+            category: resolved.category,
             rawCategory: r.category,
             experienceYears: Number(r.experience_years) || 0,
             availability: r.availability || 'Mon - Sat',

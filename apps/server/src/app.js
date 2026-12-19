@@ -23,6 +23,7 @@ const index_4 = __importDefault(require("./modules/complaints/index"));
 const index_5 = __importDefault(require("./modules/society-help/index"));
 const index_6 = __importDefault(require("./modules/salary/index"));
 const errorHandler_1 = require("./middleware/errorHandler");
+const roles_1 = require("./shared/auth/roles");
 const app = (0, express_1.default)();
 app.use((0, helmet_1.default)({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use((0, cors_1.default)({
@@ -30,7 +31,7 @@ app.use((0, cors_1.default)({
     credentials: true,
 }));
 app.use('/proofs', express_1.default.static(path_1.default.join(__dirname, '../public/proofs')));
-app.use(express_1.default.json({ limit: '10mb' }));
+app.use(express_1.default.json({ limit: '15mb' }));
 app.use((0, cookie_parser_1.default)());
 const SECONDARY_MEMBER_ALLOWED_PATHS = [
     /^\/health$/,
@@ -59,6 +60,7 @@ function resolveRequestUser(req) {
             userId: payload.userId,
             role: payload.role,
             societyId: payload.societyId,
+            serviceCategory: payload.serviceCategory || null,
         };
     }
     catch {
@@ -67,10 +69,26 @@ function resolveRequestUser(req) {
 }
 app.use((req, res, next) => {
     const user = resolveRequestUser(req);
-    if (['provider_external', 'maid_external', 'tutor_external'].includes(user?.role) &&
+    if (user && roles_1.WORKER_ROLES.includes(user.role)) {
+        const allowed =
+            req.path.startsWith('/api/v1/complaints/worker') ||
+            req.path.startsWith('/api/v1/auth') ||
+            req.path.startsWith('/api/v1/notifications') ||
+            req.path.startsWith('/api/v1/uploads') ||
+            req.path.startsWith('/api/v1/translate') ||
+            req.path.startsWith('/health');
+        if (!allowed) {
+            res.status(403).json({
+                error: `Access denied. ${user.role} accounts can only access their assigned service dashboard.`,
+            });
+            return;
+        }
+    }
+    if (user && roles_1.EXTERNAL_PROVIDER_ROLES.includes(user.role) &&
         !req.path.startsWith('/api/v1/services') &&
         !req.path.startsWith('/api/v1/society-help/gate/passes/provider') &&
         !req.path.startsWith('/api/v1/auth') &&
+        !req.path.startsWith('/api/v1/notifications') &&
         !req.path.startsWith('/health')) {
         res.status(403).json({ error: 'External providers can only access the ServiceHub.' });
         return;

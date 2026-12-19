@@ -2,7 +2,13 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generateDueReceiptPdf = generateDueReceiptPdf;
 exports.generateMonthlyStatementPdf = generateMonthlyStatementPdf;
-const PDFDocument = require("pdfkit");
+let PDFDocument = null;
+function getPdfDocument() {
+    if (!PDFDocument) {
+        PDFDocument = require("pdfkit");
+    }
+    return PDFDocument;
+}
 
 function formatRs(paise) {
     const num = Number(paise || 0) / 100;
@@ -67,7 +73,8 @@ function numberToIndianWords(num) {
 
 function buildPdfBuffer(renderFn) {
     return new Promise((resolve, reject) => {
-        const doc = new PDFDocument({ margin: 42, size: 'A4' });
+        const PdfDoc = getPdfDocument();
+        const doc = new PdfDoc({ margin: 42, size: 'A4' });
         const chunks = [];
         doc.on('data', (c) => chunks.push(c));
         doc.on('end', () => resolve(Buffer.concat(chunks)));

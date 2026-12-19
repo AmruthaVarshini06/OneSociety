@@ -457,35 +457,9 @@ async function createVisitorApprovalRequest(societyId, guardUserId, dto) {
         );
     }
 
-    const secondaryMembers = await getSecondaryMembersForFamily(societyId, primaryResident.id, flatId);
-    for (const sm of secondaryMembers) {
-        if (flatResidentIds.includes(String(sm.id)))
-            continue;
-        await sendNotificationSafe(
-            sm.id,
-            `Visitor Waiting at Gate (${flatCode})`,
-            `${visitorName} (${visitorPhone}) wants to visit Flat ${flatCode} for "${purpose}". Registered by ${guardName}.`,
-            'VISITOR_APPROVAL_REQUEST',
-            request.id,
-            {
-                requestId: request.id,
-                requestCode: request.requestCode,
-                flatCode,
-                visitorName,
-                visitorPhone,
-                purpose,
-                visitorPhotoUrl: request.visitorPhotoUrl,
-                peopleCount,
-                guardName,
-                stage: 'PRIMARY',
-            }
-        );
-    }
-
     const guardIds = await getSocietyGuardIds(societyId);
     await emitVisitorSocketToTargets('visitor:request:new', request, [
         ...flatResidentIds,
-        ...secondaryMembers.map(m => m.id),
         ...guardIds,
     ]);
 
@@ -846,8 +820,9 @@ async function listVisitorRequests(societyId, actorUser, filters = {}) {
         whereSql += ` AND (vr.visitor_name ILIKE $${idx} OR vr.visitor_phone ILIKE $${idx} OR vr.request_code ILIKE $${idx} OR vr.purpose ILIKE $${idx} OR vr.flat_code ILIKE $${idx})`;
     }
     if (filters.date && /^\d{4}-\d{2}-\d{2}$/.test(String(filters.date).trim())) {
-        params.push(String(filters.date).trim());
-        whereSql += ` AND DATE(vr.request_submitted_at) = $${params.length}::date`;
+        const tz = process.env.APP_TIMEZONE || 'Asia/Kolkata';
+        params.push(String(filters.date).trim(), tz);
+        whereSql += ` AND DATE(vr.request_submitted_at AT TIME ZONE $${params.length}) = $${params.length - 1}::date`;
     }
 
     const limit = Math.min(Math.max(1, parseInt(filters.limit || 100, 10) || 100), 200);
@@ -949,6 +924,9 @@ async function decideVisitorRequest(requestId, actorUser, decision, notes) {
             row.flat_id === actorScope.flat_id;
         if (!belongsToFamily) {
             throw createHttpError(403, 'You are not authorized to approve or reject requests for another family.');
+        }
+        if (row.escalation_stage === 'PRIMARY') {
+            throw createHttpError(403, 'Secondary family members can decide only after the 2-minute escalation window.');
         }
     }
     else if (actorUser.role === 'president') {

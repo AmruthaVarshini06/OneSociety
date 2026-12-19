@@ -20,7 +20,7 @@ exports.LoginSchema = zod_1.z.object({
     flatNumber: zod_1.z.string().trim().min(1).max(20).optional(),
     password: zod_1.z.string().min(6, 'Password must be at least 6 characters'),
     societyId: zod_1.z.string().uuid('Please select a society'),
-    providerCategory: zod_1.z.enum(['MAID', 'TUTOR']).optional(),
+    providerCategory: zod_1.z.enum(['MAID', 'TUTOR', 'PLUMBER', 'ELECTRICIAN', 'SECURITY', 'HOUSEKEEPING', 'OTHER']).optional(),
 }).refine((data) => Boolean(data.flatNumber || data.username), {
     message: 'Flat number or username is required',
     path: ['flatNumber'],
@@ -75,8 +75,12 @@ exports.ChangePasswordSchema = zod_1.z.object({
 
 exports.CreateAccountSchema = zod_1.z.object({
     username: zod_1.z.string().min(3),
-    password: zod_1.z.string().min(8),
+    password: zod_1.z.string().min(6),
     role: zod_1.z.enum(roles_1.ROLES),
+    fullName: zod_1.z.string().min(1).optional(),
+    phone: zod_1.z.string().min(6).optional(),
+    serviceCategory: zod_1.z.string().optional(),
+    isActive: zod_1.z.boolean().optional(),
     email: zod_1.z.string().email().optional(),
     flatId: zod_1.z.string().optional(),
 });

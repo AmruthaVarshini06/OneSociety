@@ -83,6 +83,8 @@ async function loginHandler(req, res) {
             flatNumber: result.user.flatCode || null,
             flatId: result.user.flat_id || null,
             primaryResidentId: result.user.primary_resident_id || null,
+            serviceCategory: result.user.service_category || null,
+            isActive: result.user.is_active !== false,
             approvalStatus: result.user.approvalStatus || 'APPROVED',
         },
     });

@@ -535,8 +535,34 @@ async function login(identifier, password, societyId, expectedProviderCategory, 
     user.flatCode = resolvedFlatCode;
     user.approvalStatus = approvalStatus;
     const EXTERNAL_PROVIDER_ROLES = ['provider_external', 'maid_external', 'tutor_external'];
+    const WORKER_CATEGORY_TO_ROLE = {
+        PLUMBER: 'plumber',
+        ELECTRICIAN: 'electrician',
+        SECURITY: 'security',
+        HOUSEKEEPING: 'housekeeping',
+        OTHER: 'other',
+    };
+    const ROLE_TO_WORKER_CATEGORY = {
+        plumber: 'PLUMBER',
+        electrician: 'ELECTRICIAN',
+        security: 'SECURITY',
+        housekeeping: 'HOUSEKEEPING',
+        other: 'OTHER',
+    };
     let providerCategory = null;
-    if (EXTERNAL_PROVIDER_ROLES.includes(user.role) || expectedProviderCategory) {
+    if (expectedProviderCategory && WORKER_CATEGORY_TO_ROLE[expectedProviderCategory]) {
+        const expectedRole = WORKER_CATEGORY_TO_ROLE[expectedProviderCategory];
+        if (user.role !== expectedRole) {
+            const actualLabel = ROLE_TO_WORKER_CATEGORY[user.role]
+                || (EXTERNAL_PROVIDER_ROLES.includes(user.role) ? 'MAID/TUTOR' : user.role.toUpperCase());
+            throw createHttpError(403, `This account is registered as ${actualLabel}, not ${expectedProviderCategory}`);
+        }
+        providerCategory = expectedProviderCategory;
+    }
+    else if (!expectedProviderCategory && ROLE_TO_WORKER_CATEGORY[user.role]) {
+        providerCategory = ROLE_TO_WORKER_CATEGORY[user.role];
+    }
+    else if (EXTERNAL_PROVIDER_ROLES.includes(user.role) || expectedProviderCategory) {
         if (expectedProviderCategory && !EXTERNAL_PROVIDER_ROLES.includes(user.role)) {
             throw createHttpError(403, 'This login is only for external Maid or Tutor accounts');
         }
@@ -565,6 +591,7 @@ async function login(identifier, password, societyId, expectedProviderCategory, 
         userId: user.id,
         role: user.role,
         societyId: user.society_id,
+        serviceCategory: user.service_category || null,
     });
     const refreshToken = signRefreshToken({ userId: user.id });
     return {
@@ -586,7 +613,7 @@ async function getDemoAccounts(societyId) {
         (0, supabase_1.query)(
             `SELECT EXISTS (
                SELECT 1 FROM users
-               WHERE society_id = $1 AND is_active = TRUE AND role IN ('provider_external', 'maid_external', 'tutor_external')
+               WHERE society_id = $1 AND is_active = TRUE AND role IN ('provider_external', 'maid_external', 'tutor_external', 'plumber', 'electrician', 'security', 'housekeeping', 'other')
              ) AS available`,
             [societyId],
         ),
@@ -626,6 +653,7 @@ async function refreshAccessToken(refreshToken) {
         userId: user.id,
         role: user.role,
         societyId: user.society_id,
+        serviceCategory: user.service_category || null,
     });
     return { accessToken };
 }
@@ -657,15 +685,20 @@ async function createAccount(input, societyId) {
     }
     const generatedPassword = input.password || 'Initial@1234';
     const passwordHash = await argon2_1.default.hash(generatedPassword);
-    const { rows } = await (0, supabase_1.query)(`INSERT INTO users (username, email, password_hash, role, society_id, flat_id, must_change_password)
-     VALUES ($1, $2, $3, $4, $5, $6, TRUE)
-     RETURNING id, username, email, role, society_id, flat_id, must_change_password, created_at;`, [
+    const isActive = input.isActive !== undefined ? input.isActive : true;
+    const { rows } = await (0, supabase_1.query)(`INSERT INTO users (username, email, password_hash, role, society_id, flat_id, full_name, phone, service_category, is_active, must_change_password)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
+     RETURNING id, username, email, role, society_id, flat_id, full_name, phone, service_category, is_active, must_change_password, created_at;`, [
         input.username.toLowerCase().trim(),
         input.email?.toLowerCase().trim() || null,
         passwordHash,
         input.role,
         societyId,
         input.flatId || null,
+        input.fullName?.trim() || null,
+        input.phone?.trim() || null,
+        input.serviceCategory || null,
+        isActive,
     ]);
     return {
         user: rows[0],

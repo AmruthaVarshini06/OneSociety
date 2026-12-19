@@ -15,6 +15,7 @@ import {
     markOutOfScope,
     overridePriority,
     checkVendorClash,
+    correctAiCategory,
 } from '../../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
 const PRIORITY_STYLES = {
@@ -93,15 +94,25 @@ export default function PresidentIssueActionScreen() {
                 setVendorPhone(v.vendorPhone || '');
                 setVendorTrade(v.trade || '');
             }
-            const vRes = await getSuggestedVendors(data.category);
-            setSuggestedVendors(vRes.data.vendors || []);
-            if (!hasAssigned && vRes.data.vendors?.length > 0) {
-                const first = vRes.data.vendors[0];
-                setVendorType(first.source);
-                setSelectedVendorId(first.id);
-                setVendorName(first.name);
-                setVendorPhone(first.phone);
-                setVendorTrade(first.trade);
+            const suggestedCategory = data.effectiveCategory || data.category;
+            const vRes = await getSuggestedVendors(suggestedCategory);
+            const vendorsList = vRes.data.vendors || [];
+            setSuggestedVendors(vendorsList);
+            if (!hasAssigned) {
+                if (vendorsList.length > 0) {
+                    const first = vendorsList[0];
+                    setVendorType(first.source);
+                    setSelectedVendorId(first.id);
+                    setVendorName(first.name);
+                    setVendorPhone(first.phone);
+                    setVendorTrade(first.trade);
+                }
+                else {
+                    setSelectedVendorId('');
+                    setVendorName('');
+                    setVendorPhone('');
+                    setVendorTrade(suggestedCategory || '');
+                }
             }
         } catch (err) {
             Alert.alert(t('Error'), err.response?.data?.error || t('Failed to load issue'));
@@ -524,6 +535,72 @@ export default function PresidentIssueActionScreen() {
 
                 {activeTab === 'contact' && (
                     <View style={styles.card}>
+                        {issue.step1AutoCompleted && issue.assignedProvider ? (
+                            <View style={{ backgroundColor: '#DCFCE7', borderRadius: 12, padding: 12, gap: 4, borderWidth: 1, borderColor: '#86EFAC' }}>
+                                <Text style={{ fontSize: 14, fontWeight: '800', color: '#15803D' }}>
+                                    ✅ Step 1 – Contact Automatically Completed
+                                </Text>
+                                <Text style={{ fontSize: 12, color: '#166534' }}>
+                                    Assigned Worker: {issue.assignedProvider.name} ({issue.assignedProvider.category})
+                                    {issue.assignedProvider.phone ? ` • ${issue.assignedProvider.phone}` : ''}
+                                </Text>
+                                <Text style={{ fontSize: 12, color: '#166534' }}>
+                                    Accepted At: {issue.assignedProvider.acceptedAt ? new Date(issue.assignedProvider.acceptedAt).toLocaleString('en-IN') : '-'} • SLA: {issue.slaStatus}
+                                </Text>
+                                <Text style={{ fontSize: 11, color: '#15803D' }}>
+                                    No manual contact step required. Proceed directly to Step 2 (WIP).
+                                </Text>
+                            </View>
+                        ) : issue.slaStatus === 'ESCALATED' && !issue.assignedProvider ? (
+                            <View style={{ backgroundColor: '#FEE2E2', borderRadius: 12, padding: 12, gap: 4, borderWidth: 1, borderColor: '#FCA5A5' }}>
+                                <Text style={{ fontSize: 14, fontWeight: '800', color: '#B91C1C' }}>
+                                    ⚠️ SLA Overdue Escalation — Manual Assignment Active
+                                </Text>
+                                <Text style={{ fontSize: 12, color: '#991B1B' }}>
+                                    No {issue.effectiveCategory || issue.category} worker accepted within the SLA window. Please select a vendor below to complete Step 1 manually.
+                                </Text>
+                            </View>
+                        ) : null}
+
+                        <View style={{ backgroundColor: '#EEF2FF', borderRadius: 12, padding: 10, gap: 6, borderWidth: 1, borderColor: '#C7D2FE' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#3730A3' }}>
+                                🤖 AI Category: {issue.effectiveCategory || issue.category}
+                                {issue.aiConfidence !== null && issue.aiConfidence !== undefined ? ` (${Math.round(issue.aiConfidence * 100)}% confidence)` : ''}
+                                {issue.slaDeadlineAt ? ` • SLA: ${new Date(issue.slaDeadlineAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                            </Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                                {['Plumbing', 'Electrical', 'Security', 'Housekeeping', 'Other'].map((cat) => {
+                                    const active = (issue.effectiveCategory || issue.category) === cat;
+                                    return (
+                                        <TouchableOpacity
+                                            key={cat}
+                                            style={{
+                                                paddingHorizontal: 10,
+                                                paddingVertical: 5,
+                                                borderRadius: 8,
+                                                backgroundColor: active ? '#4338CA' : '#FFFFFF',
+                                                borderWidth: 1,
+                                                borderColor: active ? '#4338CA' : '#C7D2FE',
+                                            }}
+                                            onPress={async () => {
+                                                try {
+                                                    await correctAiCategory(id, cat, true);
+                                                    Alert.alert('Category Updated', `AI category corrected to ${cat}.`);
+                                                    fetchDetails();
+                                                } catch (err) {
+                                                    Alert.alert('Error', err.response?.data?.error || 'Failed to update category.');
+                                                }
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#3730A3' }}>
+                                                {cat}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+                        </View>
+
                         <View style={styles.cardHeader}>
                             <View style={styles.cardIconWrap}>
                                 <MaterialCommunityIcons name="phone-outgoing-outline" size={20} color="#B45309" />
@@ -538,7 +615,7 @@ export default function PresidentIssueActionScreen() {
 
                         <View style={styles.vendorSectionHeader}>
                             <Text style={styles.fieldLabel}>
-                                {t('Suggested Vendors ({{category}})', { category: t(issue.category || 'General') })}
+                                {t('Suggested Vendors ({{category}})', { category: t(issue.effectiveCategory || issue.category || 'General') })}
                             </Text>
                             <TouchableOpacity
                                 style={styles.manageVendorsLink}
@@ -1059,6 +1136,43 @@ export default function PresidentIssueActionScreen() {
                             )}
                             <Text style={styles.primaryBtnText}>{t('Record Cost & Mark Paid')}</Text>
                         </TouchableOpacity>
+
+                        <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 8 }}>
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>⭐ Resident Rating & Feedback</Text>
+                            {issue.ratings && issue.ratings.length > 0 ? (
+                                issue.ratings.map((rt) => (
+                                    <View key={rt.id} style={{ backgroundColor: '#FFFBEB', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FDE68A' }}>
+                                        <Text style={{ fontWeight: '800', color: '#B45309', fontSize: 14 }}>
+                                            {'★'.repeat(rt.rating)}{'☆'.repeat(5 - rt.rating)} ({rt.rating}/5)
+                                        </Text>
+                                        <Text style={{ fontSize: 12, color: '#334155', marginTop: 2 }}>
+                                            By {rt.residentName}{issue.assignedProvider ? ` • Provider: ${issue.assignedProvider.name}` : ''}
+                                        </Text>
+                                        {rt.review ? <Text style={{ fontSize: 12, color: '#475569', fontStyle: 'italic', marginTop: 3 }}>"{rt.review}"</Text> : null}
+                                    </View>
+                                ))
+                            ) : (
+                                <Text style={{ fontSize: 12, color: '#64748B' }}>
+                                    No resident rating submitted yet (available after complaint is marked resolved).
+                                </Text>
+                            )}
+                        </View>
+
+                        <View style={{ marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 6 }}>
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>⏱️ Working & Resolution Time</Text>
+                            <View style={{ backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, gap: 4, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>Complaint Created: {issue.firstReportedAt ? new Date(issue.firstReportedAt).toLocaleString('en-IN') : '-'}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>Worker Accepted: {issue.assignedProvider?.acceptedAt ? new Date(issue.assignedProvider.acceptedAt).toLocaleString('en-IN') : 'Pending / Manual'}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>Work Started: {issue.workStartedAt ? new Date(issue.workStartedAt).toLocaleString('en-IN') : 'Not started'}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>Work Completed: {issue.workCompletedAt ? new Date(issue.workCompletedAt).toLocaleString('en-IN') : (issue.solvedAt ? new Date(issue.solvedAt).toLocaleString('en-IN') : 'Pending')}</Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0369A1', marginTop: 4 }}>
+                                    Active Working Time: {issue.activeWorkMinutes !== null && issue.activeWorkMinutes !== undefined ? `${(issue.activeWorkMinutes / 60).toFixed(2)} hrs (${issue.activeWorkMinutes} min)` : 'Not recorded yet'}
+                                </Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#15803D' }}>
+                                    Total Elapsed Resolution Time: {issue.totalResolutionMinutes !== null && issue.totalResolutionMinutes !== undefined ? `${(issue.totalResolutionMinutes / 60).toFixed(2)} hrs (${issue.totalResolutionMinutes} min)` : 'Not resolved yet'}
+                                </Text>
+                            </View>
+                        </View>
                     </View>
                 )}
 

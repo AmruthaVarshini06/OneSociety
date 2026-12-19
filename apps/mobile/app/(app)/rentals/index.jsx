@@ -83,6 +83,21 @@ export default function RentalsHomeScreen() {
 
             <TouchableOpacity
               activeOpacity={0.85}
+              style={[styles.wantedBanner, { backgroundColor: '#ECFDF5', borderColor: '#6EE7B7' }]}
+              onPress={() => router.push('/(app)/rentals/lending')}
+            >
+              <View style={[styles.wantedIconBox, { backgroundColor: '#D1FAE5' }]}>
+                <MaterialCommunityIcons name="handshake-outline" size={20} color="#047857"/>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.wantedTitle, { color: '#065F46' }]}>{t('Item Sharing & Lending Board (Free)')}</Text>
+                <Text style={[styles.wantedSub, { color: '#047857' }]}>{t('Borrow & lend household items • Due dates • 1-day return reminders')}</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={22} color="#047857"/>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
               style={styles.wantedBanner}
               onPress={() => router.push('/(app)/rentals/requests')}
             >

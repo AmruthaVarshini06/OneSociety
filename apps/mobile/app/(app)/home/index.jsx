@@ -20,6 +20,14 @@ export default function HomeIndex() {
         case 'maid_external':
         case 'tutor_external':
             return <Redirect href="/(app)/home/provider"/>;
+        case 'delivery_partner':
+            return <Redirect href="/(app)/home/delivery"/>;
+        case 'plumber':
+        case 'electrician':
+        case 'security':
+        case 'housekeeping':
+        case 'other':
+            return <Redirect href="/(app)/home/worker"/>;
         default:
             return <Redirect href="/(app)/home/resident"/>;
     }

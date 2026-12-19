@@ -449,8 +449,14 @@ async function createVisitorPass(societyId, requesterUser, flatCode, dto) {
         const cleanDate = String(dto.visitDate).trim();
         const cleanStart = String(dto.entryTime).trim();
         const cleanEnd = String(dto.exitTime).trim();
-        validFromDate = dto.validFrom ? new Date(dto.validFrom) : new Date(`${cleanDate}T${cleanStart}:00`);
-        validUntilDate = dto.validUntil ? new Date(dto.validUntil) : new Date(`${cleanDate}T${cleanEnd}:00`);
+        const tzOffset = process.env.APP_TIMEZONE_OFFSET || '+05:30';
+        const parseWithTz = (dateStr, timeStr) => {
+            const hhmm = timeStr.length === 5 ? `${timeStr}:00` : timeStr;
+            const hasOffset = /[+-]\d{2}:\d{2}|Z$/i.test(hhmm);
+            return new Date(`${dateStr}T${hhmm}${hasOffset ? '' : tzOffset}`);
+        };
+        validFromDate = dto.validFrom ? new Date(dto.validFrom) : parseWithTz(cleanDate, cleanStart);
+        validUntilDate = dto.validUntil ? new Date(dto.validUntil) : parseWithTz(cleanDate, cleanEnd);
     }
     else {
         validFromDate = dto.validFrom ? new Date(dto.validFrom) : new Date();

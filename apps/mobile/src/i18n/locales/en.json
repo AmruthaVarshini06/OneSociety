@@ -26,6 +26,7 @@
       "Domestic Help": "Domestic Help",
       "Resident Tutor": "Resident Tutor",
       "Delivery Partner": "Delivery Partner",
+      "Maid • Tutor • Maintenance": "Maid • Tutor • Maintenance",
       "Maid • Tutor": "Maid • Tutor"
     }
   },
@@ -3259,8 +3260,24 @@
   "Back to Roles": "Back to Roles",
   "Service Providers": "Service Providers",
   "Maid & Tutor Sign In": "Maid & Tutor Sign In",
+  "Maid, Tutor & Maintenance Sign In": "Maid, Tutor & Maintenance Sign In",
   "SELECT SERVICE PROVIDER TYPE": "SELECT SERVICE PROVIDER TYPE",
   "Tutor Sign In": "Tutor Sign In",
   "Maid Sign In": "Maid Sign In",
+  "Plumber": "Plumber",
+  "Plumbing Login": "Plumbing Login",
+  "Plumber Sign In": "Plumber Sign In",
+  "Electrician": "Electrician",
+  "Electrical Login": "Electrical Login",
+  "Electrician Sign In": "Electrician Sign In",
+  "Security": "Security",
+  "Security Staff Login": "Security Staff Login",
+  "Security Sign In": "Security Sign In",
+  "Housekeeping": "Housekeeping",
+  "Cleaning & Waste Login": "Cleaning & Waste Login",
+  "Housekeeping Sign In": "Housekeeping Sign In",
+  "Other": "Other",
+  "General Maintenance": "General Maintenance",
+  "Other Sign In": "Other Sign In",
   "Enter the username and password created by the Society President.": "Enter the username and password created by the Society President."
 }

@@ -24,7 +24,14 @@ const maintenance_pdf_service_1 = require("./maintenance-pdf.service");
 
 function toYearMonth(d) {
     const dt = new Date(d);
-    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    const tz = process.env.APP_TIMEZONE || 'Asia/Kolkata';
+    try {
+        const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit' }).format(dt);
+        return ymd.slice(0, 7);
+    }
+    catch {
+        return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    }
 }
 
 function addMonths(ym, delta) {
@@ -35,44 +42,93 @@ function addMonths(ym, delta) {
 
 function computeCategoryAnomalies(entries) {
     const monthlyCategoryTotals = {};
+    const monthlyCategoryEntryTotals = {};
     for (const e of entries) {
         if (e.entryType !== 'EXPENSE') continue;
         const ym = toYearMonth(e.date);
         const cat = String(e.category || 'Other');
         if (!monthlyCategoryTotals[cat]) monthlyCategoryTotals[cat] = {};
+        if (!monthlyCategoryEntryTotals[cat]) monthlyCategoryEntryTotals[cat] = {};
         monthlyCategoryTotals[cat][ym] = (monthlyCategoryTotals[cat][ym] || 0) + Number(e.amountPaise || 0);
+        if (!monthlyCategoryEntryTotals[cat][ym]) monthlyCategoryEntryTotals[cat][ym] = [];
+        monthlyCategoryEntryTotals[cat][ym].push(Number(e.amountPaise || 0));
     }
 
     const anomalies = [];
     const enriched = entries.map((e) => {
         if (e.entryType !== 'EXPENSE') {
-            return { ...e, isAnomaly: false, sixMonthAvgPaise: 0, percentAboveAvg: 0, anomalyReason: null };
+            return {
+                ...e,
+                isAnomaly: false,
+                isMonthlyAnomaly: false,
+                isEntryAnomaly: false,
+                anomalyType: null,
+                sixMonthAvgPaise: 0,
+                sixMonthEntryAvgPaise: 0,
+                monthlyTotalPaise: 0,
+                percentAboveAvg: 0,
+                anomalyReason: null,
+            };
         }
         const ym = toYearMonth(e.date);
         const cat = String(e.category || 'Other');
         const catMonths = monthlyCategoryTotals[cat] || {};
-        const priorTotals = [];
+        const catEntryMonths = monthlyCategoryEntryTotals[cat] || {};
+        const priorMonthTotals = [];
+        const priorEntryValues = [];
         for (let i = 1; i <= 6; i++) {
             const prevYm = addMonths(ym, -i);
             if (catMonths[prevYm] && catMonths[prevYm] > 0) {
-                priorTotals.push(catMonths[prevYm]);
+                priorMonthTotals.push(catMonths[prevYm]);
+            }
+            if (Array.isArray(catEntryMonths[prevYm])) {
+                for (const v of catEntryMonths[prevYm]) {
+                    if (v > 0) priorEntryValues.push(v);
+                }
             }
         }
         const sixMonthAvgPaise =
-            priorTotals.length > 0
-                ? Math.round(priorTotals.reduce((a, b) => a + b, 0) / priorTotals.length)
+            priorMonthTotals.length > 0
+                ? Math.round(priorMonthTotals.reduce((a, b) => a + b, 0) / priorMonthTotals.length)
                 : 0;
+        const sixMonthEntryAvgPaise =
+            priorEntryValues.length > 0
+                ? Math.round(priorEntryValues.reduce((a, b) => a + b, 0) / priorEntryValues.length)
+                : 0;
+        const monthlyTotalPaise = catMonths[ym] || 0;
         const amt = Number(e.amountPaise || 0);
-        const isAnomaly = sixMonthAvgPaise > 0 && amt > sixMonthAvgPaise * 1.3;
-        const percentAboveAvg =
-            sixMonthAvgPaise > 0 ? Math.round(((amt - sixMonthAvgPaise) / sixMonthAvgPaise) * 100) : 0;
-        const anomalyReason = isAnomaly
-            ? `Exceeds 6-month category average by ${percentAboveAvg}%`
-            : null;
+        const isMonthlyAnomaly = sixMonthAvgPaise > 0 && monthlyTotalPaise > sixMonthAvgPaise * 1.3;
+        const isEntryAnomaly = sixMonthEntryAvgPaise > 0 && amt > sixMonthEntryAvgPaise * 1.3;
+        const isAnomaly = isMonthlyAnomaly || isEntryAnomaly;
+        const monthlyPctAbove = sixMonthAvgPaise > 0 ? Math.round(((monthlyTotalPaise - sixMonthAvgPaise) / sixMonthAvgPaise) * 100) : 0;
+        const entryPctAbove = sixMonthEntryAvgPaise > 0 ? Math.round(((amt - sixMonthEntryAvgPaise) / sixMonthEntryAvgPaise) * 100) : 0;
+        const percentAboveAvg = isMonthlyAnomaly && isEntryAnomaly
+            ? Math.max(monthlyPctAbove, entryPctAbove)
+            : isMonthlyAnomaly
+                ? monthlyPctAbove
+                : isEntryAnomaly
+                    ? entryPctAbove
+                    : monthlyPctAbove;
+        const anomalyType = isMonthlyAnomaly && isEntryAnomaly
+            ? 'BOTH'
+            : isMonthlyAnomaly
+                ? 'MONTHLY_TOTAL'
+                : isEntryAnomaly
+                    ? 'INDIVIDUAL_ENTRY'
+                    : null;
+        const reasons = [];
+        if (isMonthlyAnomaly) reasons.push(`Monthly category total exceeds 6-month average by ${monthlyPctAbove}%`);
+        if (isEntryAnomaly) reasons.push(`Expense exceeds 6-month per-entry average by ${entryPctAbove}%`);
+        const anomalyReason = reasons.length > 0 ? reasons.join(' | ') : null;
         const out = {
             ...e,
             isAnomaly,
+            isMonthlyAnomaly,
+            isEntryAnomaly,
+            anomalyType,
             sixMonthAvgPaise,
+            sixMonthEntryAvgPaise,
+            monthlyTotalPaise,
             percentAboveAvg,
             anomalyReason,
         };
@@ -86,14 +142,15 @@ function computeCategoryAnomalies(entries) {
 async function autoGenerateMonthlyStatement(societyId, dateObj) {
     try {
         const ym = toYearMonth(dateObj || new Date());
-        const accounts = await getMaintenanceAccounts(societyId);
+        const accounts = await getMaintenanceAccounts(societyId, { includeAllEntries: true });
         const socRes = await (0, supabase_1.query)('SELECT name FROM societies WHERE id = $1', [societyId]);
         const societyName = socRes.rows[0]?.name || 'Green Valley Apartments';
         const pdfBuf = await (0, maintenance_pdf_service_1.generateMonthlyStatementPdf)(accounts, ym, societyName);
         const dir = path.join(process.cwd(), 'generated-statements');
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, `${societyId}-${ym}.pdf`), pdfBuf);
-    } catch {
+    } catch (err) {
+        console.error('[MAINTENANCE] Failed to auto-generate monthly statement PDF:', err?.message || err);
     }
 }
 async function getOrCreateMaintenancePlan(societyId) {
@@ -329,18 +386,33 @@ async function linkComplaintExpense(societyId, presidentUserId, clusterId) {
     if (clusterRes.rows.length === 0)
         throw new Error('Complaint cluster not found');
     const cluster = clusterRes.rows[0];
-    const totalCostPaise = 500000;
+    const breakdown = Array.isArray(cluster.cost_breakdown) ? cluster.cost_breakdown : [];
+    const breakdownTotal = breakdown.reduce((sum, item) => sum + (Number(item?.amountPaise) || 0), 0);
+    const totalCostPaise = Number(cluster.cost_total_paise || 0) || breakdownTotal;
+    if (!totalCostPaise || totalCostPaise <= 0) {
+        throw new Error('No recorded repair cost found on this complaint yet. Please record the cost in Step 4 first.');
+    }
+    const afterPhotos = Array.isArray(cluster.after_photos) ? cluster.after_photos : [];
+    const paymentInfo = cluster.payment_info && typeof cluster.payment_info === 'object' ? cluster.payment_info : {};
+    const receiptPhotos = paymentInfo.receiptPhotoUrl ? [paymentInfo.receiptPhotoUrl] : [];
+    const proofPhotos = [...receiptPhotos, ...afterPhotos].filter(Boolean);
+    if (proofPhotos.length === 0) {
+        throw new Error('Bill or completion photo missing on this complaint. Upload a bill/after photo before linking as a maintenance expense.');
+    }
+    const payee = paymentInfo.paidToVendor || cluster.assigned_provider_name || cluster.vendor_name || 'Repair Vendor';
+    const paymentMode = paymentInfo.paymentMode || 'UPI';
+    const category = cluster.ai_corrected_category || cluster.ai_category || 'Repairs';
     return recordExpense(societyId, presidentUserId, {
-        category: 'Repairs',
+        category,
         amountPaise: totalCostPaise,
-        payee: 'Repair Vendor',
-        paymentMode: 'UPI',
+        payee,
+        paymentMode,
         description: `Repair expense for ${cluster.title} (#${cluster.id.slice(0, 8)})`,
-        proofPhotos: ['https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=500'],
+        proofPhotos,
         linkedComplaintId: cluster.id,
     });
 }
-async function getMaintenanceAccounts(societyId) {
+async function getMaintenanceAccounts(societyId, options = {}) {
     const plan = await getOrCreateMaintenancePlan(societyId);
     const res = await (0, supabase_1.query)(`SELECT * FROM maintenance_ledgers WHERE society_id = $1 ORDER BY transaction_date DESC, created_at DESC`, [societyId]);
     const entries = res.rows.map(r => ({
@@ -426,7 +498,7 @@ async function getMaintenanceAccounts(societyId) {
         anomalyCount: anomalyResult.anomalies.length,
         anomalies: anomalyResult.anomalies,
         availableStatementMonths,
-        entries: enrichedEntries.slice(0, 80),
+        entries: options.includeAllEntries ? enrichedEntries : enrichedEntries.slice(0, 80),
     };
 }
 async function raiseExpenseQuery(societyId, residentUserId, dto) {
@@ -518,7 +590,7 @@ async function getDueReceiptPdf(dueId, societyId, user) {
 }
 
 async function getMonthlyStatementPdf(societyId, month) {
-    const accounts = await getMaintenanceAccounts(societyId);
+    const accounts = await getMaintenanceAccounts(societyId, { includeAllEntries: true });
     const socRes = await (0, supabase_1.query)('SELECT name FROM societies WHERE id = $1', [societyId]);
     const societyName = socRes.rows[0]?.name || 'Green Valley Apartments';
     const targetMonth = month || accounts.availableStatementMonths?.[0] || toYearMonth(new Date());

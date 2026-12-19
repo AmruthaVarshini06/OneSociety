@@ -8,6 +8,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { authService } from '../../src/services/auth';
 import { useAuthStore } from '../../src/store/auth';
 
+const WORKER_ROLES = ['plumber', 'electrician', 'security', 'housekeeping', 'other'];
+
 const SERVICE_PROVIDER_TYPES = [
     {
         id: 'MAID',
@@ -25,6 +27,46 @@ const SERVICE_PROVIDER_TYPES = [
         color: '#15803D',
         bg: '#F0FDF4',
     },
+    {
+        id: 'PLUMBER',
+        label: 'Plumber',
+        role: 'Plumbing Login',
+        icon: 'pipe-wrench',
+        color: '#0284C7',
+        bg: '#E0F2FE',
+    },
+    {
+        id: 'ELECTRICIAN',
+        label: 'Electrician',
+        role: 'Electrical Login',
+        icon: 'lightning-bolt',
+        color: '#EA580C',
+        bg: '#FFF7ED',
+    },
+    {
+        id: 'SECURITY',
+        label: 'Security',
+        role: 'Security Staff Login',
+        icon: 'shield-account',
+        color: '#4F46E5',
+        bg: '#EEF2FF',
+    },
+    {
+        id: 'HOUSEKEEPING',
+        label: 'Housekeeping',
+        role: 'Cleaning & Waste Login',
+        icon: 'spray-bottle',
+        color: '#059669',
+        bg: '#ECFDF5',
+    },
+    {
+        id: 'OTHER',
+        label: 'Other',
+        role: 'General Maintenance',
+        icon: 'wrench',
+        color: '#475569',
+        bg: '#F1F5F9',
+    },
 ];
 
 export default function ServiceProviderLoginScreen() {
@@ -41,6 +83,8 @@ export default function ServiceProviderLoginScreen() {
     const [snackbarVisible, setSnackbarVisible] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
 
+    const selectedMeta = SERVICE_PROVIDER_TYPES.find((item) => item.id === selectedType) || SERVICE_PROVIDER_TYPES[0];
+
     const loginMutation = useMutation({
         mutationFn: () => authService.login(username.trim().toLowerCase(), password.trim(), selectedType, selectedSociety?.id),
         onSuccess: (data) => {
@@ -48,6 +92,9 @@ export default function ServiceProviderLoginScreen() {
             setUser(data.user);
             if (data.user.mustChangePassword) {
                 router.replace('/(auth)/change-password');
+            }
+            else if (WORKER_ROLES.includes(data.user.role)) {
+                router.replace('/(app)/home/worker');
             }
             else {
                 router.replace('/(app)/home/provider');
@@ -102,7 +149,7 @@ export default function ServiceProviderLoginScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="headlineSmall" style={styles.brandTitle}>{t('Service Providers')}</Text>
-                <Text style={styles.brandSubtitle}>{t('Maid & Tutor Sign In')}</Text>
+                <Text style={styles.brandSubtitle}>{t('Maid, Tutor & Maintenance Sign In')}</Text>
               </View>
             </Surface>
 
@@ -141,7 +188,7 @@ export default function ServiceProviderLoginScreen() {
 
             <Surface style={styles.card} elevation={2}>
               <Text variant="titleLarge" style={styles.cardHeader}>
-                {selectedType === 'TUTOR' ? t('Tutor Sign In') : t('Maid Sign In')}
+                {t(`${selectedMeta.label} Sign In`)}
               </Text>
               <Text style={styles.cardSub}>
                 {t('Enter the username and password created by the Society President.')}
@@ -261,8 +308,8 @@ const styles = StyleSheet.create({
     personaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     personaCard: {
         flexGrow: 1,
-        flexBasis: '48%',
-        minWidth: 200,
+        flexBasis: '47%',
+        minWidth: 145,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,

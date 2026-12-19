@@ -130,9 +130,9 @@ export default function PresidentComplaintsCenter() {
     const filteredQueueIssues = getFilteredQueueIssues();
 
     const totalIssuesCount = metrics?.totalIssuesCount || issues.length;
-    const slaBreachedCount = metrics?.pastTargetTimeCount || issues.filter((i) => i.status !== 'SOLVED' && i.status !== 'CLOSED' && getDaysOpen(i) >= 5).length;
+    const slaBreachedCount = metrics?.overdueCount ?? metrics?.pastTargetTimeCount ?? issues.filter((i) => i.slaStatus === 'ESCALATED' || (i.status !== 'SOLVED' && i.status !== 'CLOSED' && getDaysOpen(i) >= 5)).length;
     const spentThisMonthRupees = Math.round((metrics?.totalSpentThisMonthPaise || 0) / 100).toLocaleString();
-    const avgResolveDays = metrics?.avgSolvingTimeDays || 0;
+    const avgResolveLabel = metrics?.avgResolutionHours > 0 ? `${metrics.avgResolutionHours}h` : `${metrics?.avgSolvingTimeDays || 0}d`;
 
     const kanbanColumns = [
         { key: 'NEW', label: t('New'), color: '#6366F1', bg: '#EEF2FF' },
@@ -191,7 +191,7 @@ export default function PresidentComplaintsCenter() {
                             <Text style={styles.statLabel}>{t('Spent This Month')}</Text>
                         </View>
                         <View style={styles.statTile}>
-                            <Text style={styles.statValue}>{avgResolveDays}d</Text>
+                            <Text style={styles.statValue}>{avgResolveLabel}</Text>
                             <Text style={styles.statLabel}>{t('Avg Resolve Time')}</Text>
                         </View>
                     </View>
@@ -209,6 +209,20 @@ export default function PresidentComplaintsCenter() {
                         <View style={styles.navTextCol}>
                             <Text style={styles.navTitle}>{t('Reports & Audits')}</Text>
                             <Text style={styles.navSub} numberOfLines={1}>{t('Spend & SLA analytics')}</Text>
+                        </View>
+                        <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.navCard}
+                        activeOpacity={0.85}
+                        onPress={() => router.push('/(app)/complaints/admin/service-providers')}
+                    >
+                        <View style={[styles.navIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                            <MaterialCommunityIcons name="account-wrench" size={20} color="#15803D" />
+                        </View>
+                        <View style={styles.navTextCol}>
+                            <Text style={styles.navTitle}>{t('Workers & SLA')}</Text>
+                            <Text style={styles.navSub} numberOfLines={1}>{t('Roles, SLA & AI 60-test')}</Text>
                         </View>
                         <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
                     </TouchableOpacity>
@@ -359,15 +373,47 @@ export default function PresidentComplaintsCenter() {
                                         <View style={styles.locationRow}>
                                             <MaterialCommunityIcons name="map-marker-outline" size={15} color="#64748B" />
                                             <Text style={styles.locationText}>
-                                                {item.location?.specificArea} ({item.location?.block || t('Society')})
+                                                {item.residentName ? `${item.residentName} • ` : ''}
+                                                {item.flatCode ? `Flat ${item.flatCode} • ` : ''}
+                                                {item.location?.specificArea}
+                                            </Text>
+                                        </View>
+                                        {item.description && item.description !== item.title ? (
+                                            <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }} numberOfLines={2}>
+                                                {item.description}
+                                            </Text>
+                                        ) : null}
+
+                                        <View style={styles.reasonBox}>
+                                            <MaterialCommunityIcons name="robot-outline" size={15} color="#B45309" />
+                                            <Text style={styles.reasonText}>
+                                                AI: {item.aiCategory || item.category}
+                                                {item.aiConfidence !== null && item.aiConfidence !== undefined ? ` (${Math.round(item.aiConfidence * 100)}%)` : ''}
+                                                {item.slaDeadlineAt ? ` • SLA: ${new Date(item.slaDeadlineAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
                                             </Text>
                                         </View>
 
-                                        {item.priorityReason ? (
-                                            <View style={styles.reasonBox}>
-                                                <MaterialCommunityIcons name="robot-outline" size={15} color="#B45309" />
-                                                <Text style={styles.reasonText}>{item.priorityReason}</Text>
+                                        {item.assignedProviderName ? (
+                                            <View style={{ backgroundColor: item.step1AutoCompleted ? '#DCFCE7' : '#E0F2FE', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: item.step1AutoCompleted ? '#15803D' : '#0369A1' }}>
+                                                    {item.step1AutoCompleted ? '✅ Step 1 Auto-Completed • ' : 'Assigned: '}
+                                                    {item.assignedProviderName}
+                                                    {item.assignedProviderPhone ? ` (${item.assignedProviderPhone})` : ''}
+                                                    {item.acceptedAt ? ` • Accepted ${new Date(item.acceptedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                                                </Text>
                                             </View>
+                                        ) : item.slaStatus === 'ESCALATED' ? (
+                                            <View style={{ backgroundColor: '#FEE2E2', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>
+                                                    ⚠️ SLA Escalated — Manual assignment required in Step 1 (Contact)
+                                                </Text>
+                                            </View>
+                                        ) : null}
+
+                                        {item.avgRating !== null && item.avgRating !== undefined ? (
+                                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#B45309' }}>
+                                                ⭐ Resident Rating: {item.avgRating}/5 ({item.ratingCount})
+                                            </Text>
                                         ) : null}
 
                                         <View style={styles.issueFooter}>

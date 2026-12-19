@@ -9,6 +9,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createExternalAccount } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
 
+const PROVIDER_CATEGORIES = [
+    { key: 'MAID', label: 'Maid / Domestic Help', shortLabel: 'Maid', icon: 'broom', placeholder: 'e.g. lakshmi_maid', role: 'maid_external', color: '#D97706' },
+    { key: 'TUTOR', label: 'Tutor / Educator', shortLabel: 'Tutor', icon: 'school-outline', placeholder: 'e.g. ravi_tutor', role: 'tutor_external', color: '#15803D' },
+    { key: 'PLUMBER', label: 'Plumber', shortLabel: 'Plumber', icon: 'pipe-wrench', placeholder: 'e.g. raju_plumber', role: 'plumber', color: '#0284C7' },
+    { key: 'ELECTRICIAN', label: 'Electrician', shortLabel: 'Electrician', icon: 'lightning-bolt', placeholder: 'e.g. kiran_electrician', role: 'electrician', color: '#EA580C' },
+    { key: 'SECURITY', label: 'Security', shortLabel: 'Security', icon: 'shield-account', placeholder: 'e.g. vikram_security', role: 'security', color: '#4F46E5' },
+    { key: 'HOUSEKEEPING', label: 'Housekeeping', shortLabel: 'Housekeeping', icon: 'spray-bottle', placeholder: 'e.g. latha_cleaning', role: 'housekeeping', color: '#059669' },
+    { key: 'OTHER', label: 'Other Maintenance', shortLabel: 'Other', icon: 'wrench', placeholder: 'e.g. suresh_maint', role: 'other', color: '#475569' },
+];
+
 export default function CreateExternalProviderScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -31,6 +41,10 @@ export default function CreateExternalProviderScreen() {
     const [classesHandled, setClassesHandled] = useState('Classes 1 - 10');
     const [qualifications, setQualifications] = useState('B.Sc / B.Ed');
     const [sessionDuration, setSessionDuration] = useState('60 mins');
+    const [plumbingSkills, setPlumbingSkills] = useState('Pipe Leaks, Tap & Valve Repair, Bathroom Fittings, Water Tank');
+    const [electricalSkills, setElectricalSkills] = useState('Short Circuit Repair, Switchboard & Wiring, MCB / Inverter, Appliances');
+    const [maintenanceSkills, setMaintenanceSkills] = useState('General Repairs & Support');
+    const [licenseInfo, setLicenseInfo] = useState('');
 
     const [aadhaarPhotoUri, setAadhaarPhotoUri] = useState(null);
     const [aadhaarBase64, setAadhaarBase64] = useState(null);
@@ -114,9 +128,22 @@ export default function CreateExternalProviderScreen() {
             if (oneTimePass.trim().length < 6) {
                 throw new Error(t('Password must be at least 6 characters.'));
             }
-            const serviceDetails = serviceCategory === 'MAID'
-                ? { householdServices, availableDays, workingHours, description }
-                : { subjectsTaught, classesHandled, qualifications, sessionDuration, availableDays, workingHours };
+            let serviceDetails;
+            if (serviceCategory === 'MAID') {
+                serviceDetails = { householdServices, availableDays, workingHours, description };
+            }
+            else if (serviceCategory === 'TUTOR') {
+                serviceDetails = { subjectsTaught, classesHandled, qualifications, sessionDuration, availableDays, workingHours };
+            }
+            else if (serviceCategory === 'PLUMBER') {
+                serviceDetails = { specializations: plumbingSkills, licenseInfo, availableDays, workingHours, description };
+            }
+            else if (serviceCategory === 'ELECTRICIAN') {
+                serviceDetails = { specializations: electricalSkills, licenseInfo, availableDays, workingHours, description };
+            }
+            else {
+                serviceDetails = { specializations: maintenanceSkills, licenseInfo, availableDays, workingHours, description };
+            }
 
             const documents = aadhaarPhotoUri
                 ? [{ docType: 'AADHAAR_PHOTO', title: 'Aadhaar Card Photo', fileUrl: aadhaarBase64 || aadhaarPhotoUri }]
@@ -163,9 +190,9 @@ export default function CreateExternalProviderScreen() {
             <View style={styles.innerWrap}>
                 <View style={styles.heroCard}>
                     <Text style={styles.heroEyebrow}>{t('SERVICEHUB • PROVIDER ONBOARDING')}</Text>
-                    <Text style={styles.heroTitle}>{t('Add External Service Provider')}</Text>
+                    <Text style={styles.heroTitle}>{t('Add Service Provider')}</Text>
                     <Text style={styles.heroSub}>
-                        {t('Register a Maid or Tutor with separate provider login and society verification.')}
+                        {t('Register a Maid, Tutor, Plumber, Electrician, Security, Housekeeping, or Maintenance worker with dedicated login and society verification.')}
                     </Text>
                 </View>
 
@@ -254,25 +281,22 @@ export default function CreateExternalProviderScreen() {
                     </View>
 
                     <View style={styles.categoryRow}>
-                        {[
-                            { key: 'MAID', label: t('Maid / Domestic Help'), icon: 'broom' },
-                            { key: 'TUTOR', label: t('Tutor / Educator'), icon: 'school-outline' },
-                        ].map((cat) => {
+                        {PROVIDER_CATEGORIES.map((cat) => {
                             const active = serviceCategory === cat.key;
                             return (
                                 <TouchableOpacity
                                     key={cat.key}
-                                    style={[styles.categoryPill, active && styles.categoryPillActive]}
+                                    style={[styles.categoryPill, active && { backgroundColor: cat.color, borderColor: cat.color }]}
                                     activeOpacity={0.85}
                                     onPress={() => setServiceCategory(cat.key)}
                                 >
                                     <MaterialCommunityIcons
                                         name={cat.icon}
                                         size={18}
-                                        color={active ? '#FFFFFF' : '#475569'}
+                                        color={active ? '#FFFFFF' : cat.color}
                                     />
                                     <Text style={[styles.categoryPillText, active && styles.categoryPillTextActive]}>
-                                        {cat.label}
+                                        {t(cat.label)}
                                     </Text>
                                 </TouchableOpacity>
                             );
@@ -300,7 +324,7 @@ export default function CreateExternalProviderScreen() {
                                 style={styles.input}
                             />
                         </>
-                    ) : (
+                    ) : serviceCategory === 'TUTOR' ? (
                         <>
                             <TextInput
                                 label={t('Subjects Taught')}
@@ -336,6 +360,87 @@ export default function CreateExternalProviderScreen() {
                                     style={[styles.input, styles.halfField]}
                                 />
                             </View>
+                        </>
+                    ) : serviceCategory === 'PLUMBER' ? (
+                        <>
+                            <TextInput
+                                label={t('Plumbing Specializations')}
+                                value={plumbingSkills}
+                                onChangeText={setPlumbingSkills}
+                                mode="outlined"
+                                placeholder={t('Pipe leaks, taps, drainage, water tanks')}
+                                outlineStyle={styles.inputOutline}
+                                style={styles.input}
+                            />
+                            <TextInput
+                                label={t('License / Certification (Optional)')}
+                                value={licenseInfo}
+                                onChangeText={setLicenseInfo}
+                                mode="outlined"
+                                outlineStyle={styles.inputOutline}
+                                style={styles.input}
+                            />
+                            <TextInput
+                                label={t('Service Description')}
+                                value={description}
+                                onChangeText={setDescription}
+                                mode="outlined"
+                                multiline
+                                numberOfLines={2}
+                                outlineStyle={styles.inputOutline}
+                                style={styles.input}
+                            />
+                        </>
+                    ) : serviceCategory === 'ELECTRICIAN' ? (
+                        <>
+                            <TextInput
+                                label={t('Electrical Specializations')}
+                                value={electricalSkills}
+                                onChangeText={setElectricalSkills}
+                                mode="outlined"
+                                placeholder={t('Wiring, switchboards, short circuits, MCB')}
+                                outlineStyle={styles.inputOutline}
+                                style={styles.input}
+                            />
+                            <TextInput
+                                label={t('License / Certification (Optional)')}
+                                value={licenseInfo}
+                                onChangeText={setLicenseInfo}
+                                mode="outlined"
+                                outlineStyle={styles.inputOutline}
+                                style={styles.input}
+                            />
+                            <TextInput
+                                label={t('Service Description')}
+                                value={description}
+                                onChangeText={setDescription}
+                                mode="outlined"
+                                multiline
+                                numberOfLines={2}
+                                outlineStyle={styles.inputOutline}
+                                style={styles.input}
+                            />
+                        </>
+                    ) : (
+                        <>
+                            <TextInput
+                                label={t('Skills / Services Offered')}
+                                value={maintenanceSkills}
+                                onChangeText={setMaintenanceSkills}
+                                mode="outlined"
+                                outlineStyle={styles.inputOutline}
+                                style={styles.input}
+                            />
+                            <TextInput
+                                label={t('Service Description')}
+                                value={description}
+                                onChangeText={setDescription}
+                                mode="outlined"
+                                multiline
+                                numberOfLines={2}
+                                outlineStyle={styles.inputOutline}
+                                style={styles.input}
+                            />
                         </>
                     )}
 
@@ -420,7 +525,7 @@ export default function CreateExternalProviderScreen() {
                         onChangeText={setUsername}
                         mode="outlined"
                         autoCapitalize="none"
-                        placeholder={t('e.g. lakshmi_maid')}
+                        placeholder={t((PROVIDER_CATEGORIES.find((c) => c.key === serviceCategory) || PROVIDER_CATEGORIES[0]).placeholder)}
                         outlineStyle={styles.inputOutline}
                         style={styles.input}
                     />
@@ -444,7 +549,7 @@ export default function CreateExternalProviderScreen() {
                     </View>
 
                     <Text style={styles.helperText}>
-                        {t('The Maid or Tutor can log in immediately using this username and password on the external provider login.')}
+                        {t('The provider can log in immediately using this username and password under the matching category on the Service Providers sign-in screen. Maintenance workers (Plumber, Electrician, Security, Housekeeping, Other) will also automatically receive AI-routed complaints.')}
                     </Text>
 
                     {!!errorMsg && (
@@ -465,7 +570,7 @@ export default function CreateExternalProviderScreen() {
                         ) : (
                             <>
                                 <MaterialCommunityIcons name="account-check-outline" size={19} color="#FFFFFF" />
-                                <Text style={styles.submitBtnText}>{t('Create External Provider Account')}</Text>
+                                <Text style={styles.submitBtnText}>{t('Create Provider Account')}</Text>
                             </>
                         )}
                     </TouchableOpacity>
@@ -550,8 +655,9 @@ const styles = StyleSheet.create({
     inputOutline: { borderRadius: 12, borderColor: '#CBD5E1' },
     categoryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     categoryPill: {
-        flex: 1,
-        minWidth: 180,
+        flexGrow: 1,
+        flexBasis: '46%',
+        minWidth: 145,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',

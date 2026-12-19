@@ -7,6 +7,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAllAdminProviders, removeAdminProvider } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
 
+const CATEGORY_META = {
+    MAID: { label: 'Maid', badge: 'MAID', icon: 'broom', color: '#D97706', bg: '#FFFBEB' },
+    TUTOR: { label: 'Tutor', badge: 'TUTOR', icon: 'school', color: '#15803D', bg: '#F0FDF4' },
+    PLUMBER: { label: 'Plumber', badge: 'PLUMBER', icon: 'pipe-wrench', color: '#0284C7', bg: '#E0F2FE' },
+    ELECTRICIAN: { label: 'Electrician', badge: 'ELECTRICIAN', icon: 'lightning-bolt', color: '#EA580C', bg: '#FFF7ED' },
+    SECURITY: { label: 'Security', badge: 'SECURITY', icon: 'shield-account', color: '#4F46E5', bg: '#EEF2FF' },
+    HOUSEKEEPING: { label: 'Housekeeping', badge: 'HOUSEKEEPING', icon: 'spray-bottle', color: '#059669', bg: '#ECFDF5' },
+    OTHER: { label: 'Other', badge: 'OTHER', icon: 'wrench', color: '#475569', bg: '#F1F5F9' },
+};
+
 export default function AdminAllProvidersScreen() {
     const { t } = useTranslation();
     const params = useLocalSearchParams();
@@ -52,9 +62,11 @@ export default function AdminAllProvidersScreen() {
 
     const handleDelete = (p) => {
         const pid = p._id || p.id;
+        const cat = getCategory(p);
+        const catLabel = CATEGORY_META[cat]?.label || cat;
         const msg = t(
             'Are you sure you want to permanently delete {{name}} ({{category}})? This will remove the provider and their login account from the database.',
-            { name: p.name, category: p.category === 'TUTOR' ? t('Tutor') : t('Maid') }
+            { name: p.name, category: t(catLabel) }
         );
         if (Platform.OS === 'web' && typeof globalThis !== 'undefined' && typeof globalThis.confirm === 'function') {
             if (globalThis.confirm(msg)) {
@@ -69,17 +81,29 @@ export default function AdminAllProvidersScreen() {
     };
 
     const getCategory = (p) => {
+        const role = String(p.role || p.serviceRole || '').toLowerCase();
         const cat = String(p.category || p.rawCategory || '').toUpperCase();
-        return cat.includes('TUTOR') || cat.includes('EDUCATION') ? 'TUTOR' : 'MAID';
+        if (role === 'plumber' || cat.includes('PLUMB')) return 'PLUMBER';
+        if (role === 'electrician' || cat.includes('ELECTRIC')) return 'ELECTRICIAN';
+        if (role === 'security' || cat.includes('SECURITY')) return 'SECURITY';
+        if (role === 'housekeeping' || cat.includes('HOUSEKEEP')) return 'HOUSEKEEPING';
+        if (role === 'other' || cat === 'OTHER' || cat.includes('MAINTENANCE')) return 'OTHER';
+        if (role === 'tutor_external' || cat.includes('TUTOR') || cat.includes('EDUCATION')) return 'TUTOR';
+        return 'MAID';
     };
 
-    const maidCount = providers.filter((p) => getCategory(p) === 'MAID').length;
-    const tutorCount = providers.filter((p) => getCategory(p) === 'TUTOR').length;
+    const countByCat = (key) => providers.filter((p) => getCategory(p) === key).length;
+    const maidCount = countByCat('MAID');
+    const tutorCount = countByCat('TUTOR');
+    const plumberCount = countByCat('PLUMBER');
+    const electricianCount = countByCat('ELECTRICIAN');
+    const securityCount = countByCat('SECURITY');
+    const housekeepingCount = countByCat('HOUSEKEEPING');
+    const otherCount = countByCat('OTHER');
 
     const filteredProviders = providers.filter((p) => {
         const cat = getCategory(p);
-        if (activeFilter === 'MAID' && cat !== 'MAID') return false;
-        if (activeFilter === 'TUTOR' && cat !== 'TUTOR') return false;
+        if (activeFilter !== 'ALL' && cat !== activeFilter) return false;
 
         const q = searchQuery.trim().toLowerCase();
         if (!q) return true;
@@ -95,6 +119,11 @@ export default function AdminAllProvidersScreen() {
         { key: 'ALL', label: `${t('All')} (${providers.length})` },
         { key: 'MAID', label: `${t('Maid')} (${maidCount})` },
         { key: 'TUTOR', label: `${t('Tutor')} (${tutorCount})` },
+        { key: 'PLUMBER', label: `${t('Plumber')} (${plumberCount})` },
+        { key: 'ELECTRICIAN', label: `${t('Electrician')} (${electricianCount})` },
+        { key: 'SECURITY', label: `${t('Security')} (${securityCount})` },
+        { key: 'HOUSEKEEPING', label: `${t('Housekeeping')} (${housekeepingCount})` },
+        { key: 'OTHER', label: `${t('Other')} (${otherCount})` },
     ];
 
     return (
@@ -115,8 +144,8 @@ export default function AdminAllProvidersScreen() {
                             </Text>
                             <Text style={styles.heroSub}>
                                 {isDeleteMode
-                                    ? t('Filter Maid or Tutor accounts and delete them permanently from the database.')
-                                    : t('Browse all registered Maid and Tutor service providers in your society.')}
+                                    ? t('Filter Maid, Tutor, Plumber, Electrician, or other accounts and delete them permanently from the database.')
+                                    : t('Browse all registered Maid, Tutor, Plumber, Electrician, and maintenance providers in your society.')}
                             </Text>
                         </View>
                         <TouchableOpacity
@@ -146,6 +175,14 @@ export default function AdminAllProvidersScreen() {
                         <View style={styles.statTile}>
                             <Text style={styles.statValue}>{tutorCount}</Text>
                             <Text style={styles.statLabel}>{t('Tutor')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{plumberCount}</Text>
+                            <Text style={styles.statLabel}>{t('Plumber')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{electricianCount}</Text>
+                            <Text style={styles.statLabel}>{t('Electrician')}</Text>
                         </View>
                     </View>
                 </View>
@@ -198,16 +235,16 @@ export default function AdminAllProvidersScreen() {
                             <MaterialCommunityIcons name="account-search-outline" size={30} color="#64748B" />
                         </View>
                         <Text style={styles.emptyTitle}>{t('No Providers Found')}</Text>
-                        <Text style={styles.emptySub}>{t('Try adjusting your search or Maid / Tutor filter.')}</Text>
+                        <Text style={styles.emptySub}>{t('Try adjusting your search or category filter.')}</Text>
                     </View>
                 ) : (
                     <View style={styles.cardsGrid}>
                         {filteredProviders.map((p) => {
                             const pid = p._id || p.id;
                             const cat = getCategory(p);
-                            const isTutor = cat === 'TUTOR';
-                            const accent = isTutor ? '#15803D' : '#D97706';
-                            const iconBg = isTutor ? '#F0FDF4' : '#FFFBEB';
+                            const meta = CATEGORY_META[cat] || CATEGORY_META.OTHER;
+                            const accent = meta.color;
+                            const iconBg = meta.bg;
                             const isBusy = deletingId === pid && deleteMutation.isPending;
 
                             return (
@@ -219,7 +256,7 @@ export default function AdminAllProvidersScreen() {
                                         <View style={styles.identityRow}>
                                             <View style={[styles.avatarCircle, { backgroundColor: iconBg }]}>
                                                 <MaterialCommunityIcons
-                                                    name={isTutor ? 'school' : 'broom'}
+                                                    name={meta.icon}
                                                     size={21}
                                                     color={accent}
                                                 />
@@ -227,14 +264,14 @@ export default function AdminAllProvidersScreen() {
                                             <View style={styles.nameCol}>
                                                 <Text style={styles.providerName}>{p.name}</Text>
                                                 <Text style={[styles.providerType, { color: accent }]}>
-                                                    {isTutor ? t('Tutor') : t('Maid')}
+                                                    {t(meta.label)}
                                                     {p.username ? ` • @${p.username}` : ''}
                                                 </Text>
                                             </View>
                                         </View>
                                         <View style={[styles.statusBadge, { backgroundColor: iconBg }]}>
                                             <Text style={[styles.statusBadgeText, { color: accent }]}>
-                                                {isTutor ? t('TUTOR') : t('MAID')}
+                                                {t(meta.badge)}
                                             </Text>
                                         </View>
                                     </View>

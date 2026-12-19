@@ -9,9 +9,12 @@ exports.editComplaintHandler = editComplaintHandler;
 exports.withdrawComplaintHandler = withdrawComplaintHandler;
 exports.reopenIssueHandler = reopenIssueHandler;
 exports.confirmFixedHandler = confirmFixedHandler;
+exports.rateComplaintHandler = rateComplaintHandler;
+exports.previewClassificationHandler = previewClassificationHandler;
 const supabase_1 = require("../../../config/supabase");
 const complaint_service_1 = require("../services/complaint.service");
 const scope_checker_1 = require("../ai/scope-checker");
+const complaint_classifier_1 = require("../ai/complaint-classifier");
 async function resolveFlatCode(userId) {
     const uRes = await (0, supabase_1.query)(`SELECT u.username, f.flat_number, b.name as block_name 
      FROM users u
@@ -44,9 +47,9 @@ async function getSimilarHandler(req, res) {
 }
 async function submitComplaintHandler(req, res) {
     const user = req.user;
-    const { category, location, description, photos, scopeLevel, linkToClusterId } = req.body;
-    if (!category || !location?.specificArea || !description) {
-        res.status(400).json({ error: 'Category, location with specific area, and description are required.' });
+    const { title, category, location, description, photos, scopeLevel, linkToClusterId } = req.body;
+    if (!location?.specificArea || !description) {
+        res.status(400).json({ error: 'Location with specific area and description are required.' });
         return;
     }
     const residentFlatCode = await resolveFlatCode(user.userId);
@@ -55,7 +58,8 @@ async function submitComplaintHandler(req, res) {
             societyId: user.societyId,
             residentId: user.userId,
             residentFlatCode,
-            category,
+            title,
+            category: category || 'AUTO',
             location,
             description,
             photos: photos || [],
@@ -95,7 +99,7 @@ async function getClusterDetailsHandler(req, res) {
     const societyId = req.user.societyId;
     const clusterId = req.params.id;
     const isPresident = req.user.role === 'president';
-    const details = await (0, complaint_service_1.getClusterDetails)(clusterId, societyId, isPresident);
+    const details = await (0, complaint_service_1.getClusterDetails)(clusterId, societyId, isPresident, req.user.userId);
     res.json(details);
 }
 async function editComplaintHandler(req, res) {
@@ -134,6 +138,33 @@ async function confirmFixedHandler(req, res) {
     const residentFlatCode = await resolveFlatCode(user_id(req));
     const confirmed = await (0, complaint_service_1.confirmIssueFixed)(clusterId, residentId, societyId, residentFlatCode);
     res.json({ cluster: confirmed });
+}
+async function rateComplaintHandler(req, res) {
+    const societyId = req.user.societyId;
+    const residentId = req.user.userId;
+    const clusterId = req.params.id;
+    const { rating, review } = req.body;
+    try {
+        const created = await (0, complaint_service_1.submitComplaintRating)(clusterId, residentId, societyId, rating, review);
+        res.status(201).json({ rating: created });
+    }
+    catch (err) {
+        res.status(err.statusCode || 400).json({ error: err.message });
+    }
+}
+async function previewClassificationHandler(req, res) {
+    const { title, description, location, category } = req.body || {};
+    if (!description && !title) {
+        res.status(400).json({ error: 'Title or description is required.' });
+        return;
+    }
+    const result = (0, complaint_classifier_1.classifyComplaint)({
+        title: title || '',
+        description: description || '',
+        location: location || '',
+        existingCategory: category || '',
+    });
+    res.json(result);
 }
 function user_id(req) {
     return req.user.userId;
