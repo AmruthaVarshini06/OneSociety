@@ -4,6 +4,7 @@ import { Text, TextInput, Button, Surface, Divider, Snackbar } from 'react-nativ
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import i18n, { hydrateLanguage, normalizeLocale, setAppLanguage } from '../../src/i18n/index';
 import { useAuthStore } from '../../src/store/auth';
@@ -17,15 +18,22 @@ const LANGUAGES = [
 ];
 
 export default function ProfileScreen() {
+    const router = useRouter();
     const { t, i18n: activeI18n } = useTranslation();
     const queryClient = useQueryClient();
     const { user, clearAuth } = useAuthStore();
     const updateProfile = useAuthStore().updateProfile;
     const u = user;
 
+    useEffect(() => {
+        if (user?.role === 'secondary_member') {
+            router.replace('/(app)/home/secondary');
+        }
+    }, [user?.role]);
+
     const isFlatRole = user?.role === 'resident' || user?.role === 'president';
     const isGuardRole = user?.role === 'guard';
-    const isProviderRole = ['provider_internal', 'provider_external', 'maid_external', 'tutor_external'].includes(user?.role);
+    const isProviderRole = user?.role === 'provider_internal' || user?.role === 'provider_external';
     const isSupplierRole = user?.role === 'supplier';
     const hasUnitField = isFlatRole || isGuardRole;
 
@@ -102,14 +110,16 @@ export default function ProfileScreen() {
 
     const roleTitle = user?.role === 'president'
         ? t('Society President')
-        : user?.role === 'guard'
-            ? t('Security Guard / Watchman')
+        : user?.role === 'secondary_member'
+            ? t('Secondary Family Member')
+            : user?.role === 'guard'
+                ? t('Security Guard / Watchman')
             : user?.role === 'supplier'
                 ? t('Wholesale Supplier & Vendor')
                 : user?.role === 'provider_internal'
                     ? `${t('In-House Staff')} • ${u?.serviceName || t('Society Support')}`
-                    : ['provider_external', 'maid_external', 'tutor_external'].includes(user?.role)
-                        ? `${t('External Specialist')} • ${u?.serviceName || (user?.role === 'tutor_external' ? t('Tutor') : user?.role === 'maid_external' ? t('Maid') : t('Household Help'))}`
+                    : user?.role === 'provider_external'
+                        ? `${t('External Specialist')} • ${u?.serviceName || t('Household Help')}`
                         : t('Resident Member');
 
     const roleHeroBg = user?.role === 'president'
@@ -296,6 +306,10 @@ export default function ProfileScreen() {
         (u?.societyName === 'Green Valley Apartments' ? t('Green Valley Apartments') : u?.societyName) ||
         (societyName === 'Green Valley Apartments' ? t('Green Valley Apartments') : societyName) ||
         t('Green Valley Apts');
+
+    if (user?.role === 'secondary_member') {
+        return null;
+    }
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>

@@ -43,6 +43,10 @@ exports.refreshHandler = refreshHandler;
 exports.logoutHandler = logoutHandler;
 exports.changePasswordHandler = changePasswordHandler;
 exports.createAccountHandler = createAccountHandler;
+exports.createSecondaryMemberHandler = createSecondaryMemberHandler;
+exports.listSecondaryMembersHandler = listSecondaryMembersHandler;
+exports.updateSecondaryMemberStatusHandler = updateSecondaryMemberStatusHandler;
+exports.deleteSecondaryMemberHandler = deleteSecondaryMemberHandler;
 exports.updateFcmTokenHandler = updateFcmTokenHandler;
 const authService = __importStar(require("./auth.service"));
 const auth_schema_1 = require("./auth.schema");
@@ -77,6 +81,8 @@ async function loginHandler(req, res) {
             phone: result.user.phone || null,
             flatCode: result.user.flatCode || null,
             flatNumber: result.user.flatCode || null,
+            flatId: result.user.flat_id || null,
+            primaryResidentId: result.user.primary_resident_id || null,
             approvalStatus: result.user.approvalStatus || 'APPROVED',
         },
     });
@@ -134,6 +140,24 @@ async function createAccountHandler(req, res) {
     const body = auth_schema_1.CreateAccountSchema.parse(req.body);
     const user = await authService.createAccount(body, req.user.societyId);
     res.status(201).json({ user });
+}
+async function createSecondaryMemberHandler(req, res) {
+    const body = auth_schema_1.CreateSecondaryMemberSchema.parse(req.body);
+    const result = await authService.createSecondaryMember(req.user.userId, req.user.societyId, body);
+    res.status(201).json(result);
+}
+async function listSecondaryMembersHandler(req, res) {
+    const result = await authService.listSecondaryMembers(req.user.userId, req.user.societyId);
+    res.json(result);
+}
+async function updateSecondaryMemberStatusHandler(req, res) {
+    const body = auth_schema_1.UpdateSecondaryMemberStatusSchema.parse(req.body);
+    const result = await authService.updateSecondaryMemberStatus(req.params.memberId, req.user.userId, req.user.societyId, body.isActive);
+    res.json(result);
+}
+async function deleteSecondaryMemberHandler(req, res) {
+    const result = await authService.deleteSecondaryMember(req.params.memberId, req.user.userId, req.user.societyId);
+    res.json(result);
 }
 async function updateFcmTokenHandler(req, res) {
     const body = auth_schema_1.FcmTokenSchema.parse(req.body);

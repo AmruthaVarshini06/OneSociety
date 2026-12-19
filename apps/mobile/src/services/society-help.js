@@ -26,6 +26,23 @@ export const getSecurityGuards = async () => {
 export const getHandovers = () => apiClient.get('/api/v1/society-help/gate/handover');
 export const recordHandover = (data) => apiClient.post('/api/v1/society-help/gate/handover', data);
 export const markHandoverRead = (handoverId) => apiClient.post(`/api/v1/society-help/gate/handover/${handoverId}/read`, {});
+export const resolveVisitorPhotoUrl = (photoUrl) => {
+    if (!photoUrl)
+        return null;
+    if (String(photoUrl).startsWith('/')) {
+        return `${apiClient.defaults.baseURL}${photoUrl}`;
+    }
+    return photoUrl;
+};
+export const uploadImage = (dataUrl, folder = 'visitors') => apiClient.post('/api/v1/uploads', { dataUrl, folder });
+export const createVisitorRequest = (data) => apiClient.post('/api/v1/society-help/gate/visitor-requests', data);
+export const listVisitorRequests = (params = {}) => apiClient.get('/api/v1/society-help/gate/visitor-requests', { params });
+export const getVisitorRequestDetail = (requestId) => apiClient.get(`/api/v1/society-help/gate/visitor-requests/${requestId}`);
+export const approveVisitorRequest = (requestId, notes) => apiClient.post(`/api/v1/society-help/gate/visitor-requests/${requestId}/approve`, { notes });
+export const rejectVisitorRequest = (requestId, notes) => apiClient.post(`/api/v1/society-help/gate/visitor-requests/${requestId}/reject`, { notes });
+export const confirmVisitorEntry = (requestId) => apiClient.post(`/api/v1/society-help/gate/visitor-requests/${requestId}/entry`, {});
+export const confirmVisitorExit = (requestId) => apiClient.post(`/api/v1/society-help/gate/visitor-requests/${requestId}/exit`, {});
+export const emergencyOverrideVisitor = (requestId, reason) => apiClient.post(`/api/v1/society-help/gate/visitor-requests/${requestId}/override`, { reason });
 export const getMaintenancePlan = () => apiClient.get('/api/v1/society-help/maintenance/plan');
 export const getMaintenanceAccounts = () => apiClient.get('/api/v1/society-help/maintenance/accounts');
 export const getMaintenanceDues = (month) => apiClient.get('/api/v1/society-help/maintenance/dues', {
@@ -33,15 +50,6 @@ export const getMaintenanceDues = (month) => apiClient.get('/api/v1/society-help
 });
 export const payMaintenanceDue = (dueId, amountPaise) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/pay`, {
     amountPaise,
-});
-export const createMaintenanceRazorpayOrder = (dueId) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/create-order`);
-export const verifyMaintenanceRazorpayPayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/verify-payment`, data);
-export const downloadDueReceiptPdf = (dueId) => apiClient.get(`/api/v1/society-help/maintenance/dues/${dueId}/receipt`, {
-    responseType: 'blob',
-});
-export const downloadMonthlyStatementPdf = (month) => apiClient.get('/api/v1/society-help/maintenance/statement', {
-    params: month ? { month } : undefined,
-    responseType: 'blob',
 });
 export const recordOfflineMaintenancePayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/offline`, data);
 export const recordExpense = (data) => apiClient.post('/api/v1/society-help/maintenance/expenses', data);

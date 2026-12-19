@@ -23,7 +23,7 @@ router.post('/create', auth_1.authenticate, (0, requireRole_1.requireRole)('pres
 });
 router.post('/verify', auth_1.authenticate, (0, requireRole_1.requireRole)('guard'), async (req, res) => {
     const body = VerifyQrSchema.parse(req.body);
-    const record = await (0, qr_service_1.verifyToken)(body.token);
+    const record = await (0, qr_service_1.verifyToken)(body.token, req.user.societyId);
     res.json({ valid: true, record });
 });
 exports.default = router;

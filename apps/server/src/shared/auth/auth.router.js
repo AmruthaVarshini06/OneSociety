@@ -17,4 +17,8 @@ router.post('/logout', auth_1.authenticate, auth_controller_1.logoutHandler);
 router.post('/change-password', auth_1.authenticate, auth_controller_1.changePasswordHandler);
 router.post('/fcm-token', auth_1.authenticate, auth_controller_1.updateFcmTokenHandler);
 router.post('/create-account', auth_1.authenticate, (0, requireRole_1.requireRole)('president'), auth_controller_1.createAccountHandler);
+router.get('/secondary-members', auth_1.authenticate, (0, requireRole_1.requireRole)('resident'), auth_controller_1.listSecondaryMembersHandler);
+router.post('/secondary-members', auth_1.authenticate, (0, requireRole_1.requireRole)('resident'), auth_controller_1.createSecondaryMemberHandler);
+router.patch('/secondary-members/:memberId/status', auth_1.authenticate, (0, requireRole_1.requireRole)('resident'), auth_controller_1.updateSecondaryMemberStatusHandler);
+router.delete('/secondary-members/:memberId', auth_1.authenticate, (0, requireRole_1.requireRole)('resident'), auth_controller_1.deleteSecondaryMemberHandler);
 exports.default = router;

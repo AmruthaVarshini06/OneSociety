@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { View, ActivityIndicator } from 'react-native';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, useRouter, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,11 +8,17 @@ import { useAuthStore } from '../../src/store/auth';
 import { getNotifications } from '../../src/services/notifications';
 import { getSocket } from '../../src/services/socket';
 import { registerForPushNotificationsAsync, setupNotificationListeners } from '../../src/services/pushNotifications';
+const isSecondaryAllowedPath = (pathname) => {
+    const clean = String(pathname || '').toLowerCase().replace(/\/+$/, '');
+    return clean === '/home/secondary' || clean === '/notifications' || clean === '/change-password';
+};
 export default function AppLayout() {
     const { t } = useTranslation();
     const router = useRouter();
+    const pathname = usePathname();
     const queryClient = useQueryClient();
     const { accessToken, user, hasHydrated } = useAuthStore();
+    const isSecondaryMember = user?.role === 'secondary_member';
     const { data: notifData } = useQuery({
         queryKey: ['notifications-badge', user?.userId],
         queryFn: () => getNotifications({ limit: 1 }),
@@ -29,8 +35,12 @@ export default function AppLayout() {
         }
         if (user?.mustChangePassword) {
             router.replace('/(auth)/change-password');
+            return;
         }
-    }, [hasHydrated, accessToken, user?.mustChangePassword]);
+        if (isSecondaryMember && !isSecondaryAllowedPath(pathname)) {
+            router.replace('/(app)/home/secondary');
+        }
+    }, [hasHydrated, accessToken, user?.mustChangePassword, isSecondaryMember, pathname]);
     useEffect(() => {
         if (!accessToken)
             return;
@@ -41,11 +51,15 @@ export default function AppLayout() {
             queryClient.invalidateQueries({ queryKey: ['notifications'] });
             queryClient.invalidateQueries({ queryKey: ['notifications-badge'] });
             queryClient.invalidateQueries({ queryKey: ['guard-handovers'] });
+            queryClient.invalidateQueries({ queryKey: ['visitor-requests'] });
+            queryClient.invalidateQueries({ queryKey: ['currently-inside'] });
         };
         try {
             socket = getSocket();
             socket.on('notification:new', onIncoming);
             socket.on('guard:handover:new', onIncoming);
+            socket.on('visitor:request:new', onIncoming);
+            socket.on('visitor:request:updated', onIncoming);
         }
         catch {
         }
@@ -54,6 +68,8 @@ export default function AppLayout() {
             if (socket) {
                 socket.off('notification:new', onIncoming);
                 socket.off('guard:handover:new', onIncoming);
+                socket.off('visitor:request:new', onIncoming);
+                socket.off('visitor:request:updated', onIncoming);
             }
         };
     }, [accessToken, user?.userId]);
@@ -64,6 +80,11 @@ export default function AppLayout() {
     }
     if (!accessToken)
         return null;
+    if (isSecondaryMember && !isSecondaryAllowedPath(pathname)) {
+        return (<View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' }}>
+            <ActivityIndicator size="large" color="#1E3A8A"/>
+          </View>);
+    }
     return (<Tabs screenOptions={{
             headerShown: false,
             tabBarActiveTintColor: '#1E40AF',
@@ -93,7 +114,7 @@ export default function AppLayout() {
             },
         }}>
       <Tabs.Screen name="home" options={{
-            title: t('Home'),
+            title: isSecondaryMember ? t('Visitor Management') : t('Home'),
             tabBarIcon: ({ color, size, focused }) => (
               <View style={{
                   paddingHorizontal: 16,
@@ -101,7 +122,7 @@ export default function AppLayout() {
                   borderRadius: 999,
                   backgroundColor: focused ? '#EFF6FF' : 'transparent',
               }}>
-                <Ionicons name={focused ? 'home' : 'home-outline'} size={20} color={color}/>
+                <Ionicons name={isSecondaryMember ? (focused ? 'shield-checkmark' : 'shield-checkmark-outline') : (focused ? 'home' : 'home-outline')} size={20} color={color}/>
               </View>
             ),
         }}/>
@@ -121,6 +142,7 @@ export default function AppLayout() {
         }}/>
       <Tabs.Screen name="profile" options={{
             title: t('My Profile'),
+            tabBarItemStyle: isSecondaryMember ? { display: 'none' } : undefined,
             tabBarIcon: ({ color, size, focused }) => (
               <View style={{
                   paddingHorizontal: 16,

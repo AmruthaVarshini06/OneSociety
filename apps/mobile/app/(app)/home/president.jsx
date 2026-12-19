@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
 import { authService } from '../../../src/services/auth';
-import { getLiveGateDashboard, getMaintenanceAccounts } from '../../../src/services/society-help';
+import { getLiveGateDashboard, getMaintenanceAccounts, listVisitorRequests } from '../../../src/services/society-help';
 import { formatLocaleNumber } from '../../../src/i18n';
 export default function PresidentHomeScreen() {
     const { t } = useTranslation();
@@ -15,6 +15,7 @@ export default function PresidentHomeScreen() {
     const [headcount, setHeadcount] = useState(0);
     const [balanceRupees, setBalanceRupees] = useState(0);
     const [pendingResidents, setPendingResidents] = useState(0);
+    const [escalatedVisitors, setEscalatedVisitors] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
 
     useEffect(() => {
@@ -44,6 +45,12 @@ export default function PresidentHomeScreen() {
         }
         catch {
         }
+        try {
+            const escRes = await listVisitorRequests({ scope: 'ESCALATED', status: 'ESCALATED' });
+            setEscalatedVisitors((escRes.data?.requests || []).length);
+        }
+        catch {
+        }
     };
 
     const onRefresh = async () => {
@@ -57,6 +64,20 @@ export default function PresidentHomeScreen() {
     const societyLabel = user?.societyName || 'Green Valley Apartments';
 
     const adminModules = [
+        {
+            title: t('Escalated Visitors & Monitoring'),
+            category: t('GATE SECURITY'),
+            subtitle: escalatedVisitors > 0
+                ? `${escalatedVisitors} ${t('escalated visitor approval request(s) awaiting committee decision.')}`
+                : t('Review visitor requests escalated when residents are unavailable and monitor gate visitor history.'),
+            icon: 'shield-alert',
+            iconBg: '#FFEDD5',
+            accent: '#EA580C',
+            primaryAction: {
+                label: escalatedVisitors > 0 ? `${t('Escalated Queue')} (${escalatedVisitors})` : t('Visitor Monitoring'),
+                onPress: () => router.push('/(app)/society-help/admin/visitor-monitoring'),
+            },
+        },
         {
             title: t('Resident Approvals'),
             category: t('MEMBER ACCESS'),
@@ -115,8 +136,8 @@ export default function PresidentHomeScreen() {
                 onPress: () => router.push('/(app)/services/admin'),
             },
             secondaryAction: {
-                label: t('View Providers'),
-                onPress: () => router.push('/(app)/services/admin/providers?mode=view'),
+                label: t('Provider Approvals'),
+                onPress: () => router.push('/(app)/services/admin/verification-queue'),
             },
         },
         {

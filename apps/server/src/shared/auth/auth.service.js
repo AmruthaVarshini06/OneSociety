@@ -13,6 +13,10 @@ exports.refreshAccessToken = refreshAccessToken;
 exports.logout = logout;
 exports.changePassword = changePassword;
 exports.createAccount = createAccount;
+exports.createSecondaryMember = createSecondaryMember;
+exports.listSecondaryMembers = listSecondaryMembers;
+exports.updateSecondaryMemberStatus = updateSecondaryMemberStatus;
+exports.deleteSecondaryMember = deleteSecondaryMember;
 exports.updateFcmToken = updateFcmToken;
 const crypto_1 = __importDefault(require("crypto"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
@@ -21,6 +25,19 @@ const supabase_1 = require("../../config/supabase");
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let residentSchemaEnsured = false;
+let secondaryMemberSchemaEnsured = false;
+
+async function ensureSecondaryMemberSchema() {
+    if (secondaryMemberSchemaEnsured)
+        return;
+    try {
+        await (0, supabase_1.query)(`ALTER TABLE users ADD COLUMN IF NOT EXISTS primary_resident_id UUID REFERENCES users(id) ON DELETE CASCADE`);
+        await (0, supabase_1.query)(`CREATE INDEX IF NOT EXISTS idx_users_primary_resident ON users(primary_resident_id)`);
+        secondaryMemberSchemaEnsured = true;
+    }
+    catch {
+    }
+}
 
 async function ensureResidentRegistrationSchema() {
     if (residentSchemaEnsured)
@@ -601,6 +618,10 @@ async function refreshAccessToken(refreshToken) {
     if (!user) {
         throw createHttpError(401, 'Refresh token revoked or user not found');
     }
+    const approvalStatus = String(user.approval_status || 'APPROVED').toUpperCase();
+    if (approvalStatus === 'PENDING' || approvalStatus === 'REJECTED') {
+        throw createHttpError(403, 'Account is not approved');
+    }
     const accessToken = signAccessToken({
         userId: user.id,
         role: user.role,
@@ -649,6 +670,128 @@ async function createAccount(input, societyId) {
     return {
         user: rows[0],
         initialPassword: generatedPassword,
+    };
+}
+
+function mapSecondaryMemberRow(row) {
+    const flatNumber = row.requested_flat_number || (row.block_name && row.flat_num ? `${row.block_name}-${row.flat_num}` : row.flat_num || null);
+    return {
+        id: row.id,
+        userId: row.id,
+        fullName: row.full_name,
+        username: row.username,
+        phone: row.phone || null,
+        role: row.role,
+        primaryResidentId: row.primary_resident_id,
+        societyId: row.society_id,
+        flatId: row.flat_id || null,
+        flatNumber,
+        flatCode: flatNumber,
+        isActive: Boolean(row.is_active),
+        approvalStatus: row.approval_status || 'APPROVED',
+        createdAt: row.created_at,
+    };
+}
+
+async function createSecondaryMember(primaryResidentId, societyId, input) {
+    await ensureResidentRegistrationSchema();
+    await ensureSecondaryMemberSchema();
+    const primaryRes = await (0, supabase_1.query)(`SELECT u.*, b.name AS block_name, f.number AS flat_num
+       FROM users u
+       LEFT JOIN flats f ON u.flat_id = f.id
+       LEFT JOIN blocks b ON f.block_id = b.id
+       WHERE u.id = $1 AND u.society_id = $2
+       LIMIT 1`, [primaryResidentId, societyId]);
+    const primary = primaryRes.rows[0];
+    if (!primary || primary.role !== 'resident' || primary.is_active === false) {
+        throw createHttpError(403, 'Only active primary residents can create secondary family member accounts');
+    }
+    const flatCode = normalizeFlatNumber(primary.requested_flat_number || (primary.block_name && primary.flat_num ? `${primary.block_name}-${primary.flat_num}` : primary.flat_num || ''));
+    let flatId = primary.flat_id || null;
+    if (!flatId && flatCode) {
+        flatId = await resolveOrCreateFlatId(societyId, flatCode);
+    }
+    if (!flatId || !flatCode) {
+        throw createHttpError(400, 'Primary resident account must be linked to a flat before adding family members');
+    }
+    const normalizedUsername = input.username.toLowerCase().trim();
+    const usernameConflict = await (0, supabase_1.query)('SELECT id FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1', [normalizedUsername]);
+    if (usernameConflict.rows.length > 0) {
+        throw createHttpError(409, 'This username is already taken');
+    }
+    const passwordHash = await argon2_1.default.hash(input.password);
+    const fullName = input.fullName.trim();
+    const phone = input.phone ? input.phone.trim() || null : null;
+    const insertRes = await (0, supabase_1.query)(`INSERT INTO users (
+         username, full_name, phone, password_hash, role, society_id, flat_id,
+         primary_resident_id, requested_flat_number, approval_status, must_change_password, is_active
+       ) VALUES ($1, $2, $3, $4, 'secondary_member', $5, $6, $7, $8, 'APPROVED', FALSE, TRUE)
+       RETURNING id, username, full_name, phone, role, society_id, flat_id, primary_resident_id, requested_flat_number, approval_status, is_active, created_at`, [normalizedUsername, fullName, phone, passwordHash, societyId, flatId, primaryResidentId, flatCode]);
+    const created = mapSecondaryMemberRow(insertRes.rows[0]);
+    try {
+        const auditService = require('../audit/audit.service');
+        auditService.log(primaryResidentId, societyId, 'SECONDARY_MEMBER_CREATED', created.id, 'User', {
+            username: normalizedUsername,
+            flatCode,
+        });
+    }
+    catch {
+    }
+    return {
+        message: `Secondary family member account created for ${fullName} (Flat ${flatCode})`,
+        member: created,
+    };
+}
+
+async function listSecondaryMembers(primaryResidentId, societyId) {
+    await ensureSecondaryMemberSchema();
+    const res = await (0, supabase_1.query)(`SELECT u.id, u.username, u.full_name, u.phone, u.role, u.society_id, u.flat_id,
+              u.primary_resident_id, u.requested_flat_number, u.approval_status, u.is_active, u.created_at,
+              b.name AS block_name, f.number AS flat_num
+       FROM users u
+       LEFT JOIN flats f ON u.flat_id = f.id
+       LEFT JOIN blocks b ON f.block_id = b.id
+       WHERE u.primary_resident_id = $1
+         AND u.society_id = $2
+         AND u.role = 'secondary_member'
+       ORDER BY u.created_at DESC`, [primaryResidentId, societyId]);
+    return {
+        members: res.rows.map(mapSecondaryMemberRow),
+    };
+}
+
+async function updateSecondaryMemberStatus(memberId, primaryResidentId, societyId, isActive) {
+    await ensureSecondaryMemberSchema();
+    if (!UUID_REGEX.test(String(memberId || ''))) {
+        throw createHttpError(400, 'Invalid family member ID');
+    }
+    const res = await (0, supabase_1.query)(`UPDATE users
+       SET is_active = $1
+       WHERE id = $2 AND primary_resident_id = $3 AND society_id = $4 AND role = 'secondary_member'
+       RETURNING id, username, full_name, phone, role, society_id, flat_id, primary_resident_id, requested_flat_number, approval_status, is_active, created_at`, [Boolean(isActive), memberId, primaryResidentId, societyId]);
+    if (res.rows.length === 0) {
+        throw createHttpError(404, 'Secondary family member not found');
+    }
+    return {
+        message: isActive ? 'Family member account activated' : 'Family member account deactivated',
+        member: mapSecondaryMemberRow(res.rows[0]),
+    };
+}
+
+async function deleteSecondaryMember(memberId, primaryResidentId, societyId) {
+    await ensureSecondaryMemberSchema();
+    if (!UUID_REGEX.test(String(memberId || ''))) {
+        throw createHttpError(400, 'Invalid family member ID');
+    }
+    const res = await (0, supabase_1.query)(`DELETE FROM users
+       WHERE id = $1 AND primary_resident_id = $2 AND society_id = $3 AND role = 'secondary_member'
+       RETURNING id`, [memberId, primaryResidentId, societyId]);
+    if (res.rows.length === 0) {
+        throw createHttpError(404, 'Secondary family member not found');
+    }
+    return {
+        message: 'Secondary family member removed',
+        memberId: res.rows[0].id,
     };
 }
 const pushTokenCache = new Map();

@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { authService } from './auth';
+import { useAuthStore } from '../store/auth';
 
 Notifications.setNotificationHandler({
     handleNotification: async () => ({
@@ -13,11 +14,20 @@ Notifications.setNotificationHandler({
     }),
 });
 
-export function resolveNotificationRoute(notif) {
+export function resolveNotificationRoute(notif, userRole) {
     if (!notif)
         return null;
     const t = String(notif.type || notif.data?.type || '').toUpperCase();
     const refId = notif.referenceId || notif.data?.referenceId || notif.data?.id;
+    const effectiveRole = userRole || useAuthStore.getState()?.user?.role;
+
+    if (effectiveRole === 'secondary_member') {
+        return '/(app)/home/secondary';
+    }
+
+    if (t.includes('VISITOR_FAMILY_DECISION')) {
+        return '/(app)/society-help/visitor-management';
+    }
 
     if (t.includes('RESIDENT_REGISTRATION_REQUEST')) {
         return '/(app)/society-help/admin/resident-approvals';
@@ -38,6 +48,15 @@ export function resolveNotificationRoute(notif) {
     }
     if (t.includes('EVENT')) {
         return '/(app)/society-help/events';
+    }
+    if (t.includes('VISITOR_ESCALATED_COMMITTEE')) {
+        return '/(app)/society-help/admin/visitor-monitoring';
+    }
+    if (t.includes('VISITOR_REQUEST_APPROVED') || t.includes('VISITOR_REQUEST_REJECTED') || t.includes('VISITOR_ESCALATED_GUARD')) {
+        return '/(app)/guard/visitor-requests';
+    }
+    if (t.includes('VISITOR_APPROVAL_REQUEST') || t.includes('VISITOR_ESCALATED_SECONDARY') || t.includes('VISITOR_ENTRY_CONFIRMED') || t.includes('VISITOR_EXIT_CONFIRMED') || t.includes('VISITOR_EMERGENCY_OVERRIDE')) {
+        return '/(app)/society-help/visitor-management';
     }
     if (t.includes('PASS') || t.includes('VISITOR') || t.includes('PRESENCE')) {
         return '/(app)/society-help/passes';

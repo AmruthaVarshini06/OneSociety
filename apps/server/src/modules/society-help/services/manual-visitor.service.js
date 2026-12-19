@@ -87,13 +87,13 @@ async function logManualVisitor(societyId, guardUserId, dto) {
         residentRes = await (0, supabase_1.query)(`SELECT u.id as resident_id FROM users u
        JOIN flats f ON u.flat_id = f.id
        JOIN blocks b ON f.block_id = b.id
-       WHERE u.society_id = $1 AND b.name ILIKE $2 AND f.flat_number ILIKE $3
+       WHERE u.society_id = $1 AND b.name ILIKE $2 AND f.number ILIKE $3
        LIMIT 1`, [societyId, parts[0], parts[1]]);
     }
     else {
         residentRes = await (0, supabase_1.query)(`SELECT u.id as resident_id FROM users u
        JOIN flats f ON u.flat_id = f.id
-       WHERE u.society_id = $1 AND f.flat_number ILIKE $2
+       WHERE u.society_id = $1 AND f.number ILIKE $2
        LIMIT 1`, [societyId, flatCode]);
     }
     if (residentRes.rows.length > 0) {

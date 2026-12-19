@@ -46,7 +46,7 @@ async function payDueInAppHandler(req, res) {
         const user = req.user;
         const { dueId } = req.params;
         const { amountPaise } = req.body;
-        const dueRecordRes = await (0, supabase_1.query)('SELECT amount_paise FROM maintenance_dues WHERE id = $1', [dueId]);
+        const dueRecordRes = await (0, supabase_1.query)('SELECT amount_paise FROM maintenance_dues WHERE id = $1 AND society_id = $2', [dueId, user.societyId]);
         if (dueRecordRes.rows.length === 0) {
             res.status(404).json({ error: 'Due not found.' });
             return;
@@ -67,7 +67,7 @@ async function recordOfflineDuePaymentHandler(req, res) {
         }
         const { dueId } = req.params;
         const { amountPaise, paymentMode, receiptNumber } = req.body;
-        const dueRecordRes = await (0, supabase_1.query)('SELECT amount_paise FROM maintenance_dues WHERE id = $1', [dueId]);
+        const dueRecordRes = await (0, supabase_1.query)('SELECT amount_paise FROM maintenance_dues WHERE id = $1 AND society_id = $2', [dueId, user.societyId]);
         if (dueRecordRes.rows.length === 0) {
             res.status(404).json({ error: 'Due not found.' });
             return;
@@ -175,11 +175,11 @@ async function raiseExpenseQueryHandler(req, res) {
             res.status(400).json({ error: 'question text is required.' });
             return;
         }
-        const uRes = await (0, supabase_1.query)(`SELECT f.flat_number, b.name as block_name 
+        const uRes = await (0, supabase_1.query)(`SELECT COALESCE(f.flat_number, f.number) AS flat_number, b.name as block_name 
        FROM users u
        LEFT JOIN flats f ON u.flat_id = f.id
        LEFT JOIN blocks b ON f.block_id = b.id
-       WHERE u.id = $1`, [user.userId]);
+       WHERE u.id = $1 AND u.society_id = $2`, [user.userId, user.societyId]);
         const dbUser = uRes.rows[0];
         const flatCode = dbUser?.flat_number ? `${dbUser.block_name}-${dbUser.flat_number}` : 'Resident';
         const q = await (0, maintenance_service_1.raiseExpenseQuery)(user.societyId, user.userId, {
@@ -206,7 +206,7 @@ async function replyExpenseQueryHandler(req, res) {
             res.status(400).json({ error: 'answer text is required.' });
             return;
         }
-        const q = await (0, maintenance_service_1.replyExpenseQuery)(queryId, user.userId, answer);
+        const q = await (0, maintenance_service_1.replyExpenseQuery)(queryId, user.userId, answer, user.societyId);
         res.json(q);
     }
     catch (err) {
@@ -216,11 +216,12 @@ async function replyExpenseQueryHandler(req, res) {
 async function getQueriesForEntryHandler(req, res) {
     try {
         const { ledgerEntryId } = req.params;
+        const user = req.user;
         const qRes = await (0, supabase_1.query)(`SELECT eq.*, u.full_name as resident_name, u.username as resident_username
        FROM expense_queries eq
        LEFT JOIN users u ON eq.resident_user_id = u.id
-       WHERE eq.ledger_entry_id = $1 
-       ORDER BY eq.created_at ASC`, [ledgerEntryId]);
+       WHERE eq.ledger_entry_id = $1 AND eq.society_id = $2
+       ORDER BY eq.created_at ASC`, [ledgerEntryId, user.societyId]);
         res.json(qRes.rows.map(r => ({
             _id: r.id,
             id: r.id,

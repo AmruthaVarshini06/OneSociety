@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { getCurrentlyInside, markManualVisitorExit, } from '../../../src/services/society-help';
+import { getCurrentlyInside, markManualVisitorExit, confirmVisitorExit } from '../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleNumber, formatLocaleTime } from '../../../src/i18n/index';
@@ -12,6 +12,8 @@ export default function CurrentlyInsideScreen() {
     const [refreshing, setRefreshing] = useState(false);
     const [manualVisitors, setManualVisitors] = useState([]);
     const [passesInside, setPassesInside] = useState([]);
+    const [approvedVisitorsInside, setApprovedVisitorsInside] = useState([]);
+    const [totalInsideApproved, setTotalInsideApproved] = useState(0);
     const [totalInsideManual, setTotalInsideManual] = useState(0);
     const [totalInsidePasses, setTotalInsidePasses] = useState(0);
     const [activeTab, setActiveTab] = useState('ALL');
@@ -21,6 +23,8 @@ export default function CurrentlyInsideScreen() {
             const res = await getCurrentlyInside();
             setManualVisitors(res.data.manualVisitors || []);
             setPassesInside(res.data.passesInside || []);
+            setApprovedVisitorsInside(res.data.approvedVisitorsInside || []);
+            setTotalInsideApproved(res.data.totalInsideApproved || 0);
             setTotalInsideManual(res.data.totalInsideManual || 0);
             setTotalInsidePasses(res.data.totalInsidePasses || 0);
         }
@@ -34,10 +38,15 @@ export default function CurrentlyInsideScreen() {
     useFocusEffect(useCallback(() => {
         loadData();
     }, []));
-    const handle1TapExit = async (logId, visitorName) => {
+    const handle1TapExit = async (logId, visitorName, itemType = 'MANUAL') => {
         try {
             setActionLoadingId(logId);
-            await markManualVisitorExit(logId);
+            if (itemType === 'APPROVED_VISITOR') {
+                await confirmVisitorExit(logId);
+            }
+            else {
+                await markManualVisitorExit(logId);
+            }
             Alert.alert(t('Exit Recorded'), t('{{visitorName}} marked exited successfully.', { visitorName }));
             loadData();
         }
@@ -48,7 +57,7 @@ export default function CurrentlyInsideScreen() {
             setActionLoadingId(null);
         }
     };
-    const grandTotal = totalInsideManual + totalInsidePasses;
+    const grandTotal = totalInsideApproved + totalInsideManual + totalInsidePasses;
     return (<View style={styles.container}>
       
       <View style={styles.headerCard}>
@@ -75,7 +84,7 @@ export default function CurrentlyInsideScreen() {
               {tab === 'ALL'
                 ? t('All ({{count}})', { count: formatLocaleNumber(grandTotal, i18n.language) })
                 : tab === 'MANUAL'
-                    ? t('Manual ({{count}})', { count: formatLocaleNumber(totalInsideManual, i18n.language) })
+                    ? t('Visitors ({{count}})', { count: formatLocaleNumber(totalInsideApproved + totalInsideManual, i18n.language) })
                     : t('QR Passes ({{count}})', { count: formatLocaleNumber(totalInsidePasses, i18n.language) })}
             </Text>
           </TouchableOpacity>))}
@@ -85,18 +94,57 @@ export default function CurrentlyInsideScreen() {
           <ActivityIndicator size="large" color="#1E3A8A"/>
         </View>) : (<FlatList contentContainerStyle={{ padding: 16 }} data={activeTab === 'ALL'
                 ? [
+                    ...approvedVisitorsInside.map((v) => ({ ...v, _id: v.id, itemType: 'APPROVED_VISITOR' })),
                     ...manualVisitors.map((m) => ({ ...m, itemType: 'MANUAL' })),
                     ...passesInside.map((p) => ({ ...p, itemType: 'PASS' })),
                 ]
                 : activeTab === 'MANUAL'
-                    ? manualVisitors.map((m) => ({ ...m, itemType: 'MANUAL' }))
-                    : passesInside.map((p) => ({ ...p, itemType: 'PASS' }))} keyExtractor={(item) => item._id} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
+                    ? [
+                        ...approvedVisitorsInside.map((v) => ({ ...v, _id: v.id, itemType: 'APPROVED_VISITOR' })),
+                        ...manualVisitors.map((m) => ({ ...m, itemType: 'MANUAL' })),
+                    ]
+                    : passesInside.map((p) => ({ ...p, itemType: 'PASS' }))} keyExtractor={(item) => `${item.itemType}-${item._id}`} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
                     setRefreshing(true);
                     loadData();
                 }}/>} ListEmptyComponent={<View style={styles.emptyBox}>
               <MaterialCommunityIcons name="check-circle-outline" size={48} color="#94A3B8"/>
               <Text style={styles.emptyText}>{t('No visitors or passes currently inside')}</Text>
             </View>} renderItem={({ item }) => {
+                if (item.itemType === 'APPROVED_VISITOR') {
+                    const v = item;
+                    const isExiting = actionLoadingId === v.id;
+                    return (<View style={styles.card}>
+                  <View style={styles.cardHeader}>
+                    <View style={[styles.iconCircle, { backgroundColor: '#CCFBF1' }]}>
+                      <MaterialCommunityIcons name="account-check" size={22} color="#0F766E"/>
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 10 }}>
+                      <Text style={styles.cardName}>{v.visitorName}</Text>
+                      <Text style={styles.cardSubtitle}>
+                        {v.purpose} • {v.requestCode}
+                      </Text>
+                    </View>
+                    <View style={styles.flatPill}>
+                      <Text style={styles.flatPillText}>{t('Flat {{flatCode}}', { flatCode: v.flatCode })}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.cardBody}>
+                    <Text style={styles.timeText}>
+                      {t('In')}: {formatLocaleTime(v.entryConfirmedAt, { hour: '2-digit', minute: '2-digit' }, i18n.language)} •{' '}
+                      {formatLocaleNumber(v.peopleCount || 1, i18n.language)} {(v.peopleCount || 1) > 1 ? t('Persons') : t('Person')}
+                    </Text>
+                    {v.decisionByName ? (<Text style={styles.timeText}>{t('Approved by: {{name}}', { name: v.decisionByName })}</Text>) : null}
+                  </View>
+
+                  <TouchableOpacity style={styles.exitBtn} onPress={() => handle1TapExit(v.id, v.visitorName, 'APPROVED_VISITOR')} disabled={isExiting}>
+                    {isExiting ? (<ActivityIndicator size="small" color="#FFFFFF"/>) : (<>
+                        <MaterialCommunityIcons name="logout" size={16} color="#FFFFFF"/>
+                        <Text style={styles.exitBtnText}>{t('1-Tap Mark Exit')}</Text>
+                      </>)}
+                  </TouchableOpacity>
+                </View>);
+                }
                 if (item.itemType === 'MANUAL') {
                     const m = item;
                     const isExiting = actionLoadingId === m._id;

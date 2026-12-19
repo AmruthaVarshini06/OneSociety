@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FcmTokenSchema = exports.RefreshSchema = exports.RejectResidentSchema = exports.ResidentRequestsQuerySchema = exports.RegisterPresidentSchema = exports.RegisterResidentSchema = exports.CreateAccountSchema = exports.ChangePasswordSchema = exports.DemoAccountsSchema = exports.LoginSchema = void 0;
+exports.FcmTokenSchema = exports.RefreshSchema = exports.UpdateSecondaryMemberStatusSchema = exports.CreateSecondaryMemberSchema = exports.RejectResidentSchema = exports.ResidentRequestsQuerySchema = exports.RegisterPresidentSchema = exports.RegisterResidentSchema = exports.CreateAccountSchema = exports.ChangePasswordSchema = exports.DemoAccountsSchema = exports.LoginSchema = void 0;
 const zod_1 = require("zod");
 const roles_1 = require("./roles");
 
@@ -87,4 +87,27 @@ exports.RefreshSchema = zod_1.z.object({
 
 exports.FcmTokenSchema = zod_1.z.object({
     fcmToken: zod_1.z.string(),
+});
+
+exports.CreateSecondaryMemberSchema = zod_1.z.object({
+    fullName: zod_1.z.string().trim().min(2, 'Full name must be at least 2 characters').max(120, 'Full name is too long'),
+    username: zod_1.z.string().trim().min(3, 'Username must be at least 3 characters').max(50, 'Username is too long')
+        .regex(USERNAME_REGEX, 'Username may only contain letters, numbers, dots, underscores, and hyphens'),
+    password: zod_1.z.string().min(8, 'Password must be at least 8 characters').max(128)
+        .refine((v) => PASSWORD_UPPER_REGEX.test(v), 'Password must include at least one uppercase letter')
+        .refine((v) => PASSWORD_LOWER_REGEX.test(v), 'Password must include at least one lowercase letter')
+        .refine((v) => PASSWORD_DIGIT_REGEX.test(v), 'Password must include at least one number')
+        .refine((v) => PASSWORD_SPECIAL_REGEX.test(v), 'Password must include at least one special character'),
+    confirmPassword: zod_1.z.string().optional(),
+    phone: zod_1.z.string().trim().transform((v) => v.replace(/[\s()-]/g, ''))
+        .refine((v) => !v || PHONE_REGEX.test(v), 'Please enter a valid phone number (10 to 15 digits)')
+        .optional()
+        .or(zod_1.z.literal('')),
+}).refine((data) => data.confirmPassword === undefined || data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+});
+
+exports.UpdateSecondaryMemberStatusSchema = zod_1.z.object({
+    isActive: zod_1.z.boolean(),
 });

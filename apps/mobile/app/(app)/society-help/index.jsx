@@ -36,9 +36,31 @@ export default function SocietyHelpIndexScreen() {
 
     const services = [
         {
+            title: t('Visitor Management'),
+            category: t('APPROVALS & HISTORY'),
+            desc: t('Approve or reject gate visitors with live photo, track currently inside visitors, and search history.'),
+            icon: 'shield-account-outline',
+            accent: '#0F766E',
+            iconBg: '#CCFBF1',
+            cta: t('Open Visitor Management'),
+            route: '/(app)/society-help/visitor-management',
+        },
+        ...(user?.role === 'resident'
+            ? [{
+                title: t('Family Members'),
+                category: t('SECONDARY APPROVERS'),
+                desc: t('Add secondary family member accounts with independent login for automatic 2-minute escalation.'),
+                icon: 'account-multiple-plus-outline',
+                accent: '#4338CA',
+                iconBg: '#EEF2FF',
+                cta: t('Manage Family Members'),
+                route: '/(app)/society-help/family-members',
+            }]
+            : []),
+        {
             title: t('Visitor Passes & QR'),
             category: t('GATE ACCESS'),
-            desc: t('Create visitor passes with links and track visitor entry/exit times.'),
+            desc: t('Create pre-approved guest QR passes with date & time windows and track visitor entry/exit times.'),
             icon: 'qrcode-scan',
             accent: '#1D4ED8',
             iconBg: '#EFF6FF',
@@ -198,6 +220,17 @@ export default function SocietyHelpIndexScreen() {
                                 <MaterialCommunityIcons name="comment-question-outline" size={18} color="#1E3A8A" />
                                 <Text style={styles.presBtnText}>
                                     {t('society_help.resident_queries', 'Resident Queries')}
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.presBtn}
+                                activeOpacity={0.85}
+                                onPress={() => router.push('/(app)/society-help/admin/visitor-monitoring')}
+                            >
+                                <MaterialCommunityIcons name="shield-alert-outline" size={18} color="#1E3A8A" />
+                                <Text style={styles.presBtnText}>
+                                    {t('Escalated Visitors & Gate Log')}
                                 </Text>
                             </TouchableOpacity>
                         </View>

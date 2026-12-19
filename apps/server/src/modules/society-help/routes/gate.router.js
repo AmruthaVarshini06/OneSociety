@@ -24,4 +24,12 @@ router.get('/inside', (0, requireRole_1.requireRole)('guard', 'president'), gate
 router.get('/handover', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.getHandoversHandler);
 router.post('/handover', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.recordHandoverHandler);
 router.post('/handover/:handoverId/read', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.markHandoverReadHandler);
+router.post('/visitor-requests', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.createVisitorApprovalRequestHandler);
+router.get('/visitor-requests', (0, requireRole_1.requireRole)('guard', 'resident', 'secondary_member', 'president'), gate_controller_1.listVisitorRequestsHandler);
+router.get('/visitor-requests/:requestId', (0, requireRole_1.requireRole)('guard', 'resident', 'secondary_member', 'president'), gate_controller_1.getVisitorRequestDetailHandler);
+router.post('/visitor-requests/:requestId/approve', (0, requireRole_1.requireRole)('resident', 'secondary_member', 'president'), gate_controller_1.approveVisitorRequestHandler);
+router.post('/visitor-requests/:requestId/reject', (0, requireRole_1.requireRole)('resident', 'secondary_member', 'president'), gate_controller_1.rejectVisitorRequestHandler);
+router.post('/visitor-requests/:requestId/entry', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.confirmVisitorEntryHandler);
+router.post('/visitor-requests/:requestId/exit', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.confirmVisitorExitHandler);
+router.post('/visitor-requests/:requestId/override', (0, requireRole_1.requireRole)('guard', 'president'), gate_controller_1.emergencyOverrideVisitorHandler);
 exports.default = router;

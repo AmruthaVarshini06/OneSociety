@@ -55,4 +55,20 @@ export const authService = {
     updateFcmToken: async (fcmToken) => {
         await apiClient.post('/api/v1/auth/fcm-token', { fcmToken });
     },
+    getSecondaryMembers: async () => {
+        const response = await apiClient.get('/api/v1/auth/secondary-members');
+        return response.data;
+    },
+    createSecondaryMember: async (payload) => {
+        const response = await apiClient.post('/api/v1/auth/secondary-members', payload);
+        return response.data;
+    },
+    updateSecondaryMemberStatus: async (memberId, isActive) => {
+        const response = await apiClient.patch(`/api/v1/auth/secondary-members/${memberId}/status`, { isActive });
+        return response.data;
+    },
+    deleteSecondaryMember: async (memberId) => {
+        const response = await apiClient.delete(`/api/v1/auth/secondary-members/${memberId}`);
+        return response.data;
+    },
 };

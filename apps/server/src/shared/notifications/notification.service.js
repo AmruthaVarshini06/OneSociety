@@ -119,6 +119,9 @@ async function getUserNotifications(userId, options) {
     if (['provider_external', 'maid_external', 'tutor_external'].includes(userRole)) {
         filterSql += ` AND type NOT LIKE 'RENTAL_%' AND type NOT LIKE 'ISSUE_%'`;
     }
+    if (userRole === 'secondary_member') {
+        filterSql += ` AND type LIKE 'VISITOR_%'`;
+    }
     let queryText = `SELECT * FROM notifications WHERE ${filterSql}`;
     const queryParams = [...baseParams];
     if (options?.isRead !== undefined) {

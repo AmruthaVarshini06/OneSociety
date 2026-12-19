@@ -19,8 +19,79 @@ const supabase_1 = require("../../../config/supabase");
 const audit_service_1 = require("../../../shared/audit/audit.service");
 
 const RESIDENT_QR_PREFIX = 'RQR1.';
+const VISITOR_QR_PREFIX = 'VQR1.';
 const DEFAULT_RESIDENT_QR_TTL_SECONDS = 300;
 const MAX_RESIDENT_QR_TTL_SECONDS = 900;
+let visitorQrSchemaEnsured = false;
+
+async function ensureVisitorQrPassSchema() {
+    if (visitorQrSchemaEnsured)
+        return;
+    try {
+        await (0, supabase_1.query)(`ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS created_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL`);
+        await (0, supabase_1.query)(`ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS visit_date DATE`);
+        await (0, supabase_1.query)(`ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS entry_time_start VARCHAR(20)`);
+        await (0, supabase_1.query)(`ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS exit_time_end VARCHAR(20)`);
+        await (0, supabase_1.query)(`ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS single_use BOOLEAN DEFAULT TRUE`);
+        await (0, supabase_1.query)(`ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS qr_signature TEXT`);
+        visitorQrSchemaEnsured = true;
+    }
+    catch {
+    }
+}
+
+function computeVisitorPassSignature(passCode, societyId, flatCode, validFromIso, validUntilIso) {
+    return computeHmacSignature(
+        toBase64Url(JSON.stringify({
+            v: 1,
+            typ: 'VQR',
+            code: String(passCode),
+            sid: String(societyId),
+            flat: String(flatCode || ''),
+            vf: validFromIso ? new Date(validFromIso).toISOString() : '',
+            vu: validUntilIso ? new Date(validUntilIso).toISOString() : '',
+        }))
+    );
+}
+
+function buildVisitorQrPayload(passCode, societyId, flatCode, validFromIso, validUntilIso) {
+    const encoded = toBase64Url(JSON.stringify({
+        v: 1,
+        typ: 'VQR',
+        code: String(passCode),
+        sid: String(societyId),
+        flat: String(flatCode || ''),
+        vf: validFromIso ? new Date(validFromIso).toISOString() : '',
+        vu: validUntilIso ? new Date(validUntilIso).toISOString() : '',
+    }));
+    const sig = computeHmacSignature(encoded);
+    return `${VISITOR_QR_PREFIX}${encoded}.${sig}`;
+}
+
+function parseSignedVisitorToken(token) {
+    if (typeof token !== 'string' || !token.startsWith(VISITOR_QR_PREFIX))
+        return null;
+    const body = token.slice(VISITOR_QR_PREFIX.length);
+    const parts = body.split('.');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) {
+        return { ok: false, reason: 'Malformed visitor QR token structure.' };
+    }
+    const [encodedPayload, providedSig] = parts;
+    const expectedSig = computeHmacSignature(encodedPayload);
+    if (!constantTimeEqualStrings(providedSig, expectedSig)) {
+        return { ok: false, reason: 'Visitor QR signature verification failed.' };
+    }
+    try {
+        const claims = JSON.parse(fromBase64Url(encodedPayload));
+        if (!claims || claims.v !== 1 || claims.typ !== 'VQR' || !claims.code || !claims.sid) {
+            return { ok: false, reason: 'Invalid visitor QR claims.' };
+        }
+        return { ok: true, claims };
+    }
+    catch {
+        return { ok: false, reason: 'Corrupted visitor QR payload.' };
+    }
+}
 
 class GuardPassCreationForbiddenError extends Error {
     constructor(message = 'Security guards are not allowed to create visitor passes. Only residents can issue passes.') {
@@ -206,6 +277,14 @@ function mapPass(row) {
         validUntil: row.valid_until,
         status: row.status,
         serviceCategory: row.service_category,
+        createdByUserId: row.created_by_user_id || null,
+        visitDate: row.visit_date || null,
+        entryTimeStart: row.entry_time_start || null,
+        exitTimeEnd: row.exit_time_end || null,
+        singleUse: row.single_use !== undefined && row.single_use !== null ? Boolean(row.single_use) : true,
+        qrPayload: row.pass_type === 'VISITOR'
+            ? buildVisitorQrPayload(row.pass_code, row.society_id, row.flat_code, row.valid_from, row.valid_until)
+            : row.pass_code,
         createdAt: row.created_at,
     };
 }
@@ -358,17 +437,55 @@ async function createVisitorPass(societyId, requesterUser, flatCode, dto) {
     if (requesterUser.role === 'guard') {
         throw new GuardPassCreationForbiddenError();
     }
+    await ensureVisitorQrPassSchema();
     const passCode = await generatePassCode(societyId);
     const userRes = await (0, supabase_1.query)('SELECT username, full_name FROM users WHERE id = $1', [requesterUser.userId]);
     const resident = userRes.rows[0];
     const ownerName = resident?.full_name || resident?.username || 'Resident';
-    const validFromIso = new Date(dto.validFrom).toISOString();
-    const validUntilIso = new Date(dto.validUntil).toISOString();
+
+    let validFromDate;
+    let validUntilDate;
+    if (dto.visitDate && dto.entryTime && dto.exitTime) {
+        const cleanDate = String(dto.visitDate).trim();
+        const cleanStart = String(dto.entryTime).trim();
+        const cleanEnd = String(dto.exitTime).trim();
+        validFromDate = dto.validFrom ? new Date(dto.validFrom) : new Date(`${cleanDate}T${cleanStart}:00`);
+        validUntilDate = dto.validUntil ? new Date(dto.validUntil) : new Date(`${cleanDate}T${cleanEnd}:00`);
+    }
+    else {
+        validFromDate = dto.validFrom ? new Date(dto.validFrom) : new Date();
+        validUntilDate = dto.validUntil ? new Date(dto.validUntil) : new Date(Date.now() + 24 * 60 * 60 * 1000);
+    }
+    if (Number.isNaN(validFromDate.getTime()) || Number.isNaN(validUntilDate.getTime())) {
+        const err = new Error('Invalid visit date or time window.');
+        err.statusCode = 400;
+        throw err;
+    }
+    if (validUntilDate.getTime() <= validFromDate.getTime()) {
+        const err = new Error('Permitted exit time must be later than entry time.');
+        err.statusCode = 400;
+        throw err;
+    }
+    if (validUntilDate.getTime() <= Date.now()) {
+        const err = new Error('Selected visit window has already passed.');
+        err.statusCode = 400;
+        throw err;
+    }
+
+    const validFromIso = validFromDate.toISOString();
+    const validUntilIso = validUntilDate.toISOString();
+    const singleUse = dto.singleUse !== undefined ? Boolean(dto.singleUse) : true;
+    const qrSignature = computeVisitorPassSignature(passCode, societyId, flatCode, validFromIso, validUntilIso);
+    const visitDate = dto.visitDate ? String(dto.visitDate).trim() : validFromIso.slice(0, 10);
+    const entryTimeStart = dto.entryTime ? String(dto.entryTime).trim() : null;
+    const exitTimeEnd = dto.exitTime ? String(dto.exitTime).trim() : null;
+
     const res = await (0, supabase_1.query)(`INSERT INTO qr_passes (
       society_id, pass_type, pass_code, owner_name, flat_code,
       visitor_name, visitor_phone, purpose, expected_people,
-      valid_from, valid_until, status
-    ) VALUES ($1, 'VISITOR', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ACTIVE')
+      valid_from, valid_until, status,
+      created_by_user_id, visit_date, entry_time_start, exit_time_end, single_use, qr_signature
+    ) VALUES ($1, 'VISITOR', $2, $3, $4, $5, $6, $7, $8, $9, $10, 'ACTIVE', $11, $12, $13, $14, $15, $16)
     RETURNING *`, [
         societyId,
         passCode,
@@ -380,12 +497,22 @@ async function createVisitorPass(societyId, requesterUser, flatCode, dto) {
         dto.expectedPeople || 1,
         validFromIso,
         validUntilIso,
+        requesterUser.userId,
+        visitDate,
+        entryTimeStart,
+        exitTimeEnd,
+        singleUse,
+        qrSignature,
     ]);
     const pass = mapPass(res.rows[0]);
     (0, audit_service_1.log)(requesterUser.userId, societyId, 'VISITOR_PASS_CREATED', pass._id, 'QrPass', {
         passCode,
         visitorName: dto.visitorName,
         flatCode,
+        visitDate,
+        entryTimeStart,
+        exitTimeEnd,
+        singleUse,
     });
     return pass;
 }
@@ -563,10 +690,42 @@ async function scanPassByGuard(rawInput, guardUserId, societyId) {
         return verifySignedResidentQr(signedToken, guardUserId, societyId, cleanInput);
     }
 
-    const res = await (0, supabase_1.query)(`SELECT * FROM qr_passes WHERE UPPER(pass_code) = UPPER($1) AND society_id = $2 LIMIT 1`, [cleanInput, societyId]);
+    let lookupCode = cleanInput;
+    const signedVisitorToken = parseSignedVisitorToken(cleanInput);
+    if (signedVisitorToken) {
+        if (!signedVisitorToken.ok) {
+            const alertLogged = await recordGateScanAlert(societyId, guardUserId, {
+                passCode: cleanInput.slice(0, 36),
+                passType: 'VISITOR',
+                direction: 'DENIED_TAMPERED',
+                label: 'Tampered Visitor QR',
+            });
+            throw new GateVerificationError(signedVisitorToken.reason || 'Tampered visitor QR code. Entry denied.', {
+                statusCode: 400,
+                verificationStatus: 'TAMPERED',
+                alertLogged,
+            });
+        }
+        if (String(signedVisitorToken.claims.sid) !== String(societyId)) {
+            const alertLogged = await recordGateScanAlert(societyId, guardUserId, {
+                passCode: signedVisitorToken.claims.code,
+                passType: 'VISITOR',
+                direction: 'DENIED_UNKNOWN',
+                label: 'Foreign Society Visitor QR',
+            });
+            throw new GateVerificationError('Visitor QR pass does not belong to this society.', {
+                statusCode: 404,
+                verificationStatus: 'UNKNOWN',
+                alertLogged,
+            });
+        }
+        lookupCode = signedVisitorToken.claims.code;
+    }
+
+    const res = await (0, supabase_1.query)(`SELECT * FROM qr_passes WHERE UPPER(pass_code) = UPPER($1) AND society_id = $2 LIMIT 1`, [lookupCode, societyId]);
     if (res.rows.length === 0) {
         const alertLogged = await recordGateScanAlert(societyId, guardUserId, {
-            passCode: cleanInput.slice(0, 48),
+            passCode: lookupCode.slice(0, 48),
             passType: 'UNKNOWN',
             direction: 'DENIED_UNKNOWN',
             label: 'Unknown Pass Code',
@@ -577,8 +736,30 @@ async function scanPassByGuard(rawInput, guardUserId, societyId) {
             alertLogged,
         });
     }
-    const pass = mapPass(res.rows[0]);
+    const rawRow = res.rows[0];
+    const pass = mapPass(rawRow);
+    if (pass.passType === 'VISITOR' && rawRow.qr_signature) {
+        const expectedSig = computeVisitorPassSignature(rawRow.pass_code, rawRow.society_id, rawRow.flat_code, rawRow.valid_from, rawRow.valid_until);
+        if (!constantTimeEqualStrings(rawRow.qr_signature, expectedSig)) {
+            const alertLogged = await recordGateScanAlert(societyId, guardUserId, {
+                passId: pass.id,
+                passCode: pass.passCode,
+                passType: pass.passType,
+                direction: 'DENIED_TAMPERED',
+                flatCode: pass.flatCode,
+                label: pass.visitorName || pass.ownerName,
+            });
+            throw new GateVerificationError('QR pass authenticity check failed. Entry denied.', {
+                statusCode: 400,
+                verificationStatus: 'TAMPERED',
+                pass,
+                alertLogged,
+            });
+        }
+    }
+
     const now = new Date();
+    const isNotYetValid = pass.validFrom && new Date(pass.validFrom) > now;
     const isExpired = (pass.validUntil && new Date(pass.validUntil) < now) || pass.status === 'EXPIRED';
     const isRevoked = pass.status === 'REVOKED';
     if (isRevoked) {
@@ -597,7 +778,7 @@ async function scanPassByGuard(rawInput, guardUserId, societyId) {
             alertLogged,
         });
     }
-    if (pass.status === 'USED') {
+    if (pass.status === 'USED' && (!pass.peopleCurrentlyInside || pass.peopleCurrentlyInside <= 0)) {
         const alertLogged = await recordGateScanAlert(societyId, guardUserId, {
             passId: pass.id,
             passCode: pass.passCode,
@@ -609,6 +790,22 @@ async function scanPassByGuard(rawInput, guardUserId, societyId) {
         throw new GateVerificationError('This QR pass has already been used and cannot be reused.', {
             statusCode: 409,
             verificationStatus: 'REUSED',
+            pass,
+            alertLogged,
+        });
+    }
+    if (isNotYetValid && (!pass.peopleCurrentlyInside || pass.peopleCurrentlyInside <= 0)) {
+        const alertLogged = await recordGateScanAlert(societyId, guardUserId, {
+            passId: pass.id,
+            passCode: pass.passCode,
+            passType: pass.passType,
+            direction: 'DENIED_NOT_YET_VALID',
+            flatCode: pass.flatCode,
+            label: pass.visitorName || pass.ownerName,
+        });
+        throw new GateVerificationError(`This guest pass is not valid until ${new Date(pass.validFrom).toLocaleString()}. Entry denied.`, {
+            statusCode: 403,
+            verificationStatus: 'NOT_YET_VALID',
             pass,
             alertLogged,
         });
@@ -633,9 +830,10 @@ async function scanPassByGuard(rawInput, guardUserId, societyId) {
     return {
         valid: true,
         verificationStatus: isExpired ? 'EXPIRED_EXIT_ONLY' : 'VALID',
-        isSingleUse: false,
+        isSingleUse: pass.passType === 'VISITOR' ? Boolean(pass.singleUse) : false,
         pass,
         isExpired,
+        isNotYetValid: false,
         isRevoked,
         isReused: false,
         isNobodyAtHome: false,
@@ -767,11 +965,43 @@ async function confirmPassScan(passId, guardUserId, societyId, direction, count,
     }
 
     const now = new Date();
+    if (direction === 'ENTRY' && pass.validFrom && new Date(pass.validFrom) > now) {
+        const alertLogged = await recordGateScanAlert(societyId, guardUserId, {
+            passId: pass.id,
+            passCode: pass.passCode,
+            passType: pass.passType,
+            direction: 'DENIED_NOT_YET_VALID',
+            flatCode: pass.flatCode,
+            label: pass.visitorName || pass.ownerName,
+        });
+        throw new GateVerificationError('This pass is not active yet for the scheduled date and time window.', {
+            statusCode: 403,
+            verificationStatus: 'NOT_YET_VALID',
+            pass,
+            alertLogged,
+        });
+    }
     if (pass.validUntil && new Date(pass.validUntil) < now && direction === 'ENTRY') {
         throw new GateVerificationError('This pass has expired. Entry cannot be confirmed.', {
             statusCode: 401,
             verificationStatus: 'EXPIRED',
             pass,
+        });
+    }
+    if (pass.passType === 'VISITOR' && direction === 'ENTRY' && pass.singleUse !== false && (pass.status === 'USED' || pass.peopleEnteredTotal > 0)) {
+        const alertLogged = await recordGateScanAlert(societyId, guardUserId, {
+            passId: pass.id,
+            passCode: pass.passCode,
+            passType: pass.passType,
+            direction: 'DENIED_REUSED',
+            flatCode: pass.flatCode,
+            label: pass.visitorName || pass.ownerName,
+        });
+        throw new GateVerificationError('This single-use guest pass has already been used.', {
+            statusCode: 409,
+            verificationStatus: 'REUSED',
+            pass,
+            alertLogged,
         });
     }
     if (direction === 'EXIT' && count > pass.peopleCurrentlyInside) {
@@ -784,17 +1014,29 @@ async function confirmPassScan(passId, guardUserId, societyId, direction, count,
     let newInside = pass.peopleCurrentlyInside;
     let newEntered = pass.peopleEnteredTotal;
     let newExited = pass.peopleExitedTotal;
+    let nextStatus = pass.status;
     if (direction === 'ENTRY') {
         newEntered += count;
         newInside += count;
+        if (pass.passType === 'VISITOR' && pass.singleUse !== false) {
+            nextStatus = 'USED';
+        }
     }
     else {
         newExited += count;
         newInside = Math.max(0, newInside - count);
     }
-    await (0, supabase_1.query)(`UPDATE qr_passes 
-     SET people_currently_inside = $1, people_entered_total = $2, people_exited_total = $3
-     WHERE id = $4`, [newInside, newEntered, newExited, passId]);
+    const updateRes = await (0, supabase_1.query)(`UPDATE qr_passes 
+     SET people_currently_inside = $1, people_entered_total = $2, people_exited_total = $3, status = $4
+     WHERE id = $5 ${pass.passType === 'VISITOR' && direction === 'ENTRY' && pass.singleUse !== false ? "AND status = 'ACTIVE'" : ''}
+     RETURNING *`, [newInside, newEntered, newExited, nextStatus, passId]);
+    if (updateRes.rows.length === 0) {
+        throw new GateVerificationError('This single-use guest pass has already been used.', {
+            statusCode: 409,
+            verificationStatus: 'REUSED',
+            pass,
+        });
+    }
     const guardName = await resolveGuardName(guardUserId);
     const eventRes = await (0, supabase_1.query)(`INSERT INTO gate_events (
       society_id, pass_id, pass_code, pass_type, direction, count, guard_name, flat_code, owner_name, scanned_at
@@ -811,12 +1053,58 @@ async function confirmPassScan(passId, guardUserId, societyId, direction, count,
         pass.visitorName || pass.ownerName,
     ]);
     const event = mapGateEvent(eventRes.rows[0]);
+    // Sync pre-approved visitor QR pass entry/exit into visitor_requests history
+    if (pass.passType === 'VISITOR') {
+        try {
+            const visitorApproval = require('./visitor-approval.service');
+            await visitorApproval.ensureVisitorManagementSchema();
+            if (direction === 'ENTRY') {
+                const reqCode = `QR-${pass.passCode}`;
+                await (0, supabase_1.query)(`INSERT INTO visitor_requests (
+                     request_code, society_id, flat_code, visitor_name, visitor_phone, purpose,
+                     visitor_photo_url, people_count, guard_id, guard_name,
+                     primary_resident_id, primary_resident_name,
+                     status, escalation_stage, decision_by_user_id, decision_by_name, decision_by_role,
+                     decision_at, entry_confirmed_at, entry_confirmed_by_guard_id, qr_pass_id
+                   ) VALUES (
+                     $1, $2, $3, $4, $5, $6,
+                     '/proofs/qr-pass-verified.png', $7, $8, $9,
+                     $10, $11,
+                     'CURRENTLY_INSIDE', 'RESOLVED', $10, $11, 'resident',
+                     $12, NOW(), $8, $13
+                   )
+                   ON CONFLICT (request_code) DO UPDATE
+                     SET status = 'CURRENTLY_INSIDE', entry_confirmed_at = NOW(), updated_at = NOW()`, [
+                    reqCode,
+                    societyId,
+                    pass.flatCode || 'Common',
+                    pass.visitorName || pass.ownerName,
+                    pass.visitorPhone || 'N/A',
+                    pass.purpose || 'Pre-Approved QR Guest',
+                    count,
+                    guardUserId,
+                    guardName,
+                    pass.createdByUserId || null,
+                    pass.ownerName,
+                    pass.createdAt || new Date().toISOString(),
+                    pass.id,
+                ]);
+            }
+            else if (direction === 'EXIT' && newInside === 0) {
+                await (0, supabase_1.query)(`UPDATE visitor_requests
+                   SET status = 'EXITED', exit_confirmed_at = NOW(), exit_confirmed_by_guard_id = $1, updated_at = NOW()
+                   WHERE qr_pass_id = $2 AND society_id = $3 AND status = 'CURRENTLY_INSIDE'`, [guardUserId, pass.id, societyId]);
+            }
+        }
+        catch {
+        }
+    }
     const summary = `${newEntered} entered, ${newExited} exited, ${newInside} inside`;
     return {
         admitted: direction === 'ENTRY',
         verificationStatus: direction === 'ENTRY' ? 'ADMITTED' : 'EXITED',
         gateEvent: event,
-        pass: { ...pass, peopleCurrentlyInside: newInside, peopleEnteredTotal: newEntered, peopleExitedTotal: newExited },
+        pass: { ...pass, status: nextStatus, peopleCurrentlyInside: newInside, peopleEnteredTotal: newEntered, peopleExitedTotal: newExited },
         summary,
     };
 }
@@ -860,6 +1148,12 @@ async function getLiveGateDashboard(societyId) {
         else {
             visitorsInside += m.people_count;
         }
+    }
+    try {
+        const vrInsideRes = await (0, supabase_1.query)(`SELECT COALESCE(SUM(people_count), 0) AS count FROM visitor_requests WHERE society_id = $1 AND status = 'CURRENTLY_INSIDE' AND qr_pass_id IS NULL`, [societyId]);
+        visitorsInside += parseInt(vrInsideRes.rows[0]?.count || '0', 10);
+    }
+    catch {
     }
     const totalPeopleInside = residentsInside + visitorsInside + providersInside + deliveryInside;
     const recentEventsRes = await (0, supabase_1.query)(`SELECT * FROM gate_events WHERE society_id = $1 AND direction IN ('ENTRY', 'EXIT') ORDER BY scanned_at DESC LIMIT 50`, [societyId]);

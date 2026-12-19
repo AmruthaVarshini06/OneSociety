@@ -13,6 +13,8 @@ export function ModuleHeader({ title, subtitle, showBack = true, onBack, rightAc
         switch (role) {
             case 'resident':
                 return '/(app)/home/resident';
+            case 'secondary_member':
+                return '/(app)/home/secondary';
             case 'president':
                 return '/(app)/home/president';
             case 'guard':

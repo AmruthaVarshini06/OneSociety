@@ -10,3 +10,5 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+apps/mobile/.expo-web-check/
+apps/server/public/proofs/visitors/*

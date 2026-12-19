@@ -73,6 +73,9 @@ function getNotifMeta(notif) {
     if (type.includes('RENTAL') || type.includes('BOOKING') || type.includes('EXTENSION') || text.includes('rental')) {
         return { category: 'RENTALS', icon: 'swap-horizontal-circle-outline', color: '#16A34A', bg: '#DCFCE7', cta: 'View Rental' };
     }
+    if (type.includes('VISITOR_')) {
+        return { category: 'SECURITY', icon: 'shield-account-outline', color: '#0F766E', bg: '#CCFBF1', cta: 'Open Visitor Module' };
+    }
     if (type.includes('SHIFT_HANDOVER') || type.includes('HANDOVER') || type.includes('EMERGENCY') || title.includes('shift handover')) {
         return { category: 'SECURITY', icon: 'shield-account-outline', color: '#1E3A8A', bg: '#DBEAFE', cta: 'View Handover' };
     }
@@ -87,6 +90,16 @@ export default function NotificationsScreen() {
     const router = useRouter();
     const queryClient = useQueryClient();
     const user = useAuthStore((s) => s.user);
+    const isSecondaryMember = user?.role === 'secondary_member';
+    const availableCategories = useMemo(
+        () => (isSecondaryMember
+            ? [
+                { key: 'ALL', label: 'All Topics' },
+                { key: 'SECURITY', label: 'Visitor & Gate' },
+            ]
+            : CATEGORY_FILTERS),
+        [isSecondaryMember]
+    );
     const [filterUnreadOnly, setFilterUnreadOnly] = useState(false);
     const [activeCategory, setActiveCategory] = useState('ALL');
 
@@ -144,7 +157,7 @@ export default function NotificationsScreen() {
         if (!notif.isRead && notifId) {
             markReadMutation.mutate(notifId);
         }
-        const route = resolveNotificationRoute(notif);
+        const route = resolveNotificationRoute(notif, user?.role);
         if (route) {
             router.push(route);
         }
@@ -172,7 +185,9 @@ export default function NotificationsScreen() {
                 <View style={{ flex: 1 }}>
                   <Text variant="headlineSmall" style={styles.heroTitle}>{t('Notifications')}</Text>
                   <Text style={styles.heroSub}>
-                    {t('Updates on maintenance dues, complaints, rentals, and group orders')}
+                    {isSecondaryMember
+                        ? t('Real-time updates on family visitor requests and approvals')
+                        : t('Updates on maintenance dues, complaints, rentals, and group orders')}
                   </Text>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -225,7 +240,7 @@ export default function NotificationsScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.catRow}
               >
-                {CATEGORY_FILTERS.map((cat) => {
+                {availableCategories.map((cat) => {
                     const active = activeCategory === cat.key;
                     return (
                       <TouchableOpacity

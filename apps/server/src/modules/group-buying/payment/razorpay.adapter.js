@@ -8,7 +8,13 @@ exports.verifyRazorpaySignature = verifyRazorpaySignature;
 const razorpay_1 = __importDefault(require("razorpay"));
 const crypto_1 = __importDefault(require("crypto"));
 function isMockMode() {
-    return !process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET;
+    if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+        return false;
+    }
+    if (process.env.NODE_ENV === 'production') {
+        throw new Error('Server misconfiguration: RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are required in production');
+    }
+    return true;
 }
 function getRazorpayClient() {
     const keyId = process.env.RAZORPAY_KEY_ID;
@@ -38,5 +44,8 @@ function verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, signature) 
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
     const body = `${razorpayOrderId}|${razorpayPaymentId}`;
     const expected = crypto_1.default.createHmac('sha256', keySecret).update(body).digest('hex');
-    return expected === signature;
+    if (typeof signature !== 'string' || expected.length !== signature.length) {
+        return false;
+    }
+    return crypto_1.default.timingSafeEqual(Buffer.from(expected, 'utf8'), Buffer.from(signature, 'utf8'));
 }

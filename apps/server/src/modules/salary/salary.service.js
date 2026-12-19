@@ -14,7 +14,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 async function recordWatchmanSalaryPayment(societyId, presidentUserId, guardUserId, dto) {
     const isUuid = typeof guardUserId === 'string' && UUID_REGEX.test(guardUserId);
     let guardRes = isUuid
-        ? await (0, supabase_1.query)('SELECT username, full_name FROM users WHERE id = $1', [guardUserId])
+        ? await (0, supabase_1.query)('SELECT username, full_name FROM users WHERE id = $1 AND society_id = $2', [guardUserId, societyId])
         : { rows: [] };
     if (guardRes.rows.length === 0) {
         guardRes = await (0, supabase_1.query)("SELECT username, full_name FROM users WHERE society_id = $1 AND role = 'guard' LIMIT 1", [societyId]);

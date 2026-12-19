@@ -32,6 +32,7 @@ export default function GuardLayout() {
       <Stack.Screen name="gate-dashboard" options={{ title: t('Gate Security Live') }}/>
       <Stack.Screen name="scan" options={{ title: t('Scan Pass / Verify') }}/>
       <Stack.Screen name="manual-log" options={{ title: t('Visitor Notepad') }}/>
+      <Stack.Screen name="visitor-requests" options={{ title: t('Visitor Requests & History') }}/>
       <Stack.Screen name="currently-inside" options={{ title: t('Currently Inside') }}/>
       <Stack.Screen name="events" options={{ title: t('Society Events') }}/>
       <Stack.Screen name="handover" options={{ title: t('Shift Handover') }}/>

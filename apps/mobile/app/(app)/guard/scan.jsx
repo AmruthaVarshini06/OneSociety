@@ -46,6 +46,14 @@ function getStatusMeta(status, t) {
                 color: '#B45309',
                 icon: 'clock-alert-outline',
             };
+        case 'NOT_YET_VALID':
+            return {
+                title: t('Scheduled Time Window Not Started'),
+                bg: '#FFFBEB',
+                border: '#FCD34D',
+                color: '#B45309',
+                icon: 'calendar-clock',
+            };
         case 'TAMPERED':
             return {
                 title: t('Tampered or Invalid QR Code'),

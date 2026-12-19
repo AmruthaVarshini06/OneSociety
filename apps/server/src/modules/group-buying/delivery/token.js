@@ -6,7 +6,25 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.generateQrToken = generateQrToken;
 exports.verifyQrToken = verifyQrToken;
 const crypto_1 = __importDefault(require("crypto"));
-const SECRET = process.env.JWT_ACCESS_SECRET || 'onesociety_qr_delivery_secret_key_32c';
+let ephemeralDevSecret = null;
+function getSecret() {
+    if (process.env.JWT_ACCESS_SECRET) {
+        return process.env.JWT_ACCESS_SECRET;
+    }
+    if (process.env.NODE_ENV === 'production') {
+        throw new Error('Server misconfiguration: JWT_ACCESS_SECRET is required');
+    }
+    if (!ephemeralDevSecret) {
+        ephemeralDevSecret = crypto_1.default.randomBytes(32).toString('hex');
+    }
+    return ephemeralDevSecret;
+}
+function safeEqualHex(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
+        return false;
+    }
+    return crypto_1.default.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+}
 function generateQrToken(groupOrderId, flatId) {
     const payload = {
         groupOrderId,
@@ -16,7 +34,7 @@ function generateQrToken(groupOrderId, flatId) {
     };
     const json = JSON.stringify(payload);
     const dataB64 = Buffer.from(json).toString('base64url');
-    const signature = crypto_1.default.createHmac('sha256', SECRET).update(dataB64).digest('hex');
+    const signature = crypto_1.default.createHmac('sha256', getSecret()).update(dataB64).digest('hex');
     return `${dataB64}.${signature}`;
 }
 function verifyQrToken(token) {
@@ -28,8 +46,8 @@ function verifyQrToken(token) {
         return { valid: false, reason: 'Invalid token structure' };
     }
     const [dataB64, signature] = parts;
-    const expectedSig = crypto_1.default.createHmac('sha256', SECRET).update(dataB64).digest('hex');
-    if (signature !== expectedSig) {
+    const expectedSig = crypto_1.default.createHmac('sha256', getSecret()).update(dataB64).digest('hex');
+    if (!safeEqualHex(signature, expectedSig)) {
         return { valid: false, reason: 'Invalid signature' };
     }
     try {

@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.EXTERNAL_PROVIDER_ROLES = exports.ROLES = void 0;
 exports.ROLES = [
     'resident',
+    'secondary_member',
     'president',
     'guard',
     'supplier',

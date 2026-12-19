@@ -40,7 +40,11 @@ export default function PassesScreen() {
     const [visitorName, setVisitorName] = useState('');
     const [visitorPhone, setVisitorPhone] = useState('');
     const [purpose, setPurpose] = useState('');
-    const [validDays, setValidDays] = useState(1);
+    const [visitDate, setVisitDate] = useState(() => new Date().toISOString().slice(0, 10));
+    const [entryTime, setEntryTime] = useState('09:00');
+    const [exitTime, setExitTime] = useState('21:00');
+    const [expectedPeople, setExpectedPeople] = useState('1');
+    const [singleUse, setSingleUse] = useState(true);
     const [creating, setCreating] = useState(false);
     const [sharePass, setSharePass] = useState(null);
 
@@ -102,20 +106,39 @@ export default function PassesScreen() {
             Alert.alert(t('Required'), t('Please enter visitor name.'));
             return;
         }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(visitDate.trim())) {
+            Alert.alert(t('Invalid Date'), t('Please enter visit date as YYYY-MM-DD.'));
+            return;
+        }
+        if (!/^\d{2}:\d{2}$/.test(entryTime.trim()) || !/^\d{2}:\d{2}$/.test(exitTime.trim())) {
+            Alert.alert(t('Invalid Time'), t('Please enter entry and exit times in 24-hour HH:MM format (e.g. 10:00 and 18:00).'));
+            return;
+        }
+        const validFromDate = new Date(`${visitDate.trim()}T${entryTime.trim()}:00`);
+        const validUntilDate = new Date(`${visitDate.trim()}T${exitTime.trim()}:00`);
+        if (Number.isNaN(validFromDate.getTime()) || Number.isNaN(validUntilDate.getTime()) || validUntilDate <= validFromDate) {
+            Alert.alert(t('Invalid Time Window'), t('Permitted exit time must be later than entry time on the selected date.'));
+            return;
+        }
         try {
             setCreating(true);
-            const validUntil = new Date(Date.now() + validDays * 24 * 60 * 60 * 1000).toISOString();
             const res = await createVisitorPass({
                 visitorName: visitorName.trim(),
                 visitorPhone: visitorPhone.trim() || undefined,
                 purpose: purpose.trim() || undefined,
-                expectedPeople: 1,
-                validUntil,
+                expectedPeople: Math.max(1, parseInt(expectedPeople, 10) || 1),
+                visitDate: visitDate.trim(),
+                entryTime: entryTime.trim(),
+                exitTime: exitTime.trim(),
+                validFrom: validFromDate.toISOString(),
+                validUntil: validUntilDate.toISOString(),
+                singleUse,
             });
             setCreateModalVisible(false);
             setVisitorName('');
             setVisitorPhone('');
             setPurpose('');
+            setExpectedPeople('1');
             setSharePass(res.data);
             loadData();
         } catch (err) {
@@ -386,7 +409,10 @@ export default function PassesScreen() {
                                     <View style={styles.validRow}>
                                         <MaterialCommunityIcons name="calendar-clock" size={14} color="#64748B" />
                                         <Text style={styles.validText}>
-                                            {t('Valid till')}: {formatLocaleDateTime(p.validUntil)}
+                                            {p.validFrom
+                                                ? `${formatLocaleDateTime(p.validFrom)} → ${formatLocaleDateTime(p.validUntil)}`
+                                                : `${t('Valid till')}: ${formatLocaleDateTime(p.validUntil)}`}
+                                            {p.singleUse ? ` • ${t('Single-Use')}` : ''}
                                         </Text>
                                     </View>
 
@@ -474,31 +500,76 @@ export default function PassesScreen() {
                                 </View>
                             </View>
 
-                            <View>
-                                <Text style={styles.inputLabel}>{t('Validity Duration')}</Text>
-                                <View style={styles.chipRow}>
-                                    {[
-                                        { label: t('Today (24h)'), days: 1 },
-                                        { label: t('3 Days'), days: 3 },
-                                        { label: t('1 Week'), days: 7 },
-                                    ].map((item) => (
-                                        <TouchableOpacity
-                                            key={item.days}
-                                            style={[styles.dayChip, validDays === item.days && styles.dayChipActive]}
-                                            onPress={() => setValidDays(item.days)}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.dayChipText,
-                                                    validDays === item.days && styles.dayChipTextActive,
-                                                ]}
-                                            >
-                                                {item.label}
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
+                            <View style={{ flexDirection: 'row', gap: 10 }}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.inputLabel}>{t('Visit Date (YYYY-MM-DD) *')}</Text>
+                                    <View style={styles.inputWrap}>
+                                        <MaterialCommunityIcons name="calendar" size={18} color="#64748B" />
+                                        <TextInput
+                                            style={styles.inputField}
+                                            placeholder="2026-12-18"
+                                            placeholderTextColor="#94A3B8"
+                                            value={visitDate}
+                                            onChangeText={setVisitDate}
+                                        />
+                                    </View>
+                                </View>
+                                <View style={{ flex: 0.7 }}>
+                                    <Text style={styles.inputLabel}>{t('Guests')}</Text>
+                                    <View style={styles.inputWrap}>
+                                        <MaterialCommunityIcons name="account-group-outline" size={18} color="#64748B" />
+                                        <TextInput
+                                            style={styles.inputField}
+                                            keyboardType="number-pad"
+                                            value={expectedPeople}
+                                            onChangeText={setExpectedPeople}
+                                        />
+                                    </View>
                                 </View>
                             </View>
+
+                            <View style={{ flexDirection: 'row', gap: 10 }}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.inputLabel}>{t('Entry Time (HH:MM) *')}</Text>
+                                    <View style={styles.inputWrap}>
+                                        <MaterialCommunityIcons name="clock-start" size={18} color="#64748B" />
+                                        <TextInput
+                                            style={styles.inputField}
+                                            placeholder="09:00"
+                                            placeholderTextColor="#94A3B8"
+                                            value={entryTime}
+                                            onChangeText={setEntryTime}
+                                        />
+                                    </View>
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.inputLabel}>{t('Exit Time (HH:MM) *')}</Text>
+                                    <View style={styles.inputWrap}>
+                                        <MaterialCommunityIcons name="clock-end" size={18} color="#64748B" />
+                                        <TextInput
+                                            style={styles.inputField}
+                                            placeholder="21:00"
+                                            placeholderTextColor="#94A3B8"
+                                            value={exitTime}
+                                            onChangeText={setExitTime}
+                                        />
+                                    </View>
+                                </View>
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.dayChip, singleUse && styles.dayChipActive, { flexDirection: 'row', justifyContent: 'center', gap: 8 }]}
+                                onPress={() => setSingleUse((v) => !v)}
+                            >
+                                <MaterialCommunityIcons
+                                    name={singleUse ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                                    size={18}
+                                    color={singleUse ? '#FFFFFF' : '#475569'}
+                                />
+                                <Text style={[styles.dayChipText, singleUse && styles.dayChipTextActive]}>
+                                    {t('Single-Use QR Pass (Retires After 1 Entry)')}
+                                </Text>
+                            </TouchableOpacity>
 
                             <TouchableOpacity
                                 style={[styles.submitCreateBtn, creating && { opacity: 0.7 }]}
@@ -532,15 +603,13 @@ export default function PassesScreen() {
                         {sharePass ? (
                             <>
                                 <Text style={styles.shareSubtitle}>
-                                    {t('For {{visitorName}} • Valid for {{count}} person(s)', {
-                                        visitorName: sharePass.visitorName,
-                                        count: sharePass.expectedPeople ?? sharePass.expected_people ?? 1,
-                                    })}
+                                    {`${t('For')} ${sharePass.visitorName || sharePass.ownerName || t('Visitor')} • ${t('Valid for')} ${sharePass.expectedPeople ?? sharePass.expected_people ?? 1} ${t('person(s)')}`}
                                 </Text>
 
                                 <QrCodeDisplay
-                                    code={sharePass.passCode}
+                                    code={sharePass.qrPayload || sharePass.passCode}
                                     size={165}
+                                    label={sharePass.passCode}
                                     sublabel={t('Visitor can show this QR code directly at the security gate')}
                                 />
 

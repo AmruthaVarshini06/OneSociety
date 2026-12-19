@@ -7,7 +7,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
-import { getLiveGateDashboard, getHandovers, markHandoverRead } from '../../../src/services/society-help';
+import { getLiveGateDashboard, getHandovers, markHandoverRead, listVisitorRequests } from '../../../src/services/society-help';
 import { getSocket } from '../../../src/services/socket';
 import { formatLocaleNumber, formatLocaleDate, formatLocaleTime } from '../../../src/i18n/index';
 
@@ -23,12 +23,14 @@ export default function GuardHomeScreen() {
     const [markingHandoverId, setMarkingHandoverId] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
     const [hoveredId, setHoveredId] = useState(null);
+    const [visitorStats, setVisitorStats] = useState({ pending: 0, approved: 0, rejected: 0, inside: 0 });
 
     const loadGateSummary = useCallback(async () => {
         try {
-            const [gateRes, handoverRes] = await Promise.allSettled([
+            const [gateRes, handoverRes, vrRes] = await Promise.allSettled([
                 getLiveGateDashboard(),
                 getHandovers(),
+                listVisitorRequests({ status: 'ALL', limit: 100 }),
             ]);
             if (gateRes.status === 'fulfilled') {
                 const res = gateRes.value;
@@ -44,6 +46,15 @@ export default function GuardHomeScreen() {
                 const list = Array.isArray(hData.inbox) ? hData.inbox : [];
                 setHandoverInbox(list);
                 setUnreadHandoverCount(typeof hData.unreadCount === 'number' ? hData.unreadCount : list.filter((i) => !i.isRead).length);
+            }
+            if (vrRes.status === 'fulfilled') {
+                const vList = vrRes.value?.data?.requests || [];
+                setVisitorStats({
+                    pending: vList.filter((v) => v.status === 'PENDING_APPROVAL' || v.status === 'ESCALATED').length,
+                    approved: vList.filter((v) => v.status === 'APPROVED').length,
+                    rejected: vList.filter((v) => v.status === 'REJECTED').length,
+                    inside: vList.filter((v) => v.status === 'CURRENTLY_INSIDE').length,
+                });
             }
         }
         catch {
@@ -71,6 +82,8 @@ export default function GuardHomeScreen() {
             socket = getSocket();
             socket.on('guard:handover:new', onUpdate);
             socket.on('notification:new', onUpdate);
+            socket.on('visitor:request:new', onUpdate);
+            socket.on('visitor:request:updated', onUpdate);
         }
         catch {
         }
@@ -78,6 +91,8 @@ export default function GuardHomeScreen() {
             if (socket) {
                 socket.off('guard:handover:new', onUpdate);
                 socket.off('notification:new', onUpdate);
+                socket.off('visitor:request:new', onUpdate);
+                socket.off('visitor:request:updated', onUpdate);
             }
         };
     }, [loadGateSummary]);
@@ -112,12 +127,24 @@ export default function GuardHomeScreen() {
         {
             id: 'notepad',
             label: t('Visitor Notepad'),
-            icon: 'notebook-edit-outline',
+            icon: 'camera-account',
             route: '/(app)/guard/manual-log',
             iconColor: '#0369A1',
             iconBg: '#E0F2FE',
             hoverBg: '#F0F9FF',
             hoverBorder: '#7DD3FC',
+        },
+        {
+            id: 'requests',
+            label: visitorStats.pending > 0 || visitorStats.approved > 0
+                ? `${t('Approvals & History')} (${visitorStats.pending + visitorStats.approved})`
+                : t('Approvals & History'),
+            icon: 'clipboard-check-outline',
+            route: '/(app)/guard/visitor-requests',
+            iconColor: '#1D4ED8',
+            iconBg: '#EFF6FF',
+            hoverBg: '#DBEAFE',
+            hoverBorder: '#93C5FD',
         },
         {
             id: 'inside',
@@ -306,6 +333,44 @@ export default function GuardHomeScreen() {
                     );
                 })}
               </View>
+            </View>
+
+            <View style={[styles.card, { borderLeftColor: '#0D9488' }]}>
+              <View style={styles.cardHeaderRow}>
+                <View style={[styles.iconBox, { backgroundColor: '#CCFBF1' }]}>
+                  <MaterialCommunityIcons name="account-check-outline" size={24} color="#0F766E"/>
+                </View>
+                <View style={styles.cardTitleCol}>
+                  <Text variant="titleMedium" style={styles.cardTitle}>
+                    {t('Visitor Approval Queue & History')}
+                  </Text>
+                  <Text variant="bodySmall" style={styles.cardSubtitle}>
+                    {t('Pending: {{p}} • Approved: {{a}} • Rejected: {{r}} • Inside: {{i}}', {
+                        p: visitorStats.pending,
+                        a: visitorStats.approved,
+                        r: visitorStats.rejected,
+                        i: visitorStats.inside,
+                    })}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.cardDesc}>
+                {t('Capture visitor photos in Visitor Notepad, track real-time resident decisions, confirm entries, and record exits.')}
+              </Text>
+              <Pressable
+                onPress={() => openGuardRoute('/(app)/guard/visitor-requests')}
+                onHoverIn={() => setHoveredId('visitor-req')}
+                onHoverOut={() => setHoveredId((c) => (c === 'visitor-req' ? null : c))}
+                style={({ pressed }) => [
+                    styles.primaryBtn,
+                    { backgroundColor: '#0F766E' },
+                    hoveredId === 'visitor-req' && { backgroundColor: '#115E59' },
+                    pressed && styles.pressedState,
+                ]}
+              >
+                <MaterialCommunityIcons name="clipboard-account-outline" size={20} color="#FFFFFF"/>
+                <Text style={styles.primaryBtnText}>{t('Open Visitor Requests & History')}</Text>
+              </Pressable>
             </View>
 
             <View style={[styles.card, { borderLeftColor: '#1E3A8A' }]}>

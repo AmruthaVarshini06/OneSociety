@@ -8,7 +8,10 @@ exports.verifyToken = verifyToken;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const supabase_1 = require("../../config/supabase");
 function getSecret() {
-    const s = process.env.JWT_ACCESS_SECRET || 'dev_jwt_secret_onesociety_2026';
+    const s = process.env.JWT_ACCESS_SECRET;
+    if (!s) {
+        throw new Error('Server misconfiguration: JWT_ACCESS_SECRET is required');
+    }
     return s;
 }
 async function createToken(type, issuedTo, societyId, ttlSeconds, referenceId, isSingleUse = false) {
@@ -26,14 +29,20 @@ async function createToken(type, issuedTo, societyId, ttlSeconds, referenceId, i
      ON CONFLICT (qr_token) DO NOTHING`, [societyId, issuedTo, type, `Pass for ${type}`, token, expiresAt.toISOString()]);
     return token;
 }
-async function verifyToken(token) {
+async function verifyToken(token, societyId) {
+    let payload;
     try {
-        jsonwebtoken_1.default.verify(token, getSecret());
+        payload = jsonwebtoken_1.default.verify(token, getSecret());
     }
     catch {
         throw Object.assign(new Error('Invalid or expired QR token'), { statusCode: 401 });
     }
-    const res = await (0, supabase_1.query)(`SELECT * FROM qr_passes WHERE qr_token = $1`, [token]);
+    if (societyId && payload && payload.societyId && String(payload.societyId) !== String(societyId)) {
+        throw Object.assign(new Error('QR token does not belong to this society'), { statusCode: 403 });
+    }
+    const res = societyId
+        ? await (0, supabase_1.query)(`SELECT * FROM qr_passes WHERE qr_token = $1 AND society_id = $2`, [token, societyId])
+        : await (0, supabase_1.query)(`SELECT * FROM qr_passes WHERE qr_token = $1`, [token]);
     if (res.rows.length === 0) {
         throw Object.assign(new Error('QR token not found'), { statusCode: 404 });
     }
@@ -44,7 +53,10 @@ async function verifyToken(token) {
     if (record.is_used) {
         throw Object.assign(new Error('QR token already used'), { statusCode: 409 });
     }
-    await (0, supabase_1.query)(`UPDATE qr_passes SET is_used = true, used_at = NOW(), status = 'used' WHERE id = $1`, [record.id]);
+    const updateRes = await (0, supabase_1.query)(`UPDATE qr_passes SET is_used = true, used_at = NOW(), status = 'used' WHERE id = $1 AND is_used = false RETURNING used_at`, [record.id]);
+    if (updateRes.rows.length === 0) {
+        throw Object.assign(new Error('QR token already used'), { statusCode: 409 });
+    }
     return {
         id: record.id,
         token: record.qr_token,
@@ -53,6 +65,6 @@ async function verifyToken(token) {
         visitorName: record.visitor_name,
         expiresAt: record.valid_until,
         isSingleUse: true,
-        usedAt: new Date().toISOString(),
+        usedAt: updateRes.rows[0]?.used_at ? new Date(updateRes.rows[0].used_at).toISOString() : new Date().toISOString(),
     };
 }

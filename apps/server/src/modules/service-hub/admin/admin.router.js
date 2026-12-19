@@ -152,9 +152,16 @@ router.patch('/external-accounts/:id/deactivate', auth_1.authenticate, president
         next(err);
     }
 });
-router.post('/external-accounts/:id/convert-permanent', auth_1.authenticate, presidentOnly, async (req, res) => {
-    const updated = await providerSvc.convertToPermanent(req.params.id, req.user.userId);
-    res.json(updated);
+router.post('/external-accounts/:id/convert-permanent', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+    try {
+        const updated = await providerSvc.convertToPermanent(req.params.id, req.user.userId, req.user.societyId);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
 });
 router.get('/complaints', auth_1.authenticate, presidentOnly, async (req, res) => {
     const complaints = await complaintSvc.getAllComplaints(req.user.societyId, req.query.status);

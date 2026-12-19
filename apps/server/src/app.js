@@ -9,6 +9,7 @@ const helmet_1 = __importDefault(require("helmet"));
 const cors_1 = __importDefault(require("cors"));
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
 const path_1 = __importDefault(require("path"));
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const auth_router_1 = __importDefault(require("./shared/auth/auth.router"));
 const society_router_1 = __importDefault(require("./shared/society/society.router"));
 const notification_router_1 = __importDefault(require("./shared/notifications/notification.router"));
@@ -31,8 +32,41 @@ app.use((0, cors_1.default)({
 app.use('/proofs', express_1.default.static(path_1.default.join(__dirname, '../public/proofs')));
 app.use(express_1.default.json({ limit: '10mb' }));
 app.use((0, cookie_parser_1.default)());
+const SECONDARY_MEMBER_ALLOWED_PATHS = [
+    /^\/health$/,
+    /^\/proofs(\/|$)/,
+    /^\/api\/v1\/auth\/(login|refresh|logout|change-password|fcm-token)$/,
+    /^\/api\/v1\/society\/me$/,
+    /^\/api\/v1\/notifications(\/|$)/,
+    /^\/api\/v1\/translate(\/|$)/,
+    /^\/api\/v1\/society-help\/gate\/visitor-requests(\/|$)/,
+];
+function resolveRequestUser(req) {
+    if (req.user) {
+        return req.user;
+    }
+    const authHeader = req.headers?.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return null;
+    }
+    const secret = process.env.JWT_ACCESS_SECRET;
+    if (!secret) {
+        return null;
+    }
+    try {
+        const payload = jsonwebtoken_1.default.verify(authHeader.slice(7), secret);
+        return {
+            userId: payload.userId,
+            role: payload.role,
+            societyId: payload.societyId,
+        };
+    }
+    catch {
+        return null;
+    }
+}
 app.use((req, res, next) => {
-    const user = req.user;
+    const user = resolveRequestUser(req);
     if (['provider_external', 'maid_external', 'tutor_external'].includes(user?.role) &&
         !req.path.startsWith('/api/v1/services') &&
         !req.path.startsWith('/api/v1/society-help/gate/passes/provider') &&
@@ -40,6 +74,16 @@ app.use((req, res, next) => {
         !req.path.startsWith('/health')) {
         res.status(403).json({ error: 'External providers can only access the ServiceHub.' });
         return;
+    }
+    if (user?.role === 'secondary_member') {
+        const isAllowed = SECONDARY_MEMBER_ALLOWED_PATHS.some((pattern) => pattern.test(req.path));
+        if (!isAllowed) {
+            res.status(403).json({
+                message: 'Secondary family members can only access Visitor Management.',
+                error: 'Secondary family members can only access Visitor Management.',
+            });
+            return;
+        }
     }
     next();
 });

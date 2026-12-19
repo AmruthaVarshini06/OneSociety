@@ -1,9 +1,21 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.registerSocietyHelpJobs = registerSocietyHelpJobs;
+exports.stopVisitorEscalationSweep = stopVisitorEscalationSweep;
 const agenda_1 = require("../../../config/agenda");
 const supabase_1 = require("../../../config/supabase");
 const notification_service_1 = require("../../../shared/notifications/notification.service");
+const visitor_approval_service_1 = require("../services/visitor-approval.service");
+
+let escalationSweepTimer = null;
+
+function stopVisitorEscalationSweep() {
+    if (escalationSweepTimer) {
+        clearInterval(escalationSweepTimer);
+        escalationSweepTimer = null;
+    }
+}
+
 function registerSocietyHelpJobs() {
     agenda_1.agenda.define('society-help-maintenance-reminders', async () => {
         try {
@@ -43,4 +55,27 @@ function registerSocietyHelpJobs() {
             console.error('[SCHEDULER] Expired pass alert error:', err);
         }
     });
+    agenda_1.agenda.define('society-help-visitor-escalation', async (job) => {
+        try {
+            const data = job?.attrs?.data || {};
+            if (data.requestId && data.targetStage) {
+                await (0, visitor_approval_service_1.processVisitorEscalation)(data.requestId, data.targetStage);
+            }
+            else {
+                await (0, visitor_approval_service_1.processDueVisitorEscalations)();
+            }
+        }
+        catch (err) {
+            console.error('[SCHEDULER] Visitor escalation job error:', err);
+        }
+    });
+
+    stopVisitorEscalationSweep();
+    const sweepIntervalMs = Number(process.env.VISITOR_ESCALATION_SWEEP_MS || 5000);
+    escalationSweepTimer = setInterval(() => {
+        (0, visitor_approval_service_1.processDueVisitorEscalations)().catch(() => undefined);
+    }, Math.max(1000, sweepIntervalMs));
+    if (typeof escalationSweepTimer.unref === 'function') {
+        escalationSweepTimer.unref();
+    }
 }
