@@ -142,6 +142,10 @@ CREATE TABLE IF NOT EXISTS commitments (
     status VARCHAR(50) DEFAULT 'PENDING',
     payment_method VARCHAR(50),
     receipt_number VARCHAR(100),
+    escrow_entry_id UUID,
+    razorpay_order_id VARCHAR(100),
+    razorpay_payment_id VARCHAR(100),
+    paid_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     UNIQUE(group_order_id, flat_id)
 );
