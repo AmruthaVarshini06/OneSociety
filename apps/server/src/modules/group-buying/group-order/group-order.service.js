@@ -188,7 +188,23 @@ async function dismissSuggestion(suggestionId, userId, societyId) {
     }
     return { message: 'Suggestion dismissed' };
 }
+async function closeExpiredDemandOrders(societyId) {
+    try {
+        const expiredRes = await (0, supabase_1.query)(`SELECT id FROM group_orders
+         WHERE society_id = $1
+           AND status = 'DEMAND_OPEN'
+           AND demand_close_at IS NOT NULL
+           AND demand_close_at <= NOW()`, [societyId]);
+        for (const row of expiredRes.rows || []) {
+            await closeDemandWindow(row.id);
+        }
+    }
+    catch (err) {
+        console.error('[GROUP_ORDER] closeExpiredDemandOrders failed:', err?.message || err);
+    }
+}
 async function listGroupOrders(societyId, filterQuery, userId) {
+    await closeExpiredDemandOrders(societyId);
     let whereClauses = [`society_id = $1`];
     const params = [societyId];
     let pIdx = 2;
@@ -196,6 +212,9 @@ async function listGroupOrders(societyId, filterQuery, userId) {
         whereClauses.push(`status = $${pIdx}`);
         params.push(filterQuery.status);
         pIdx++;
+        if (filterQuery.status === 'DEMAND_OPEN') {
+            whereClauses.push(`(demand_close_at IS NULL OR demand_close_at > NOW())`);
+        }
     }
     const whereStr = whereClauses.join(' AND ');
     const page = filterQuery.page || 1;
@@ -236,6 +255,7 @@ async function listGroupOrders(societyId, filterQuery, userId) {
     return { orders, total };
 }
 async function getGroupOrderById(orderId, societyId) {
+    await closeExpiredDemandOrders(societyId);
     const res = await (0, supabase_1.query)('SELECT * FROM group_orders WHERE id = $1 AND society_id = $2', [orderId, societyId]);
     if (!res.rows[0])
         throw httpError(404, 'Group order not found');

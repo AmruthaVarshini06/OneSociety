@@ -11,12 +11,15 @@ import {
     startWorkInProgress,
     markSolved,
     recordCost,
+    createComplaintPaymentOrder,
     recordPayment,
     markOutOfScope,
     overridePriority,
     checkVendorClash,
     correctAiCategory,
+    rateComplaint,
 } from '../../../../../src/services/complaints';
+import { openRazorpayCheckout } from '../../../../../src/utils/razorpayCheckout';
 import { useTranslation } from 'react-i18next';
 const PRIORITY_STYLES = {
     CRITICAL: { color: '#B91C1C', bg: '#FEE2E2' },
@@ -72,6 +75,9 @@ export default function PresidentIssueActionScreen() {
     const [overrideScore, setOverrideScore] = useState('75');
     const [overrideReason, setOverrideReason] = useState('');
     const [outOfScopeReason, setOutOfScopeReason] = useState('');
+    const [vendorRating, setVendorRating] = useState(5);
+    const [vendorReview, setVendorReview] = useState('');
+    const [submittingRating, setSubmittingRating] = useState(false);
     const [saving, setSaving] = useState(false);
     const initializedTabRef = useRef(false);
 
@@ -324,12 +330,14 @@ export default function PresidentIssueActionScreen() {
     };
 
     const handleRecordCostAndPayment = async () => {
-        const servicePaise = (parseFloat(serviceChargeRs) || 0) * 100;
-        const partsPaise = (parseFloat(partsChargeRs) || 0) * 100;
-        const otherPaise = (parseFloat(otherChargeRs) || 0) * 100;
+        const servicePaise = Math.round((parseFloat(serviceChargeRs) || 0) * 100);
+        const partsPaise = Math.round((parseFloat(partsChargeRs) || 0) * 100);
+        const otherPaise = Math.round((parseFloat(otherChargeRs) || 0) * 100);
         const totalPaise = servicePaise + partsPaise + otherPaise;
         if (totalPaise <= 0) {
-            Alert.alert(t('Amount Required'), t('Please enter a valid cost breakdown.'));
+            const msg = t('Please enter a valid cost breakdown.');
+            if (Platform.OS === 'web' && typeof window !== 'undefined') window.alert(msg);
+            else Alert.alert(t('Amount Required'), msg);
             return;
         }
         setSaving(true);
@@ -345,21 +353,54 @@ export default function PresidentIssueActionScreen() {
             if (costRes.data.isHighCostWarning) {
                 setCostWarning(costRes.data.warningMessage);
             }
+
+            let extraPaymentData = {};
+            let resolvedRef = paymentRef.trim();
+            if (paymentMode === 'RAZORPAY') {
+                const orderRes = await createComplaintPaymentOrder(id, { amountPaise: totalPaise });
+                const order = orderRes.data;
+                let rzpPayload;
+                if (Platform.OS === 'web' && !order.sandbox && order.keyId && !String(order.orderId).startsWith('mock_')) {
+                    rzpPayload = await openRazorpayCheckout({
+                        keyId: order.keyId,
+                        orderId: order.orderId,
+                        amountPaise: order.amountPaise || totalPaise,
+                        currency: order.currency || 'INR',
+                        name: 'OneSociety • Complaint Repair',
+                        description: `${issue.title || 'Complaint Repair'} (#${issue.clusterNumber})`,
+                    });
+                } else {
+                    rzpPayload = {
+                        razorpayOrderId: order.orderId,
+                        razorpayPaymentId: `pay_sandbox_${Date.now()}`,
+                        razorpaySignature: `MOCK_SIG_${Date.now()}`,
+                    };
+                }
+                extraPaymentData = rzpPayload;
+                resolvedRef = resolvedRef || rzpPayload.razorpayPaymentId;
+                setPaymentRef(resolvedRef);
+            }
+
             await recordPayment(id, {
-                paidToVendor: vendorName || 'Vendor',
+                paidToVendor: vendorName || issue.assignedProvider?.name || 'Vendor',
                 amountPaise: totalPaise,
                 paymentMode,
-                referenceNumber: paymentRef.trim(),
+                referenceNumber: resolvedRef,
+                ...extraPaymentData,
                 clientVersion: costRes.data.cluster?.version || (issue.version || 1) + 1,
             });
-            Alert.alert(t('Cost & Payment Recorded'), t('Cost breakdown and payment record saved and visible for audit.'));
+            const okMsg = paymentMode === 'RAZORPAY'
+                ? t('Razorpay payment verified and repair cost ledger updated.')
+                : t('Cost breakdown and payment record saved and visible for audit.');
+            if (Platform.OS === 'web' && typeof window !== 'undefined') window.alert(okMsg);
+            else Alert.alert(t('Cost & Payment Recorded'), okMsg);
             fetchDetails();
         } catch (err) {
-            if (err.response?.status === 409) {
-                Alert.alert(t('Conflict'), t('This issue was updated from another device. Please refresh.'));
-            } else {
-                Alert.alert(t('Error'), err.response?.data?.error || err.message);
-            }
+            const errMsg = err.response?.status === 409
+                ? t('This issue was updated from another device. Please refresh.')
+                : (err.response?.data?.error || err.message);
+            if (Platform.OS === 'web' && typeof window !== 'undefined') window.alert(errMsg);
+            else Alert.alert(err.response?.status === 409 ? t('Conflict') : t('Error'), errMsg);
         } finally {
             setSaving(false);
         }
@@ -405,6 +446,27 @@ export default function PresidentIssueActionScreen() {
             Alert.alert(t('Error'), err.response?.data?.error || err.message);
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleSubmitVendorRating = async () => {
+        setSubmittingRating(true);
+        try {
+            await rateComplaint(id, {
+                rating: vendorRating,
+                review: vendorReview.trim() || undefined,
+            });
+            const msg = t('Vendor rating submitted successfully.');
+            if (Platform.OS === 'web' && typeof window !== 'undefined') window.alert(msg);
+            else Alert.alert(t('Rating Submitted'), msg);
+            setVendorReview('');
+            fetchDetails();
+        } catch (err) {
+            const msg = err.response?.data?.error || err.message || t('Failed to submit rating.');
+            if (Platform.OS === 'web' && typeof window !== 'undefined') window.alert(msg);
+            else Alert.alert(t('Error'), msg);
+        } finally {
+            setSubmittingRating(false);
         }
     };
 
@@ -1089,6 +1151,7 @@ export default function PresidentIssueActionScreen() {
                                     { key: 'UPI', label: t('UPI'), icon: 'cellphone-check' },
                                     { key: 'CASH', label: t('Cash'), icon: 'cash' },
                                     { key: 'BANK_TRANSFER', label: t('Bank Transfer'), icon: 'bank-transfer' },
+                                    { key: 'RAZORPAY', label: t('Razorpay'), icon: 'credit-card-check-outline' },
                                 ].map((m) => {
                                     const selected = paymentMode === m.key;
                                     return (
@@ -1112,19 +1175,34 @@ export default function PresidentIssueActionScreen() {
                             </View>
                         </View>
 
-                        <View style={styles.inputGroup}>
-                            <Text style={styles.inputLabel}>{t('Payment Reference / Transaction ID')}</Text>
-                            <TextInput
-                                style={styles.textInput}
-                                value={paymentRef}
-                                onChangeText={setPaymentRef}
-                                placeholder="UPI-REF-..."
-                                placeholderTextColor="#94A3B8"
-                            />
-                        </View>
+                        {paymentMode === 'RAZORPAY' ? (
+                            <View style={[styles.warningBox, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
+                                <MaterialCommunityIcons name="shield-check-outline" size={18} color="#1E40AF" />
+                                <Text style={[styles.warningText, { color: '#1E40AF' }]}>
+                                    {t('Razorpay Checkout will process Rs. {{amt}} and verify the transaction ID automatically.', {
+                                        amt: totalCostRupees.toLocaleString(),
+                                    })}
+                                </Text>
+                            </View>
+                        ) : (
+                            <View style={styles.inputGroup}>
+                                <Text style={styles.inputLabel}>{t('Payment Reference / Transaction ID')}</Text>
+                                <TextInput
+                                    style={styles.textInput}
+                                    value={paymentRef}
+                                    onChangeText={setPaymentRef}
+                                    placeholder="UPI-REF-..."
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+                        )}
 
                         <TouchableOpacity
-                            style={[styles.primaryBtn, { backgroundColor: '#059669' }, saving && styles.btnDisabled]}
+                            style={[
+                                styles.primaryBtn,
+                                { backgroundColor: paymentMode === 'RAZORPAY' ? '#1E3A8A' : '#059669' },
+                                saving && styles.btnDisabled,
+                            ]}
                             activeOpacity={0.85}
                             onPress={handleRecordCostAndPayment}
                             disabled={saving}
@@ -1132,16 +1210,87 @@ export default function PresidentIssueActionScreen() {
                             {saving ? (
                                 <ActivityIndicator size={18} color="#FFFFFF" />
                             ) : (
-                                <MaterialCommunityIcons name="check-all" size={18} color="#FFFFFF" />
+                                <MaterialCommunityIcons
+                                    name={paymentMode === 'RAZORPAY' ? 'credit-card-check-outline' : 'check-all'}
+                                    size={18}
+                                    color="#FFFFFF"
+                                />
                             )}
-                            <Text style={styles.primaryBtnText}>{t('Record Cost & Mark Paid')}</Text>
+                            <Text style={styles.primaryBtnText}>
+                                {paymentMode === 'RAZORPAY' ? t('Pay via Razorpay & Mark Paid') : t('Record Cost & Mark Paid')}
+                            </Text>
                         </TouchableOpacity>
 
                         <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 8 }}>
-                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>⭐ Resident Rating & Feedback</Text>
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>⭐ {t('Vendor & Resident Ratings')}</Text>
+                            {['SOLVED', 'CLOSED'].includes(String(issue.status || '').toUpperCase()) ? (
+                                issue.myRating ? (
+                                    <View style={{ backgroundColor: '#F0FDF4', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#BBF7D0' }}>
+                                        <Text style={{ fontWeight: '800', color: '#15803D', fontSize: 13 }}>
+                                            ✅ {t('You rated this repair')} {'★'.repeat(issue.myRating.rating)}{'☆'.repeat(5 - issue.myRating.rating)} ({issue.myRating.rating}/5)
+                                        </Text>
+                                        {issue.myRating.review ? (
+                                            <Text style={{ fontSize: 12, color: '#166534', marginTop: 3 }}>"{issue.myRating.review}"</Text>
+                                        ) : null}
+                                    </View>
+                                ) : (
+                                    <View style={{ backgroundColor: '#FFFBEB', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#FDE68A', gap: 8 }}>
+                                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>
+                                            {t('Rate Vendor / Service Quality')}
+                                            {issue.assignedProvider?.name ? ` (${issue.assignedProvider.name})` : (vendorName ? ` (${vendorName})` : '')}
+                                        </Text>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                            {[1, 2, 3, 4, 5].map((star) => (
+                                                <TouchableOpacity
+                                                    key={star}
+                                                    onPress={() => setVendorRating(star)}
+                                                    activeOpacity={0.8}
+                                                    style={{ padding: 2 }}
+                                                >
+                                                    <MaterialCommunityIcons
+                                                        name={star <= vendorRating ? 'star' : 'star-outline'}
+                                                        size={28}
+                                                        color={star <= vendorRating ? '#D97706' : '#CBD5E1'}
+                                                    />
+                                                </TouchableOpacity>
+                                            ))}
+                                            <Text style={{ marginLeft: 6, fontSize: 13, fontWeight: '800', color: '#B45309' }}>
+                                                {vendorRating}/5
+                                            </Text>
+                                        </View>
+                                        <TextInput
+                                            style={[styles.textInput, styles.textArea]}
+                                            value={vendorReview}
+                                            onChangeText={setVendorReview}
+                                            multiline
+                                            numberOfLines={2}
+                                            placeholder={t('Optional feedback about timeliness, quality, or pricing...')}
+                                            placeholderTextColor="#94A3B8"
+                                        />
+                                        <TouchableOpacity
+                                            style={[styles.primaryBtn, { backgroundColor: '#D97706', marginTop: 2 }, submittingRating && styles.btnDisabled]}
+                                            activeOpacity={0.85}
+                                            onPress={handleSubmitVendorRating}
+                                            disabled={submittingRating}
+                                        >
+                                            {submittingRating ? (
+                                                <ActivityIndicator size={16} color="#FFFFFF" />
+                                            ) : (
+                                                <MaterialCommunityIcons name="star-check-outline" size={18} color="#FFFFFF" />
+                                            )}
+                                            <Text style={styles.primaryBtnText}>{t('Submit Vendor Rating')}</Text>
+                                        </TouchableOpacity>
+                                    </View>
+                                )
+                            ) : (
+                                <Text style={{ fontSize: 12, color: '#64748B' }}>
+                                    {t('Vendor rating opens once the complaint is marked solved in Step 3.')}
+                                </Text>
+                            )}
+
                             {issue.ratings && issue.ratings.length > 0 ? (
                                 issue.ratings.map((rt) => (
-                                    <View key={rt.id} style={{ backgroundColor: '#FFFBEB', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FDE68A' }}>
+                                    <View key={rt.id} style={{ backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
                                         <Text style={{ fontWeight: '800', color: '#B45309', fontSize: 14 }}>
                                             {'★'.repeat(rt.rating)}{'☆'.repeat(5 - rt.rating)} ({rt.rating}/5)
                                         </Text>
@@ -1153,7 +1302,7 @@ export default function PresidentIssueActionScreen() {
                                 ))
                             ) : (
                                 <Text style={{ fontSize: 12, color: '#64748B' }}>
-                                    No resident rating submitted yet (available after complaint is marked resolved).
+                                    {t('No ratings submitted yet.')}
                                 </Text>
                             )}
                         </View>

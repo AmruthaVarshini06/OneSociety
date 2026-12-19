@@ -16,6 +16,117 @@ import {
 import { useTranslation } from 'react-i18next';
 import { formatLocaleNumber } from '../../../src/i18n/index';
 
+const INITIAL_DEMO_ORDERS = [
+    {
+        _id: 'demo-order-rice',
+        productName: 'Organic Sona Masoori Rice (25kg Bag)',
+        status: 'DISPATCHED',
+    },
+    {
+        _id: 'demo-order-oranges',
+        productName: 'Nagpur Sweet Oranges (10kg Crate)',
+        status: 'DELIVERING',
+    },
+    {
+        _id: 'demo-order-detergent',
+        productName: 'Eco Laundry Liquid Detergent (5L Can)',
+        status: 'DISPATCHED',
+    },
+];
+
+const INITIAL_DEMO_MANIFESTS = {
+    'demo-order-rice': {
+        storageLocation: 'Main Gate Store Room • Bay A-1 (Green Harvest Wholesale)',
+        status: 'DISPATCHED',
+        totalPackagesDeclared: 7,
+        totalPackagesReceived: undefined,
+    },
+    'demo-order-oranges': {
+        storageLocation: 'Gatehouse Cold Rack • Section B (Vidarbha Farms)',
+        status: 'ACCEPTED_AT_GATE',
+        totalPackagesDeclared: 8,
+        totalPackagesReceived: 8,
+    },
+    'demo-order-detergent': {
+        storageLocation: 'Security Desk Parcel Shelf 2 (CleanHome Supply)',
+        status: 'DISPATCHED',
+        totalPackagesDeclared: 4,
+        totalPackagesReceived: undefined,
+    },
+};
+
+const INITIAL_DEMO_PICKUPS = {
+    'demo-order-rice': [
+        {
+            _id: 'demo-p-1',
+            flatId: 'demo-flat-a102',
+            flatLabel: 'A-102',
+            residentName: 'Suresh Kumar',
+            status: 'GENERATED',
+            qrToken: 'DEMO-QR-A102-RICE',
+            items: [{ productName: 'Organic Sona Masoori Rice', quantity: 3, unit: '25kg Bag' }],
+        },
+        {
+            _id: 'demo-p-2',
+            flatId: 'demo-flat-b202',
+            flatLabel: 'B-202',
+            residentName: 'Priya Sharma',
+            status: 'GENERATED',
+            qrToken: 'DEMO-QR-B202-RICE',
+            items: [{ productName: 'Organic Sona Masoori Rice', quantity: 2, unit: '25kg Bag' }],
+        },
+        {
+            _id: 'demo-p-3',
+            flatId: 'demo-flat-c104',
+            flatLabel: 'C-104',
+            residentName: 'Ramesh Nair',
+            status: 'DELIVERED',
+            qrToken: 'DEMO-QR-C104-RICE',
+            items: [{ productName: 'Organic Sona Masoori Rice', quantity: 2, unit: '25kg Bag' }],
+        },
+    ],
+    'demo-order-oranges': [
+        {
+            _id: 'demo-p-4',
+            flatId: 'demo-flat-a102-o',
+            flatLabel: 'A-102',
+            residentName: 'Suresh Kumar',
+            status: 'GENERATED',
+            qrToken: 'DEMO-QR-A102-ORG',
+            items: [{ productName: 'Nagpur Sweet Oranges', quantity: 5, unit: '10kg Crate' }],
+        },
+        {
+            _id: 'demo-p-5',
+            flatId: 'demo-flat-b101-o',
+            flatLabel: 'B-101',
+            residentName: 'Ananya Verma',
+            status: 'DELIVERED',
+            qrToken: 'DEMO-QR-B101-ORG',
+            items: [{ productName: 'Nagpur Sweet Oranges', quantity: 3, unit: '10kg Crate' }],
+        },
+    ],
+    'demo-order-detergent': [
+        {
+            _id: 'demo-p-6',
+            flatId: 'demo-flat-a204-d',
+            flatLabel: 'A-204',
+            residentName: 'Karthik Reddy',
+            status: 'GENERATED',
+            qrToken: 'DEMO-QR-A204-DET',
+            items: [{ productName: 'Eco Laundry Liquid Detergent', quantity: 2, unit: '5L Can' }],
+        },
+        {
+            _id: 'demo-p-7',
+            flatId: 'demo-flat-b302-d',
+            flatLabel: 'B-302',
+            residentName: 'Meera Iyer',
+            status: 'GENERATED',
+            qrToken: 'DEMO-QR-B302-DET',
+            items: [{ productName: 'Eco Laundry Liquid Detergent', quantity: 2, unit: '5L Can' }],
+        },
+    ],
+};
+
 export default function GuardDeliveriesScreen() {
     const { t, i18n } = useTranslation();
     const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
@@ -32,21 +143,28 @@ export default function GuardDeliveriesScreen() {
     const [acceptModalVisible, setAcceptModalVisible] = useState(false);
     const [receivedPackages, setReceivedPackages] = useState('10');
     const [feedback, setFeedback] = useState({ type: '', text: '' });
+    const [demoOrders, setDemoOrders] = useState(INITIAL_DEMO_ORDERS);
+    const [demoManifests, setDemoManifests] = useState(INITIAL_DEMO_MANIFESTS);
+    const [demoPickups, setDemoPickups] = useState(INITIAL_DEMO_PICKUPS);
 
     const { data: ordersData, isLoading: isOrdersLoading, refetch: refetchOrders } = useQuery({
         queryKey: ['group-orders-deliveries'],
         queryFn: () => listGroupOrders({ limit: 50 }),
     });
 
-    const activeOrders = (ordersData?.orders ?? []).filter((o) =>
+    const liveOrders = (ordersData?.orders ?? []).filter((o) =>
         ['DISPATCHED', 'DELIVERING', 'DELIVERED', 'COMPLETED'].includes(o.status)
     );
-    const activeOrderId = selectedOrderId ?? activeOrders[0]?._id;
+    const isDemoMode = liveOrders.length === 0;
+    const activeOrders = isDemoMode ? demoOrders : liveOrders;
+    const activeOrderId = (selectedOrderId && activeOrders.some((o) => o._id === selectedOrderId))
+        ? selectedOrderId
+        : activeOrders[0]?._id;
 
     const { data: manifestData } = useQuery({
         queryKey: ['delivery-manifest', activeOrderId],
         queryFn: () => getDeliveryManifest(activeOrderId),
-        enabled: !!activeOrderId,
+        enabled: !!activeOrderId && !isDemoMode,
     });
 
     const {
@@ -56,19 +174,38 @@ export default function GuardDeliveriesScreen() {
     } = useQuery({
         queryKey: ['gate-pickups', activeOrderId],
         queryFn: () => getGatePickups(activeOrderId),
-        enabled: !!activeOrderId,
+        enabled: !!activeOrderId && !isDemoMode,
     });
 
     const acceptMutation = useMutation({
-        mutationFn: () =>
-            acceptGateManifest(activeOrderId, {
+        mutationFn: () => {
+            if (isDemoMode) {
+                return Promise.resolve({ demo: true });
+            }
+            return acceptGateManifest(activeOrderId, {
                 packagesReceived: parseInt(receivedPackages, 10) || 1,
-            }),
+            });
+        },
         onSuccess: () => {
+            const countNum = parseInt(receivedPackages, 10) || 1;
             setAcceptModalVisible(false);
-            queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
-            queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
-            queryClient.invalidateQueries({ queryKey: ['group-orders-deliveries'] });
+            if (isDemoMode) {
+                setDemoManifests((prev) => ({
+                    ...prev,
+                    [activeOrderId]: {
+                        ...prev[activeOrderId],
+                        status: 'ACCEPTED_AT_GATE',
+                        totalPackagesReceived: countNum,
+                    },
+                }));
+                setDemoOrders((prev) =>
+                    prev.map((o) => (o._id === activeOrderId ? { ...o, status: 'DELIVERING' } : o))
+                );
+            } else {
+                queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
+                queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
+                queryClient.invalidateQueries({ queryKey: ['group-orders-deliveries'] });
+            }
             const msg = t('Packages marked as received at gate.');
             setFeedback({ type: 'success', text: msg });
             Alert.alert(t('Manifest Accepted'), msg);
@@ -81,10 +218,24 @@ export default function GuardDeliveriesScreen() {
     });
 
     const verifyQrMutation = useMutation({
-        mutationFn: (qrToken) => verifyDeliveryQr(activeOrderId, qrToken),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
-            queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
+        mutationFn: (qrToken) => {
+            if (isDemoMode) {
+                return Promise.resolve({ qrToken });
+            }
+            return verifyDeliveryQr(activeOrderId, qrToken);
+        },
+        onSuccess: (_res, qrToken) => {
+            if (isDemoMode) {
+                setDemoPickups((prev) => ({
+                    ...prev,
+                    [activeOrderId]: (prev[activeOrderId] || []).map((p) =>
+                        p.qrToken === qrToken ? { ...p, status: 'DELIVERED' } : p
+                    ),
+                }));
+            } else {
+                queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
+                queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
+            }
             const msg = t('Resident pickup marked SUCCESSFUL.');
             setFeedback({ type: 'success', text: msg });
             Alert.alert(t('Delivery Verified'), msg);
@@ -97,7 +248,12 @@ export default function GuardDeliveriesScreen() {
     });
 
     const requestOtpMutation = useMutation({
-        mutationFn: (flatId) => requestOtpFallback(activeOrderId, flatId),
+        mutationFn: (flatId) => {
+            if (isDemoMode) {
+                return Promise.resolve({ demoOtp: '482910', flatId });
+            }
+            return requestOtpFallback(activeOrderId, flatId);
+        },
         onSuccess: (res) => {
             setOtpCode(res.demoOtp);
             const msg = `${t('Verification OTP for resident:')} ${res.demoOtp}`;
@@ -112,16 +268,29 @@ export default function GuardDeliveriesScreen() {
     });
 
     const verifyOtpMutation = useMutation({
-        mutationFn: () =>
-            verifyOtpFallback(activeOrderId, {
+        mutationFn: () => {
+            if (isDemoMode) {
+                return Promise.resolve({ demo: true });
+            }
+            return verifyOtpFallback(activeOrderId, {
                 flatId: otpFlatId,
                 otp: otpCode,
                 overrideReason: effectiveOtpReason,
-            }),
+            });
+        },
         onSuccess: () => {
             setOtpModalVisible(false);
-            queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
-            queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
+            if (isDemoMode) {
+                setDemoPickups((prev) => ({
+                    ...prev,
+                    [activeOrderId]: (prev[activeOrderId] || []).map((p) =>
+                        p.flatId === otpFlatId ? { ...p, status: 'DELIVERED' } : p
+                    ),
+                }));
+            } else {
+                queryClient.invalidateQueries({ queryKey: ['gate-pickups', activeOrderId] });
+                queryClient.invalidateQueries({ queryKey: ['delivery-manifest', activeOrderId] });
+            }
             const msg = t('Delivery verified via OTP override.');
             setFeedback({ type: 'success', text: msg });
             Alert.alert(t('Success'), msg);
@@ -133,8 +302,8 @@ export default function GuardDeliveriesScreen() {
         },
     });
 
-    const manifest = manifestData?.manifest;
-    const pickups = pickupsData?.pickups ?? [];
+    const manifest = isDemoMode ? demoManifests[activeOrderId] : manifestData?.manifest;
+    const pickups = isDemoMode ? (demoPickups[activeOrderId] ?? []) : (pickupsData?.pickups ?? []);
     const selectedOrder = activeOrders.find((o) => o._id === activeOrderId);
     const deliveredCount = pickups.filter((p) => p.status === 'DELIVERED').length;
 
@@ -192,6 +361,26 @@ export default function GuardDeliveriesScreen() {
                             </View>
                         </View>
                     </View>
+
+                    {isDemoMode ? (
+                        <View style={styles.demoNoticeBanner}>
+                            <MaterialCommunityIcons name="flask-outline" size={18} color="#1E40AF" />
+                            <Text style={styles.demoNoticeText}>
+                                {t('Prototype Examples Active: Sample bulk deliveries shown for demonstration until a live supplier order is dispatched.')}
+                            </Text>
+                            <TouchableOpacity
+                                style={styles.demoResetBtn}
+                                onPress={() => {
+                                    setDemoOrders(INITIAL_DEMO_ORDERS);
+                                    setDemoManifests(INITIAL_DEMO_MANIFESTS);
+                                    setDemoPickups(INITIAL_DEMO_PICKUPS);
+                                    setFeedback({ type: '', text: '' });
+                                }}
+                            >
+                                <Text style={styles.demoResetText}>{t('Reset Demo')}</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : null}
 
                     {feedback.text ? (
                         <View
@@ -552,6 +741,28 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    demoNoticeBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 8,
+        backgroundColor: '#EFF6FF',
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+    },
+    demoNoticeText: { flex: 1, minWidth: 200, fontSize: 12.5, fontWeight: '700', color: '#1E40AF', lineHeight: 17 },
+    demoResetBtn: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#93C5FD',
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
+    demoResetText: { fontSize: 11.5, fontWeight: '800', color: '#1E3A8A' },
     heroEyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, color: '#BFDBFE', marginBottom: 3 },
     heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
     heroSub: { fontSize: 13, color: '#DBEAFE', marginTop: 3, lineHeight: 19 },

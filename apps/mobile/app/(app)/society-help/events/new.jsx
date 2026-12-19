@@ -5,10 +5,18 @@ import { createCommunityEvent } from '../../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import {
+    validateTextField,
+    validateDateStringField,
+    validateTimeStringField,
+    validateIntegerRangeField,
+    extractApiError,
+} from '../../../../src/utils/validation';
 export default function NewEventScreen() {
     const { t } = useTranslation();
     const router = useRouter();
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const [title, setTitle] = useState('');
     const [eventType, setEventType] = useState('Birthday');
     const [startDateStr, setStartDateStr] = useState(todayStr);
@@ -63,18 +71,53 @@ export default function NewEventScreen() {
         (loudSoundEndTime >= '22:00' || loudSoundEndTime < '06:00' || dailyTimeTo > '22:00');
     const handleSubmit = async () => {
         setFormError('');
-        if (!title.trim()) {
-            setFormError(t('Please enter event title.'));
+        const titleErr = validateTextField(title, { required: true, label: 'Event title', min: 3, max: 150 });
+        if (titleErr) {
+            setFormError(t(titleErr));
             return;
         }
         const cleanDate = startDateStr.trim();
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
-            setFormError(t('Please enter a valid date in YYYY-MM-DD format.'));
+        const startErr = validateDateStringField(cleanDate, { required: true, label: 'Start date', disallowPast: true });
+        if (startErr) {
+            setFormError(t(startErr));
             return;
         }
-        if (cleanDate < todayStr) {
-            setFormError(t('Past dates are not allowed. Please select today or a future date.'));
+        const cleanEnd = endDateStr.trim() || cleanDate;
+        const endErr = validateDateStringField(cleanEnd, { required: true, label: 'End date', disallowPast: true });
+        if (endErr) {
+            setFormError(t(endErr));
             return;
+        }
+        if (cleanEnd < cleanDate) {
+            setFormError(t('End date must be on or after start date.'));
+            return;
+        }
+        const fromTimeErr = validateTimeStringField(dailyTimeFrom, { required: true, label: 'Start time' });
+        if (fromTimeErr) {
+            setFormError(t(fromTimeErr));
+            return;
+        }
+        const toTimeErr = validateTimeStringField(dailyTimeTo, { required: true, label: 'End time' });
+        if (toTimeErr) {
+            setFormError(t(toTimeErr));
+            return;
+        }
+        const visitorsErr = validateIntegerRangeField(estimatedVisitors, { required: true, label: 'Estimated visitors', min: 1, max: 5000 });
+        if (visitorsErr) {
+            setFormError(t(visitorsErr));
+            return;
+        }
+        const vehiclesErr = validateIntegerRangeField(expectedVehicles || '0', { required: false, label: 'Expected vehicles', min: 0, max: 2000 });
+        if (vehiclesErr) {
+            setFormError(t(vehiclesErr));
+            return;
+        }
+        if (hasLoudSound) {
+            const soundEndErr = validateTimeStringField(loudSoundEndTime, { required: true, label: 'Music end time' });
+            if (soundEndErr) {
+                setFormError(t(soundEndErr));
+                return;
+            }
         }
         if (useCommonAreas && !commonAreaName.trim()) {
             setFormError(t('Please specify the exact clubhouse or common area venue.'));
@@ -82,16 +125,15 @@ export default function NewEventScreen() {
         }
         try {
             setSubmitting(true);
-            const effectiveEnd = endDateStr.trim() >= cleanDate ? endDateStr.trim() : cleanDate;
             const res = await createCommunityEvent({
                 title: title.trim(),
                 eventType,
                 startDate: new Date(`${cleanDate}T00:00:00`).toISOString(),
-                endDate: new Date(`${effectiveEnd}T23:59:59`).toISOString(),
-                dailyTimeFrom,
-                dailyTimeTo,
-                estimatedVisitors: Number(estimatedVisitors) || 10,
-                expectedVehicles: Number(expectedVehicles) || 0,
+                endDate: new Date(`${cleanEnd}T23:59:59`).toISOString(),
+                dailyTimeFrom: dailyTimeFrom.trim(),
+                dailyTimeTo: dailyTimeTo.trim(),
+                estimatedVisitors: Number(estimatedVisitors),
+                expectedVehicles: Number(expectedVehicles || 0),
                 hasLoudSound,
                 loudSoundType: hasLoudSound ? loudSoundType : undefined,
                 loudSoundEndTime: hasLoudSound ? loudSoundEndTime : undefined,
@@ -102,7 +144,8 @@ export default function NewEventScreen() {
             setCreatedEvent(res.data);
         }
         catch (err) {
-            setFormError(err.response?.data?.error || t('Failed to create event.'));
+            const { message } = extractApiError(err, t('Failed to create event.'));
+            setFormError(message);
         }
         finally {
             setSubmitting(false);
@@ -124,11 +167,6 @@ export default function NewEventScreen() {
         <Text style={styles.label}>{t('Event Title *')}</Text>
         <TextInput style={styles.input} placeholder={t("e.g. Aarav's 5th Birthday Party")} value={title} onChangeText={setTitle}/>
       </View>
-
-      {formError ? (<View style={styles.errorBanner}>
-          <MaterialCommunityIcons name="alert-circle" size={18} color="#DC2626"/>
-          <Text style={styles.errorBannerText}>{formError}</Text>
-        </View>) : null}
 
       
       <View style={styles.formGroup}>

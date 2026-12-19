@@ -45,7 +45,7 @@ export default function ServicesLayout() {
       <Stack.Screen name="provider-portal/profile" options={{ title: t('Provider Profile') }}/>
       <Stack.Screen name="provider-portal/reviews" options={{ title: t('Customer Reviews') }}/>
       <Stack.Screen name="admin/index" options={{ title: t('ServiceHub Admin') }}/>
-      <Stack.Screen name="admin/verification-queue" options={{ title: t('Verification Queue') }}/>
+      <Stack.Screen name="admin/verification-queue" options={{ title: t('Manage Providers') }}/>
       <Stack.Screen name="admin/providers" options={{ title: t('All Providers') }}/>
       <Stack.Screen name="admin/create-provider" options={{ title: t('Create External Account') }}/>
       <Stack.Screen name="admin/complaints" options={{ title: t('Complaints Management') }}/>

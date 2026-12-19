@@ -25,6 +25,7 @@ const index_6 = __importDefault(require("./modules/salary/index"));
 const errorHandler_1 = require("./middleware/errorHandler");
 const roles_1 = require("./shared/auth/roles");
 const app = (0, express_1.default)();
+app.set('trust proxy', 1);
 app.use((0, helmet_1.default)({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use((0, cors_1.default)({
     origin: process.env.NODE_ENV === 'production' ? false : '*',

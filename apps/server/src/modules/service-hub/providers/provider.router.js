@@ -36,6 +36,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./provider.service"));
+const { writeApiLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody, validateParams, idParamSchema } = require("../../../middleware/validate");
+const { createOfferingSchema } = require("../schemas/service-hub.schema");
 const router = (0, express_1.Router)();
 router.get('/', auth_1.authenticate, async (req, res) => {
     const { societyId, userId, role } = req.user;
@@ -57,7 +60,7 @@ router.get('/my-offerings', auth_1.authenticate, async (req, res) => {
     const offerings = await svc.listMyOfferings(req.user.userId);
     res.json(offerings);
 });
-router.post('/offerings', auth_1.authenticate, async (req, res) => {
+router.post('/offerings', auth_1.authenticate, writeApiLimiter, validateBody(createOfferingSchema), async (req, res) => {
     const { userId, societyId, role } = req.user;
     if (!['resident', 'provider_internal', 'president'].includes(role)) {
         return res.status(403).json({ message: 'Only residents can offer resident services' });
@@ -69,7 +72,7 @@ router.post('/offerings', auth_1.authenticate, async (req, res) => {
     });
     res.status(201).json(offering);
 });
-router.patch('/offerings/:id', auth_1.authenticate, async (req, res, next) => {
+router.patch('/offerings/:id', auth_1.authenticate, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         const updated = await svc.updateOffering(req.params.id, req.user.userId, req.body);
         res.json(updated);
@@ -80,7 +83,7 @@ router.patch('/offerings/:id', auth_1.authenticate, async (req, res, next) => {
         next(err);
     }
 });
-router.patch('/offerings/:id/toggle', auth_1.authenticate, async (req, res, next) => {
+router.patch('/offerings/:id/toggle', auth_1.authenticate, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         const updated = await svc.toggleOfferingActive(req.params.id, req.user.userId, req.body?.isActive);
         res.json(updated);
@@ -91,7 +94,7 @@ router.patch('/offerings/:id/toggle', auth_1.authenticate, async (req, res, next
         next(err);
     }
 });
-router.delete('/offerings/:id', auth_1.authenticate, async (req, res, next) => {
+router.delete('/offerings/:id', auth_1.authenticate, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         const result = await svc.deleteOffering(req.params.id, req.user.userId);
         res.json(result);

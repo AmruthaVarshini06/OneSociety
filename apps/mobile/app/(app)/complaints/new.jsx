@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { checkComplaintScope, getSimilarComplaints, submitComplaint, previewClassification } from '../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import { validateTextField, extractApiError } from '../../../src/utils/validation';
 
 const CATEGORIES = [
     { label: 'Lift', icon: 'elevator-passenger' },
@@ -182,14 +183,16 @@ export default function NewComplaintScreen() {
 
     const handleScopeCheckAndSubmit = async () => {
         setFormError('');
-        if (!specificArea.trim()) {
-            const msg = t('Please specify the exact area (e.g. Lift 2, Basement Parking, Corridor near 201).');
+        const areaErr = validateTextField(specificArea, { required: true, label: 'Specific area', min: 2, max: 200 });
+        if (areaErr) {
+            const msg = t(areaErr);
             setFormError(msg);
             Alert.alert(t('Location Required'), msg);
             return;
         }
-        if (!description.trim()) {
-            const msg = t('Please provide a clear description of the problem.');
+        const descErr = validateTextField(description, { required: true, label: 'Description', min: 5, max: 2000 });
+        if (descErr) {
+            const msg = t(descErr);
             setFormError(msg);
             Alert.alert(t('Description Required'), msg);
             return;
@@ -198,6 +201,12 @@ export default function NewComplaintScreen() {
             const msg = t('Please add at least 1 photo for evidence.');
             setFormError(msg);
             Alert.alert(t('Photo Required'), msg);
+            return;
+        }
+        if (photos.length > 6) {
+            const msg = t('Maximum 6 photos allowed.');
+            setFormError(msg);
+            Alert.alert(t('Photo Limit'), msg);
             return;
         }
         setSubmitting(true);
@@ -235,9 +244,9 @@ export default function NewComplaintScreen() {
                 setScopeModalVisible(true);
             }
             else {
-                const msg = err.response?.data?.error || err.message || t('Failed to submit complaint.');
-                setFormError(msg);
-                Alert.alert(t('Error'), msg);
+                const { message } = extractApiError(err, t('Failed to submit complaint.'));
+                setFormError(message);
+                Alert.alert(t('Error'), message);
             }
         }
         finally {

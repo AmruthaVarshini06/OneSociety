@@ -15,6 +15,7 @@ export const startWorkInProgress = (clusterId, data) => apiClient.post(`/api/v1/
 export const addProgressUpdate = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/progress-update`, data);
 export const markSolved = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/solved`, data);
 export const recordCost = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/cost`, data);
+export const createComplaintPaymentOrder = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/payment-order`, data);
 export const recordPayment = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/payment`, data);
 export const markOutOfScope = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/out-of-scope`, data);
 export const overridePriority = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/override-priority`, data);

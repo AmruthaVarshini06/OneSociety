@@ -19,6 +19,15 @@ import { QrCodeDisplay } from '../../../src/components/QrCodeDisplay';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDateTime } from '../../../src/i18n';
+import {
+    validateTextField,
+    validatePhoneField,
+    validateDateStringField,
+    validateTimeStringField,
+    validateIntegerRangeField,
+    cleanPhone,
+    extractApiError,
+} from '../../../src/utils/validation';
 
 function formatPurpose(raw, t) {
     const val = String(raw || '').trim();
@@ -102,16 +111,34 @@ export default function PassesScreen() {
     }, [myPasses, filterTab, searchQuery, t]);
 
     const handleCreatePass = async () => {
-        if (!visitorName.trim()) {
-            Alert.alert(t('Required'), t('Please enter visitor name.'));
+        const nameErr = validateTextField(visitorName, { required: true, label: 'Visitor name', min: 2, max: 120 });
+        if (nameErr) {
+            Alert.alert(t('Invalid Visitor Name'), t(nameErr));
             return;
         }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(visitDate.trim())) {
-            Alert.alert(t('Invalid Date'), t('Please enter visit date as YYYY-MM-DD.'));
+        const phoneErr = validatePhoneField(visitorPhone, { required: false, label: 'Visitor phone' });
+        if (phoneErr) {
+            Alert.alert(t('Invalid Phone'), t(phoneErr));
             return;
         }
-        if (!/^\d{2}:\d{2}$/.test(entryTime.trim()) || !/^\d{2}:\d{2}$/.test(exitTime.trim())) {
-            Alert.alert(t('Invalid Time'), t('Please enter entry and exit times in 24-hour HH:MM format (e.g. 10:00 and 18:00).'));
+        const dateErr = validateDateStringField(visitDate, { required: true, label: 'Visit date', disallowPast: true });
+        if (dateErr) {
+            Alert.alert(t('Invalid Date'), t(dateErr));
+            return;
+        }
+        const entryErr = validateTimeStringField(entryTime, { required: true, label: 'Entry time' });
+        if (entryErr) {
+            Alert.alert(t('Invalid Entry Time'), t(entryErr));
+            return;
+        }
+        const exitErr = validateTimeStringField(exitTime, { required: true, label: 'Exit time' });
+        if (exitErr) {
+            Alert.alert(t('Invalid Exit Time'), t(exitErr));
+            return;
+        }
+        const peopleErr = validateIntegerRangeField(expectedPeople, { required: true, label: 'Expected people', min: 1, max: 50 });
+        if (peopleErr) {
+            Alert.alert(t('Invalid People Count'), t(peopleErr));
             return;
         }
         const validFromDate = new Date(`${visitDate.trim()}T${entryTime.trim()}:00`);
@@ -122,11 +149,12 @@ export default function PassesScreen() {
         }
         try {
             setCreating(true);
+            const cleanedPhone = cleanPhone(visitorPhone);
             const res = await createVisitorPass({
                 visitorName: visitorName.trim(),
-                visitorPhone: visitorPhone.trim() || undefined,
+                visitorPhone: cleanedPhone || undefined,
                 purpose: purpose.trim() || undefined,
-                expectedPeople: Math.max(1, parseInt(expectedPeople, 10) || 1),
+                expectedPeople: parseInt(expectedPeople, 10),
                 visitDate: visitDate.trim(),
                 entryTime: entryTime.trim(),
                 exitTime: exitTime.trim(),
@@ -142,7 +170,8 @@ export default function PassesScreen() {
             setSharePass(res.data);
             loadData();
         } catch (err) {
-            Alert.alert(t('Failed'), err.response?.data?.error || t('Could not create visitor pass.'));
+            const { message } = extractApiError(err, t('Could not create visitor pass.'));
+            Alert.alert(t('Failed'), message);
         } finally {
             setCreating(false);
         }

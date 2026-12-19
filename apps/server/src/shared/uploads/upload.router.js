@@ -7,6 +7,7 @@ const express_1 = require("express");
 const multer_1 = __importDefault(require("multer"));
 const auth_1 = require("../../middleware/auth");
 const upload_service_1 = require("./upload.service");
+const { uploadLimiter } = require("../../middleware/rateLimiter");
 
 const upload = (0, multer_1.default)({
     storage: multer_1.default.memoryStorage(),
@@ -16,13 +17,26 @@ const upload = (0, multer_1.default)({
 const router = (0, express_1.Router)();
 router.use(auth_1.authenticate);
 
-router.post('/', upload.single('file'), async (req, res) => {
+router.post('/', uploadLimiter, upload.single('file'), async (req, res) => {
     try {
-        const folder = req.body?.folder || req.query?.folder || 'visitors';
+        const rawFolder = String(req.body?.folder || req.query?.folder || 'visitors').trim();
+        if (!/^[a-zA-Z0-9_-]{1,40}$/.test(rawFolder)) {
+            res.status(422).json({
+                message: 'Validation error',
+                error: 'Invalid upload folder name.',
+                errors: [{ field: 'folder', path: 'folder', message: 'Invalid upload folder name.' }],
+            });
+            return;
+        }
+        const folder = rawFolder;
         if (req.file && req.file.buffer) {
             const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
             if (!allowed.includes(String(req.file.mimetype || '').toLowerCase())) {
-                res.status(400).json({ error: 'Only JPEG, PNG, and WebP images are supported.' });
+                res.status(422).json({
+                    message: 'Validation error',
+                    error: 'Only JPEG, PNG, and WebP images are supported.',
+                    errors: [{ field: 'file', path: 'file', message: 'Only JPEG, PNG, and WebP images are supported.' }],
+                });
                 return;
             }
             const stored = await (0, upload_service_1.uploadFile)(req.file.buffer, {
@@ -34,14 +48,18 @@ router.post('/', upload.single('file'), async (req, res) => {
         }
         const imageData = req.body?.imageBase64 || req.body?.dataUrl || req.body?.photo;
         if (!imageData) {
-            res.status(400).json({ error: 'Image file or dataUrl is required.' });
+            res.status(422).json({
+                message: 'Validation error',
+                error: 'Image file or dataUrl is required.',
+                errors: [{ field: 'file', path: 'file', message: 'Image file or dataUrl is required.' }],
+            });
             return;
         }
         const stored = await (0, upload_service_1.saveDataUrlImage)(imageData, { folder });
         res.status(201).json(stored);
     }
     catch (err) {
-        res.status(err.statusCode || 400).json({ error: err.message || 'Image upload failed.' });
+        res.status(err.statusCode || 422).json({ error: err.message || 'Image upload failed.' });
     }
 });
 

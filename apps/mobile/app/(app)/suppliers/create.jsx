@@ -151,10 +151,14 @@ export default function CreateSupplierScreen() {
                             <View style={styles.col}>
                                 <TextInput
                                     label={t('Username *')}
+                                    placeholder={t('e.g. supplier.greenvalley')}
                                     value={form.username}
                                     onChangeText={(v) => setField('username', v.toLowerCase())}
                                     mode="outlined"
                                     autoCapitalize="none"
+                                    autoCorrect={false}
+                                    autoComplete="off"
+                                    textContentType="none"
                                     outlineColor="#CBD5E1"
                                     activeOutlineColor="#1D4ED8"
                                     error={!!errors.username}
@@ -170,10 +174,13 @@ export default function CreateSupplierScreen() {
                             <View style={styles.col}>
                                 <TextInput
                                     label={t('Temporary Password *')}
+                                    placeholder={t('e.g. Temp@1234')}
                                     value={form.tempPassword}
                                     onChangeText={(v) => setField('tempPassword', v)}
                                     mode="outlined"
                                     secureTextEntry={!showPassword}
+                                    autoComplete="new-password"
+                                    textContentType="newPassword"
                                     outlineColor="#CBD5E1"
                                     activeOutlineColor="#1D4ED8"
                                     right={
@@ -204,9 +211,11 @@ export default function CreateSupplierScreen() {
 
                         <TextInput
                             label={t('Business Name *')}
+                            placeholder={t('e.g. Green Harvest Wholesale')}
                             value={form.businessName}
                             onChangeText={(v) => setField('businessName', v)}
                             mode="outlined"
+                            autoComplete="off"
                             outlineColor="#CBD5E1"
                             activeOutlineColor="#1D4ED8"
                             error={!!errors.businessName}
@@ -222,9 +231,11 @@ export default function CreateSupplierScreen() {
                             <View style={styles.col}>
                                 <TextInput
                                     label={t('Contact Person *')}
+                                    placeholder={t('e.g. Krishna Rao')}
                                     value={form.contactName}
                                     onChangeText={(v) => setField('contactName', v)}
                                     mode="outlined"
+                                    autoComplete="off"
                                     outlineColor="#CBD5E1"
                                     activeOutlineColor="#1D4ED8"
                                     error={!!errors.contactName}
@@ -240,10 +251,14 @@ export default function CreateSupplierScreen() {
                             <View style={styles.col}>
                                 <TextInput
                                     label={t('Mobile Number *')}
+                                    placeholder={t('e.g. 9876543210')}
                                     value={form.contactPhone}
                                     onChangeText={(v) => setField('contactPhone', v.replace(/\D/g, ''))}
                                     mode="outlined"
                                     keyboardType="phone-pad"
+                                    inputMode="tel"
+                                    autoComplete="tel"
+                                    textContentType="telephoneNumber"
                                     maxLength={10}
                                     outlineColor="#CBD5E1"
                                     activeOutlineColor="#1D4ED8"

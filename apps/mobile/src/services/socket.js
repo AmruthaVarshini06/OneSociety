@@ -4,7 +4,7 @@ import { useAuthStore } from '../store/auth';
 
 const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL ??
     process.env.EXPO_PUBLIC_API_URL ??
-    'http://localhost:3000';
+    'http://localhost:4000';
 
 let socket = null;
 let isRefreshingSocketToken = false;

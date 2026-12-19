@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { authService } from '../../src/services/auth';
 import { useAuthStore } from '../../src/store/auth';
 import { translateServerMessage } from '../../src/i18n';
+import { extractApiError, validatePasswordStrength } from '../../src/utils/validation';
 export default function ChangePasswordScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -34,8 +35,10 @@ export default function ChangePasswordScreen() {
             router.replace(`/(app)/home/${routeSegment}`);
         },
         onError: (error) => {
-            const message = translateServerMessage(error.response?.data?.message, 'common.error');
-            setSnackbarMessage(message);
+            const { message, fieldErrors } = extractApiError(error, t('common.error'));
+            if (fieldErrors.currentPassword) setCurrentError(fieldErrors.currentPassword);
+            if (fieldErrors.newPassword) setNewError(fieldErrors.newPassword);
+            setSnackbarMessage(translateServerMessage(message, 'common.error'));
             setSnackbarVisible(true);
         },
     });
@@ -55,21 +58,30 @@ export default function ChangePasswordScreen() {
     function validate() {
         let valid = true;
         if (!currentPassword.trim()) {
-            setCurrentError(t('login.error.required'));
+            setCurrentError(t('Current password is required.'));
+            valid = false;
+        }
+        else if (currentPassword.length < 6) {
+            setCurrentError(t('Current password must be at least 6 characters.'));
             valid = false;
         }
         else {
             setCurrentError('');
         }
-        if (!newPassword.trim()) {
-            setNewError(t('login.error.required'));
+        const pwdErr = validatePasswordStrength(newPassword, { minLength: 8, requireComplexity: true, label: 'New password' });
+        if (pwdErr) {
+            setNewError(t(pwdErr));
+            valid = false;
+        }
+        else if (newPassword === currentPassword) {
+            setNewError(t('New password must be different from current password.'));
             valid = false;
         }
         else {
             setNewError('');
         }
         if (!confirmPassword.trim()) {
-            setConfirmError(t('login.error.required'));
+            setConfirmError(t('Please confirm your new password.'));
             valid = false;
         }
         else if (newPassword !== confirmPassword) {

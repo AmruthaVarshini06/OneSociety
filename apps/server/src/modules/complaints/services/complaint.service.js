@@ -418,7 +418,10 @@ async function getClusterDetails(clusterId, societyId, isPresident, viewerUserId
 
     const [compsRes, ratingsRes, workerReqRes] = await Promise.all([
         (0, supabase_1.query)(
-            `SELECT c.*, COALESCE(u.full_name, u.username) AS resident_name
+            `SELECT c.*, COALESCE(u.full_name, u.username) AS resident_name,
+                    u.username AS resident_username,
+                    u.phone AS resident_phone,
+                    u.email AS resident_email
              FROM complaints c
              LEFT JOIN users u ON u.id = c.resident_id
              WHERE c.cluster_id = $1
@@ -563,8 +566,12 @@ async function getClusterDetails(clusterId, societyId, isPresident, viewerUserId
         complaintIds: compsRes.rows.map((r) => ({
             _id: r.id,
             id: r.id,
+            complaintNumber: r.complaint_number || null,
             residentId: r.resident_id,
             residentName: r.resident_name || 'Resident',
+            residentUsername: isPresident ? (r.resident_username || null) : undefined,
+            residentPhone: isPresident ? (r.resident_phone || null) : undefined,
+            residentEmail: isPresident ? (r.resident_email || null) : undefined,
             title: r.title,
             description: r.description,
             photos: Array.isArray(r.photos) ? r.photos : [],
@@ -647,7 +654,7 @@ async function hideSpamComplaint(complaintId, presidentId, societyId, reason) {
     return res.rows[0];
 }
 
-async function submitComplaintRating(clusterId, residentId, societyId, rating, review) {
+async function submitComplaintRating(clusterId, residentId, societyId, rating, review, userRole = 'resident') {
     const numRating = Number(rating);
     if (!Number.isInteger(numRating) || numRating < 1 || numRating > 5) {
         const err = new Error('Rating must be an integer between 1 and 5.');
@@ -675,7 +682,8 @@ async function submitComplaintRating(clusterId, residentId, societyId, rating, r
         `SELECT id FROM complaints WHERE cluster_id = $1 AND resident_id = $2 LIMIT 1`,
         [clusterId, residentId]
     );
-    if (ownCompRes.rows.length === 0) {
+    const isPresident = String(userRole || '').toLowerCase() === 'president';
+    if (ownCompRes.rows.length === 0 && !isPresident) {
         const err = new Error('Only residents who reported this complaint can submit a rating.');
         err.statusCode = 403;
         throw err;
@@ -698,7 +706,7 @@ async function submitComplaintRating(clusterId, residentId, societyId, rating, r
          RETURNING *`,
         [
             clusterId,
-            ownCompRes.rows[0].id,
+            ownCompRes.rows[0]?.id || null,
             societyId,
             residentId,
             cluster.assigned_provider_user_id || null,
@@ -709,15 +717,17 @@ async function submitComplaintRating(clusterId, residentId, societyId, rating, r
     );
     const created = insRes.rows[0];
 
+    const raterLabel = isPresident ? 'Society President' : 'Resident';
     const presRes = await (0, supabase_1.query)(
         `SELECT id FROM users WHERE society_id = $1 AND role = 'president' AND is_active = TRUE`,
         [societyId]
     );
     for (const p of presRes.rows) {
+        if (String(p.id) === String(residentId)) continue;
         await (0, notification_service_1.sendNotification)(
             p.id,
             `New Repair Rating (${numRating}/5 ⭐)`,
-            `Resident rated "${cluster.title}" ${numRating}/5${review ? `: "${String(review).trim()}"` : '.'}`,
+            `${raterLabel} rated "${cluster.title}" ${numRating}/5${review ? `: "${String(review).trim()}"` : '.'}`,
             'COMPLAINT_RATED',
             clusterId,
             { module: 'complaints-admin', clusterId, rating: numRating }
@@ -727,7 +737,7 @@ async function submitComplaintRating(clusterId, residentId, societyId, rating, r
         await (0, notification_service_1.sendNotification)(
             cluster.assigned_provider_user_id,
             `You received a ${numRating}/5 ⭐ rating`,
-            `Resident feedback for "${cluster.title}"${review ? `: "${String(review).trim()}"` : '.'}`,
+            `${raterLabel} feedback for "${cluster.title}"${review ? `: "${String(review).trim()}"` : '.'}`,
             'COMPLAINT_RATED_WORKER',
             clusterId,
             { module: 'worker-complaints', clusterId, rating: numRating }

@@ -3,8 +3,8 @@ import { Platform } from 'react-native';
 import { useAuthStore } from '../store/auth';
 import { translateServerMessage } from '../i18n';
 const BASE_URL = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname === 'localhost'
-    ? 'http://localhost:3000'
-    : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000');
+    ? 'http://localhost:4000'
+    : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000');
 const apiClient = axios.create({
     baseURL: BASE_URL,
     timeout: 15000,
@@ -35,6 +35,10 @@ function processQueue(error, token = null) {
 function normalizeIds(val, seen = new WeakSet()) {
     if (!val || typeof val !== 'object')
         return val;
+    if ((typeof Blob !== 'undefined' && val instanceof Blob) ||
+        (typeof ArrayBuffer !== 'undefined' && (val instanceof ArrayBuffer || ArrayBuffer.isView(val)))) {
+        return val;
+    }
     if (seen.has(val))
         return val;
     seen.add(val);
@@ -65,11 +69,26 @@ apiClient.interceptors.response.use((response) => {
     return response;
 }, async (error) => {
     const responseData = error.response?.data;
-    const rawMessage = typeof responseData?.message === 'string'
-        ? responseData.message
-        : typeof responseData?.error === 'string'
-            ? responseData.error
-            : error.message;
+    if (error.response?.status === 422 && Array.isArray(responseData?.errors)) {
+        const fieldErrors = {};
+        for (const item of responseData.errors) {
+            const key = item?.field || item?.path;
+            if (key && item?.message && !fieldErrors[key]) {
+                fieldErrors[key] = item.message;
+            }
+        }
+        error.fieldErrors = fieldErrors;
+    }
+    const firstValidationMsg = Array.isArray(responseData?.errors) && responseData.errors[0]?.message
+        ? responseData.errors[0].message
+        : null;
+    const rawMessage = (error.response?.status === 422 && firstValidationMsg)
+        ? firstValidationMsg
+        : typeof responseData?.message === 'string'
+            ? responseData.message
+            : typeof responseData?.error === 'string'
+                ? responseData.error
+                : error.message;
     const localizedMessage = translateServerMessage(rawMessage);
     if (responseData && typeof responseData === 'object') {
         if (typeof responseData.message === 'string') {

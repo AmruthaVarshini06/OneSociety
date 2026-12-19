@@ -32,6 +32,13 @@ import {
     getSlaEscalations,
     evaluateAiClassifier,
 } from '../../../../src/services/complaints';
+import {
+    USERNAME_REGEX,
+    validateTextField,
+    validatePhoneField,
+    cleanPhone,
+    extractApiError,
+} from '../../../../src/utils/validation';
 
 const CATEGORIES = [
     { label: 'Plumber', value: 'Plumbing', role: 'plumber', icon: 'pipe-wrench' },
@@ -94,17 +101,32 @@ export default function ServiceProvidersAndSlaScreen() {
     }, [loadAll]);
 
     const handleRegister = async () => {
-        if (!fullName.trim() || !username.trim() || !password.trim() || !mobileNumber.trim()) {
-            Alert.alert('Required Fields', 'Please fill Full Name, Username, Password, and Mobile Number.');
+        const nameErr = validateTextField(fullName, { required: true, label: 'Full name', min: 2, max: 120 });
+        if (nameErr) {
+            Alert.alert('Validation Error', nameErr);
+            return;
+        }
+        const cleanUser = username.trim().toLowerCase();
+        if (!cleanUser || !USERNAME_REGEX.test(cleanUser)) {
+            Alert.alert('Validation Error', 'Username must be 3–50 characters (letters, numbers, ., _, -).');
+            return;
+        }
+        if (password.trim().length < 6) {
+            Alert.alert('Validation Error', 'Password must be at least 6 characters.');
+            return;
+        }
+        const phoneErr = validatePhoneField(mobileNumber, { required: true, label: 'Mobile number' });
+        if (phoneErr) {
+            Alert.alert('Validation Error', phoneErr);
             return;
         }
         setSaving(true);
         try {
             const res = await registerCategoryProvider({
                 fullName: fullName.trim(),
-                username: username.trim().toLowerCase(),
+                username: cleanUser,
                 password: password.trim(),
-                mobileNumber: mobileNumber.trim(),
+                mobileNumber: cleanPhone(mobileNumber),
                 category: selectedCat,
                 status: accountActive ? 'ACTIVE' : 'INACTIVE',
             });
@@ -121,7 +143,8 @@ export default function ServiceProvidersAndSlaScreen() {
             setAccountActive(true);
             loadAll();
         } catch (err) {
-            Alert.alert('Registration Error', err.response?.data?.error || 'Failed to create provider account.');
+            const { message } = extractApiError(err, 'Failed to create provider account.');
+            Alert.alert('Registration Error', message);
         } finally {
             setSaving(false);
         }
@@ -406,10 +429,10 @@ export default function ServiceProvidersAndSlaScreen() {
                 <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
                     <Dialog.Title>Register Service Provider</Dialog.Title>
                     <Dialog.Content style={{ gap: 8 }}>
-                        <TextInput label="Full Name *" value={fullName} onChangeText={setFullName} mode="outlined" dense />
-                        <TextInput label="Username *" value={username} onChangeText={setUsername} autoCapitalize="none" mode="outlined" dense />
-                        <TextInput label="Password *" value={password} onChangeText={setPassword} secureTextEntry mode="outlined" dense />
-                        <TextInput label="Mobile Number *" value={mobileNumber} onChangeText={setMobileNumber} keyboardType="phone-pad" mode="outlined" dense />
+                        <TextInput label="Full Name *" placeholder="e.g. Raju Kumar" value={fullName} onChangeText={setFullName} autoComplete="off" mode="outlined" dense />
+                        <TextInput label="Username *" placeholder="e.g. raju_plumber" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" mode="outlined" dense />
+                        <TextInput label="Password *" placeholder="e.g. Worker@123" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" textContentType="newPassword" mode="outlined" dense />
+                        <TextInput label="Mobile Number *" placeholder="e.g. 9876543210" value={mobileNumber} onChangeText={setMobileNumber} keyboardType="phone-pad" inputMode="tel" autoComplete="tel" textContentType="telephoneNumber" mode="outlined" dense />
                         <Text style={styles.societyNote}>
                             Assigned Society: <Text style={{ fontWeight: '800', color: '#0F172A' }}>{selectedSociety?.name || 'Current Society'}</Text>
                         </Text>
