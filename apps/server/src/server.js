@@ -11,6 +11,7 @@ const app_1 = __importDefault(require("./app"));
 const supabase_1 = require("./config/supabase");
 const socket_1 = require("./config/socket");
 const agenda_1 = require("./config/agenda");
+const { shutdownRateLimiters } = require("./middleware/rateLimiter");
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const DB_CONNECT_ATTEMPTS = 5;
 
@@ -46,6 +47,11 @@ async function bootstrap() {
             console.info(`[SERVER] ${signal} received — shutting down gracefully`);
             try {
                 await agenda_1.agenda.stop();
+            }
+            catch {
+            }
+            try {
+                shutdownRateLimiters();
             }
             catch {
             }

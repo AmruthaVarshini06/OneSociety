@@ -21,6 +21,7 @@ exports.LoginSchema = zod_1.z.object({
     password: zod_1.z.string().min(6, 'Password must be at least 6 characters'),
     societyId: zod_1.z.string().uuid('Please select a society'),
     providerCategory: zod_1.z.enum(['MAID', 'TUTOR']).optional(),
+    expectedRole: zod_1.z.enum(roles_1.ROLES).optional(),
 }).refine((data) => Boolean(data.flatNumber || data.username), {
     message: 'Flat number or username is required',
     path: ['flatNumber'],

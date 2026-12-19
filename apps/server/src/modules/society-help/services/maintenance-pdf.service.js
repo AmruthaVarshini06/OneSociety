@@ -2,7 +2,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generateDueReceiptPdf = generateDueReceiptPdf;
 exports.generateMonthlyStatementPdf = generateMonthlyStatementPdf;
-const PDFDocument = require("pdfkit");
 
 function formatRs(paise) {
     const num = Number(paise || 0) / 100;
@@ -66,6 +65,7 @@ function numberToIndianWords(num) {
 }
 
 function buildPdfBuffer(renderFn) {
+    const PDFDocument = require("pdfkit");
     return new Promise((resolve, reject) => {
         const doc = new PDFDocument({ margin: 42, size: 'A4' });
         const chunks = [];

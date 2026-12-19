@@ -13,6 +13,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { recordExpense } from '../../../../src/services/society-help';
 import { getSocietyGuards, recordWatchmanSalary } from '../../../../src/services/salary';
 import { useTranslation } from 'react-i18next';
+import {
+    MONTH_YYYY_MM_REGEX,
+    validatePositiveNumberField,
+    validateTextField,
+    extractApiError,
+} from '../../../../src/utils/validation';
 
 const TABS = [
     { key: 'EXPENSE', label: 'Society Expense', icon: 'receipt-text-outline' },
@@ -73,10 +79,24 @@ export default function MaintenanceControlScreen() {
     const [linkingComplaint, setLinkingComplaint] = useState(false);
 
     const handleRecordExpense = async () => {
-        if (!expenseCategory || !expenseAmount || !expensePayee) {
-            const msg = t('Please fill all expense fields.');
+        if (!expenseCategory) {
+            const msg = t('Please select an expense category.');
             setFeedback({ type: 'error', text: msg });
             Alert.alert(t('Required'), msg);
+            return;
+        }
+        const amtErr = validatePositiveNumberField(expenseAmount, { required: true, label: 'Expense amount', min: 1, max: 10000000 });
+        if (amtErr) {
+            const msg = t(amtErr);
+            setFeedback({ type: 'error', text: msg });
+            Alert.alert(t('Invalid Amount'), msg);
+            return;
+        }
+        const payeeErr = validateTextField(expensePayee, { required: true, label: 'Payee', min: 2, max: 150 });
+        if (payeeErr) {
+            const msg = t(payeeErr);
+            setFeedback({ type: 'error', text: msg });
+            Alert.alert(t('Invalid Payee'), msg);
             return;
         }
         if (!expenseProof.trim()) {
@@ -91,9 +111,9 @@ export default function MaintenanceControlScreen() {
             await recordExpense({
                 category: expenseCategory,
                 amountPaise: Math.round(Number(expenseAmount) * 100),
-                payee: expensePayee,
-                description: expenseDesc,
-                proofPhotos: [expenseProof],
+                payee: expensePayee.trim(),
+                description: expenseDesc.trim(),
+                proofPhotos: [expenseProof.trim()],
             });
             const msg = `₹${Number(expenseAmount).toLocaleString('en-IN')} ${t('recorded under')} ${t(expenseCategory)} ${t('with verified proof.')}`;
             setFeedback({ type: 'success', text: msg });
@@ -101,7 +121,7 @@ export default function MaintenanceControlScreen() {
             setExpenseAmount('');
             setExpensePayee('');
         } catch (err) {
-            const msg = err.response?.data?.error || t('Failed to record expense.');
+            const { message: msg } = extractApiError(err, t('Failed to record expense.'));
             setFeedback({ type: 'error', text: msg });
             Alert.alert(t('Error'), msg);
         } finally {
@@ -110,21 +130,40 @@ export default function MaintenanceControlScreen() {
     };
 
     const handleDisburseSalary = async () => {
-        if (!salaryMonth || !salaryAmount) {
-            const msg = t('Please specify month and salary amount.');
+        if (!guardUserId) {
+            const msg = t('Please select a security guard.');
             setFeedback({ type: 'error', text: msg });
             Alert.alert(t('Required'), msg);
+            return;
+        }
+        if (!MONTH_YYYY_MM_REGEX.test(salaryMonth.trim())) {
+            const msg = t('Salary month must be in YYYY-MM format (e.g. 2026-12).');
+            setFeedback({ type: 'error', text: msg });
+            Alert.alert(t('Invalid Month'), msg);
+            return;
+        }
+        const amtErr = validatePositiveNumberField(salaryAmount, { required: true, label: 'Salary amount', min: 1, max: 10000000 });
+        if (amtErr) {
+            const msg = t(amtErr);
+            setFeedback({ type: 'error', text: msg });
+            Alert.alert(t('Invalid Amount'), msg);
+            return;
+        }
+        if (!expenseProof.trim()) {
+            const msg = t('A payment receipt or proof photo URL is required.');
+            setFeedback({ type: 'error', text: msg });
+            Alert.alert(t('Proof Required'), msg);
             return;
         }
         try {
             setPayingSalary(true);
             setFeedback({ type: '', text: '' });
             await recordWatchmanSalary({
-                guardUserId: guardUserId || '664000000000000000000003',
-                month: salaryMonth,
+                guardUserId,
+                month: salaryMonth.trim(),
                 amountPaise: Math.round(Number(salaryAmount) * 100),
                 reference: '',
-                proofPhoto: expenseProof,
+                proofPhoto: expenseProof.trim(),
             });
             const selectedGuard = guards.find((g) => g.id === guardUserId);
             const guardLabel = selectedGuard ? (selectedGuard.fullName || selectedGuard.username) : t('Security Officer');
@@ -132,7 +171,7 @@ export default function MaintenanceControlScreen() {
             setFeedback({ type: 'success', text: msg });
             Alert.alert(t('Salary Disbursed'), msg);
         } catch (err) {
-            const msg = err.response?.data?.error || t('Failed to record salary.');
+            const { message: msg } = extractApiError(err, t('Failed to record salary.'));
             setFeedback({ type: 'error', text: msg });
             Alert.alert(t('Error'), msg);
         } finally {

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
 import { TextInput, Text, HelperText, Snackbar, ActivityIndicator, Surface } from 'react-native-paper';
 import { useRouter } from 'expo-router';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { authService } from '../../src/services/auth';
 import { useAuthStore } from '../../src/store/auth';
+import { USERNAME_REGEX, extractApiError } from '../../src/utils/validation';
 
 const SERVICE_PROVIDER_TYPES = [
     {
@@ -54,25 +55,37 @@ export default function ServiceProviderLoginScreen() {
             }
         },
         onError: (error) => {
-            const message = !error.response
-                ? 'Cannot reach server. Make sure the backend is running on port 3000.'
-                : (error.response?.data?.message || error.response?.data?.error || t('login.error.invalidCredentials'));
-            setSnackbarMessage(message);
+            const { message, fieldErrors } = extractApiError(error, t('login.error.invalidCredentials'));
+            if (fieldErrors.username) setUsernameError(fieldErrors.username);
+            if (fieldErrors.password) setPasswordError(fieldErrors.password);
+            const finalMsg = !error.response
+                ? t('Cannot reach server. Please ensure the backend server is running.')
+                : message;
+            setSnackbarMessage(finalMsg);
             setSnackbarVisible(true);
         },
     });
 
     function validate() {
         let valid = true;
-        if (!username.trim()) {
-            setUsernameError(t('login.error.required'));
+        const cleanUser = username.trim();
+        if (!cleanUser) {
+            setUsernameError(t('Username is required.'));
+            valid = false;
+        }
+        else if (!USERNAME_REGEX.test(cleanUser)) {
+            setUsernameError(t('Username must be 3–50 chars (letters, numbers, ., _, -).'));
             valid = false;
         }
         else {
             setUsernameError('');
         }
         if (!password.trim()) {
-            setPasswordError(t('login.error.required'));
+            setPasswordError(t('Password is required.'));
+            valid = false;
+        }
+        else if (password.length < 6) {
+            setPasswordError(t('Password must be at least 6 characters.'));
             valid = false;
         }
         else {

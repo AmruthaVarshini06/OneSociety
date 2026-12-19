@@ -5,6 +5,13 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLocalVendors, createLocalVendor, updateLocalVendor } from '../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import {
+    validateTextField,
+    validatePhoneField,
+    validatePositiveNumberField,
+    cleanPhone,
+    extractApiError,
+} from '../../../../src/utils/validation';
 
 const TRADE_FILTERS = [
     { key: 'ALL', label: 'All Trades' },
@@ -88,17 +95,36 @@ export default function LocalVendorsDirectoryScreen() {
     };
 
     const handleSave = async () => {
-        if (!name.trim() || !phone.trim() || !trade.trim()) {
-            Alert.alert(t('Required Fields'), t('Name, phone, and trade are required.'));
+        const nameErr = validateTextField(name, { required: true, label: 'Vendor name', min: 2, max: 120 });
+        if (nameErr) {
+            Alert.alert(t('Invalid Name'), t(nameErr));
             return;
         }
+        const phoneErr = validatePhoneField(phone, { required: true, label: 'Phone number' });
+        if (phoneErr) {
+            Alert.alert(t('Invalid Phone'), t(phoneErr));
+            return;
+        }
+        const tradeErr = validateTextField(trade, { required: true, label: 'Trade', min: 2, max: 100 });
+        if (tradeErr) {
+            Alert.alert(t('Invalid Trade'), t(tradeErr));
+            return;
+        }
+        if (visitRate.trim()) {
+            const rateErr = validatePositiveNumberField(visitRate, { required: false, label: 'Visit rate', min: 0, max: 1000000 });
+            if (rateErr) {
+                Alert.alert(t('Invalid Visit Rate'), t(rateErr));
+                return;
+            }
+        }
+        const cleanedPhone = cleanPhone(phone);
         const visitRatePaise = visitRate.trim() ? Math.round(parseFloat(visitRate) * 100) : 0;
         setSaving(true);
         try {
             if (editingVendor) {
                 await updateLocalVendor(editingVendor._id || editingVendor.id, {
                     name: name.trim(),
-                    phone: phone.trim(),
+                    phone: cleanedPhone,
                     trade: trade.trim(),
                     visitRatePaise,
                     isActive: isActiveVendor,
@@ -109,7 +135,7 @@ export default function LocalVendorsDirectoryScreen() {
             else {
                 await createLocalVendor({
                     name: name.trim(),
-                    phone: phone.trim(),
+                    phone: cleanedPhone,
                     trade: trade.trim(),
                     visitRatePaise,
                     isActive: isActiveVendor,
@@ -121,7 +147,8 @@ export default function LocalVendorsDirectoryScreen() {
             fetchVendors();
         }
         catch (err) {
-            Alert.alert(t('Error'), err?.response?.data?.error || t('Failed to save vendor'));
+            const { message } = extractApiError(err, t('Failed to save vendor'));
+            Alert.alert(t('Error'), message);
         }
         finally {
             setSaving(false);

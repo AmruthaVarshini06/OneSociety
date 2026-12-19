@@ -8,6 +8,15 @@ import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createExternalAccount } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
+import {
+    USERNAME_REGEX,
+    validateTextField,
+    validatePhoneField,
+    validateEmailField,
+    validateIntegerRangeField,
+    cleanPhone,
+    extractApiError,
+} from '../../../../src/utils/validation';
 
 export default function CreateExternalProviderScreen() {
     const { t } = useTranslation();
@@ -105,11 +114,17 @@ export default function CreateExternalProviderScreen() {
     const createMutation = useMutation({
         mutationFn: async () => {
             setErrorMsg('');
-            if (!name.trim() || !phone.trim() || !username.trim() || !oneTimePass.trim()) {
-                throw new Error(t('Full name, phone number, username, and password are required.'));
-            }
-            if (username.trim().length < 3) {
-                throw new Error(t('Username must be at least 3 characters.'));
+            const nameErr = validateTextField(name, { required: true, label: 'Full name', min: 2, max: 120 });
+            if (nameErr) throw new Error(t(nameErr));
+            const phoneErr = validatePhoneField(phone, { required: true, label: 'Phone number' });
+            if (phoneErr) throw new Error(t(phoneErr));
+            const emailErr = validateEmailField(email, { required: false, label: 'Email' });
+            if (emailErr) throw new Error(t(emailErr));
+            const expErr = validateIntegerRangeField(experienceYears || '0', { required: false, label: 'Experience years', min: 0, max: 60 });
+            if (expErr) throw new Error(t(expErr));
+            const cleanUser = username.trim().toLowerCase();
+            if (!cleanUser || !USERNAME_REGEX.test(cleanUser)) {
+                throw new Error(t('Username must be 3–50 characters (letters, numbers, ., _, -).'));
             }
             if (oneTimePass.trim().length < 6) {
                 throw new Error(t('Password must be at least 6 characters.'));
@@ -124,20 +139,20 @@ export default function CreateExternalProviderScreen() {
 
             const res = await createExternalAccount({
                 name: name.trim(),
-                phone: phone.trim(),
+                phone: cleanPhone(phone),
                 email: email.trim() || undefined,
                 gender: gender.trim() || undefined,
                 address: address.trim() || undefined,
                 emergencyContact: emergencyContact.trim() || undefined,
                 serviceCategory,
-                experienceYears: parseInt(experienceYears, 10) || 0,
+                experienceYears: parseInt(experienceYears || '0', 10) || 0,
                 availability: availableDays.trim(),
                 workingHours: workingHours.trim(),
                 description: description.trim(),
                 serviceDetails,
                 verificationStatus: 'VERIFIED',
                 documents,
-                username: username.toLowerCase().trim(),
+                username: cleanUser,
                 oneTimePassword: oneTimePass.trim(),
             });
             return res.data;
@@ -152,7 +167,7 @@ export default function CreateExternalProviderScreen() {
             setCredentialsDialog(true);
         },
         onError: (err) => {
-            const msg = err.response?.data?.message || err.response?.data?.error || err.message || t('Failed to create provider account');
+            const { message: msg } = extractApiError(err, t('Failed to create provider account'));
             setErrorMsg(msg);
             Alert.alert(t('Creation Failed'), msg);
         },

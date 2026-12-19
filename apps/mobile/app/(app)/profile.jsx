@@ -10,6 +10,15 @@ import i18n, { hydrateLanguage, normalizeLocale, setAppLanguage } from '../../sr
 import { useAuthStore } from '../../src/store/auth';
 import { authService } from '../../src/services/auth';
 import { disconnectSocket } from '../../src/services/socket';
+import {
+    validatePhoneField,
+    validateFlatCodeField,
+    validatePasswordStrength,
+    validateTextField,
+    USERNAME_REGEX,
+    cleanPhone,
+    extractApiError,
+} from '../../src/utils/validation';
 
 const LANGUAGES = [
     { code: 'en', nativeLabel: 'English', englishLabel: 'Default' },
@@ -155,12 +164,13 @@ export default function ProfileScreen() {
             Alert.alert(t('Required'), t('Please enter your current password.'));
             return;
         }
-        if (!newPassword.trim()) {
-            Alert.alert(t('Required'), t('Please enter your new password.'));
+        const pwdErr = validatePasswordStrength(newPassword, { minLength: 8, requireComplexity: true, label: 'New password' });
+        if (pwdErr) {
+            Alert.alert(t('Invalid Password'), t(pwdErr));
             return;
         }
-        if (newPassword.length < 8) {
-            Alert.alert(t('Invalid Password'), t('New password must be at least 8 characters long.'));
+        if (newPassword === currentPassword) {
+            Alert.alert(t('Invalid Password'), t('New password must be different from your current password.'));
             return;
         }
         if (newPassword !== confirmPassword) {
@@ -177,20 +187,30 @@ export default function ProfileScreen() {
             setSnackbarMessage(t('Password changed successfully!'));
             setSnackbarVisible(true);
         } catch (err) {
-            const errMsg =
-                err.response?.data?.message ||
-                err.response?.data?.error ||
-                t('Failed to change password. Please check your current password.');
-            Alert.alert(t('Error'), errMsg);
+            const { message } = extractApiError(err, t('Failed to change password. Please check your current password.'));
+            Alert.alert(t('Error'), message);
         } finally {
             setIsChangingPass(false);
         }
     };
 
     const handleSaveContactAndFlat = async () => {
+        const phoneErr = validatePhoneField(phoneNumber, { required: true, label: 'Phone number' });
+        if (phoneErr) {
+            Alert.alert(t('Invalid Phone'), t(phoneErr));
+            return;
+        }
+        if (hasUnitField && !isGuardRole) {
+            const flatErr = validateFlatCodeField(flatNumber, { required: true, label: 'Flat number' });
+            if (flatErr) {
+                Alert.alert(t('Invalid Flat Number'), t(flatErr));
+                return;
+            }
+        }
+        const cleanPh = cleanPhone(phoneNumber);
         const payload = hasUnitField
-            ? { phone: phoneNumber.trim(), flatNumber: flatNumber.trim() }
-            : { phone: phoneNumber.trim() };
+            ? { phone: cleanPh, flatNumber: flatNumber.trim().toUpperCase() }
+            : { phone: cleanPh };
         try {
             setIsUpdatingDetails(true);
             await authService.updateProfile?.(payload);
@@ -212,8 +232,9 @@ export default function ProfileScreen() {
     };
 
     const handleSaveSocietyName = async () => {
-        if (!societyName.trim()) {
-            Alert.alert(t('Required'), t('Society name cannot be empty.'));
+        const socErr = validateTextField(societyName, { required: true, label: 'Society name', min: 2, max: 120 });
+        if (socErr) {
+            Alert.alert(t('Invalid Society Name'), t(socErr));
             return;
         }
         try {
@@ -234,18 +255,34 @@ export default function ProfileScreen() {
     };
 
     const handleOnboardResident = async () => {
-        if (!resFullName.trim()) {
-            Alert.alert(t('Required'), t('Please enter the resident full name.'));
+        const nameErr = validateTextField(resFullName, { required: true, label: 'Resident full name', min: 2, max: 120 });
+        if (nameErr) {
+            Alert.alert(t('Invalid Name'), t(nameErr));
             return;
         }
-        if (!resFlatNumber.trim()) {
-            Alert.alert(t('Required'), t('Please enter the flat number (e.g. A-102).'));
+        const flatErr = validateFlatCodeField(resFlatNumber, { required: true, label: 'Flat number' });
+        if (flatErr) {
+            Alert.alert(t('Invalid Flat Number'), t(flatErr));
+            return;
+        }
+        const phoneErr = validatePhoneField(resPhone, { required: false, label: 'Phone number' });
+        if (phoneErr) {
+            Alert.alert(t('Invalid Phone'), t(phoneErr));
+            return;
+        }
+        if (resUsername.trim() && !USERNAME_REGEX.test(resUsername.trim())) {
+            Alert.alert(t('Invalid Username'), t('Username must be 3–50 characters (letters, numbers, ., _, -).'));
+            return;
+        }
+        const safePassword = resPassword.trim() || 'Welcome@1234';
+        const pwdErr = validatePasswordStrength(safePassword, { minLength: 8, requireComplexity: true, label: 'Password' });
+        if (pwdErr) {
+            Alert.alert(t('Invalid Password'), t(pwdErr));
             return;
         }
         const safeUsername =
             resUsername.trim() ||
             `${resFullName.toLowerCase().replace(/[^a-z0-9]/g, '')}.${resFlatNumber.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
-        const safePassword = resPassword.trim() || 'Welcome@1234';
         try {
             setIsOnboarding(true);
             const res = await authService.onboardResident?.({

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
 import { getSocket } from '../../../src/services/socket';
 import { formatLocaleNumber, formatLocaleDate, formatLocaleTime } from '../../../src/i18n/index';
+import { validateTextField, extractApiError } from '../../../src/utils/validation';
 
 export default function ShiftHandoverScreen() {
     const { t, i18n } = useTranslation();
@@ -118,8 +119,9 @@ export default function ShiftHandoverScreen() {
     };
 
     const handleSubmit = async () => {
-        if (!notes.trim()) {
-            Alert.alert(t('Required'), t('Please add handover notes (e.g. key items, open gates, issues).'));
+        const notesErr = validateTextField(notes, { required: true, label: 'Handover notes', min: 3, max: 1500 });
+        if (notesErr) {
+            Alert.alert(t('Invalid Handover Notes'), t(notesErr));
             return;
         }
         try {
@@ -149,7 +151,8 @@ export default function ShiftHandoverScreen() {
             }
         }
         catch (err) {
-            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to record shift handover.'));
+            const { message } = extractApiError(err, t('Failed to record shift handover.'));
+            Alert.alert(t('Error'), message);
         }
         finally {
             setLoading(false);

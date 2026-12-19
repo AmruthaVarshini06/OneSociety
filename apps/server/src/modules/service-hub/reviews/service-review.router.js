@@ -36,12 +36,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-review.service"));
+const { writeApiLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody, validateParams, idParamSchema } = require("../../../middleware/validate");
+const { submitServiceReviewSchema, reportReviewAbuseSchema } = require("../schemas/service-hub.schema");
 const router = (0, express_1.Router)();
-router.post('/', auth_1.authenticate, async (req, res) => {
+router.post('/', auth_1.authenticate, writeApiLimiter, validateBody(submitServiceReviewSchema), async (req, res) => {
     const { userId } = req.user;
     const { agreementId, visitId, reviewType, overallRating, punctualityRating, qualityRating, behaviourRating, comment, wouldHireAgain } = req.body;
-    if (!agreementId || !reviewType || !overallRating)
-        return res.status(400).json({ message: 'agreementId, reviewType, overallRating required' });
     let review;
     const ratings = { overallRating: Number(overallRating), punctualityRating: punctualityRating ? Number(punctualityRating) : undefined, qualityRating: qualityRating ? Number(qualityRating) : undefined, behaviourRating: behaviourRating ? Number(behaviourRating) : undefined };
     if (reviewType === 'MID_SERVICE') {
@@ -56,10 +57,8 @@ router.get('/provider/:profileId', async (req, res) => {
     const reviews = await svc.getProviderReviews(req.params.profileId);
     res.json(reviews);
 });
-router.patch('/:id/report-abuse', auth_1.authenticate, async (req, res) => {
+router.patch('/:id/report-abuse', auth_1.authenticate, writeApiLimiter, validateParams(idParamSchema), validateBody(reportReviewAbuseSchema), async (req, res) => {
     const { reason } = req.body;
-    if (!reason)
-        return res.status(400).json({ message: 'reason required' });
     await svc.reportAbuse(req.params.id, req.user.userId, reason);
     res.json({ message: 'Reported' });
 });

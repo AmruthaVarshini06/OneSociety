@@ -7,6 +7,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { createItemRequest } from '../../../../src/services/rental-requests';
+import {
+    validateTextField,
+    validateIntegerRangeField,
+    validatePositiveNumberField,
+    extractApiError,
+} from '../../../../src/utils/validation';
 
 const QUICK_CATEGORIES = [
     { key: 'HOME', label: 'Home' },
@@ -69,8 +75,9 @@ export default function CreateItemRequestScreen() {
 
     const handleSubmit = async () => {
         setFormError('');
-        if (!itemName.trim()) {
-            setFormError(t('Please enter the item name you are looking for.'));
+        const itemErr = validateTextField(itemName, { required: true, label: 'Item name', min: 2, max: 120 });
+        if (itemErr) {
+            setFormError(t(itemErr));
             return;
         }
         if (!category.trim()) {
@@ -81,15 +88,27 @@ export default function CreateItemRequestScreen() {
             setFormError(t('Please enter when you need the item (e.g. 2026-12-16T10:00).'));
             return;
         }
-        const dur = parseInt(durationValue, 10);
-        if (!dur || dur < 1) {
-            setFormError(t('Duration must be at least 1.'));
+        const durErr = validateIntegerRangeField(durationValue, { required: true, label: 'Duration', min: 1, max: 365 });
+        if (durErr) {
+            setFormError(t(durErr));
             return;
         }
+        const dur = parseInt(durationValue, 10);
         const neededDate = new Date(neededFrom.trim());
         if (isNaN(neededDate.getTime())) {
             setFormError(t('Please enter a valid date and time (YYYY-MM-DDTHH:MM).'));
             return;
+        }
+        if (neededDate <= new Date()) {
+            setFormError(t('Needed-from date and time must be in the future.'));
+            return;
+        }
+        if (budgetRs.trim()) {
+            const budgetErr = validatePositiveNumberField(budgetRs, { required: false, label: 'Budget', min: 1, max: 1000000 });
+            if (budgetErr) {
+                setFormError(t(budgetErr));
+                return;
+            }
         }
         const budgetPaise = budgetRs.trim() ? Math.round(parseFloat(budgetRs) * 100) : undefined;
         try {
@@ -114,8 +133,8 @@ export default function CreateItemRequestScreen() {
             }
         }
         catch (err) {
-            const msg = err?.response?.data?.message || (err instanceof Error ? err.message : t('Failed to submit request'));
-            setFormError(msg);
+            const { message } = extractApiError(err, t('Failed to submit request'));
+            setFormError(message);
         }
         finally {
             setIsSubmitting(false);

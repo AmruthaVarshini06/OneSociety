@@ -22,6 +22,7 @@ import { useAuthStore } from '../../src/store/auth';
 import { normalizeLocale, setAppLanguage, translateIfKnown, translateServerMessage } from '../../src/i18n';
 import { Login3DBackdrop } from '../../src/components/Login3DBackdrop';
 import { Role3DCard } from '../../src/components/Role3DCard';
+import { validateFlatCodeField, extractApiError } from '../../src/utils/validation';
 
 const LANGUAGES = [
     { code: 'en', label: 'English' },
@@ -33,6 +34,7 @@ const QUICK_PERSONAS = [
     {
         label: 'Resident (Suresh)',
         role: 'Flat A-102',
+        expectedRole: 'resident',
         username: 'suresh.kumar',
         flatNumber: 'A-102',
         loginMode: 'FLAT',
@@ -45,6 +47,7 @@ const QUICK_PERSONAS = [
     {
         label: 'President (Ramesh)',
         role: 'Flat A-101 • Admin',
+        expectedRole: 'president',
         username: 'ramesh.naidu',
         pass: 'Demo@1234',
         icon: 'crown',
@@ -55,6 +58,7 @@ const QUICK_PERSONAS = [
     {
         label: 'Security Guard',
         role: 'Gate 1 • Ramu',
+        expectedRole: 'guard',
         username: 'guard.gate1',
         pass: 'Guard@1234',
         icon: 'shield-account',
@@ -74,6 +78,7 @@ const QUICK_PERSONAS = [
     {
         label: 'Supplier (Krishna)',
         role: 'Bulk Wholesale',
+        expectedRole: 'supplier',
         username: 'supplier.fresh',
         pass: 'Supplier@1234',
         icon: 'storefront-outline',
@@ -201,11 +206,24 @@ export default function LoginScreen() {
 
     const availablePersonas = QUICK_PERSONAS;
 
+    const selectedPersona = QUICK_PERSONAS.find((p) => (p.username ?? p.id) === selectedRoleKey);
+    const activeExpectedRole = selectedRoleKey === 'custom-president'
+        ? 'president'
+        : selectedPersona?.expectedRole || (loginMode === 'FLAT' ? 'resident' : undefined);
+
     const loginMutation = useMutation({
         mutationFn: () => authService.login(identifier, password, undefined, selectedSociety?.id, {
             loginMode: loginMode === 'FLAT' ? 'flat' : 'username',
+            expectedRole: activeExpectedRole,
         }),
         onSuccess: (data) => {
+            if (activeExpectedRole && data?.user?.role !== activeExpectedRole) {
+                const mismatchMsg = t('Role mismatch: You are not authorized to log in as this role.');
+                setFormError(mismatchMsg);
+                setSnackbarMessage(mismatchMsg);
+                setSnackbarVisible(true);
+                return;
+            }
             setFormError('');
             setTokens(data.accessToken, data.refreshToken);
             setUser(data.user);
@@ -219,12 +237,26 @@ export default function LoginScreen() {
             }
         },
         onError: (error) => {
+            const { message: apiMsg, fieldErrors } = extractApiError(error, t('login.error.invalidCredentials'));
+            if (fieldErrors.flatNumber || fieldErrors.username) {
+                setIdentifierError(fieldErrors.flatNumber || fieldErrors.username);
+            }
+            if (fieldErrors.password) {
+                setPasswordError(fieldErrors.password);
+            }
             const rawMessage = error.response?.data?.message;
+            const isRoleMismatch = error.response?.status === 403
+                && typeof rawMessage === 'string'
+                && rawMessage.includes('Role mismatch');
             const message = !error.response
                 ? t('login.error.network')
-                : rawMessage
-                    ? translateServerMessage(rawMessage, 'login.error.invalidCredentials')
-                    : t('login.error.invalidCredentials');
+                : isRoleMismatch
+                    ? t('Role mismatch: You are not authorized to log in as this role.')
+                    : error.response?.status === 422
+                        ? apiMsg
+                        : rawMessage
+                            ? translateServerMessage(rawMessage, 'login.error.invalidCredentials')
+                            : t('login.error.invalidCredentials');
             setFormError(message);
             setSnackbarMessage(message);
             setSnackbarVisible(true);
@@ -247,15 +279,30 @@ export default function LoginScreen() {
 
     function validate() {
         let valid = true;
-        if (!identifier.trim()) {
-            setIdentifierError(loginMode === 'FLAT' ? t('Flat number is required') : t('login.error.required'));
+        const cleanId = identifier.trim();
+        if (loginMode === 'FLAT') {
+            const flatErr = validateFlatCodeField(cleanId, { required: true, label: t('Flat number') });
+            if (flatErr) {
+                setIdentifierError(t(flatErr));
+                valid = false;
+            }
+            else {
+                setIdentifierError('');
+            }
+        }
+        else if (!cleanId || cleanId.length < 2) {
+            setIdentifierError(t('Username must be at least 2 characters.'));
             valid = false;
         }
         else {
             setIdentifierError('');
         }
         if (!password.trim()) {
-            setPasswordError(t('login.error.required'));
+            setPasswordError(t('Password is required.'));
+            valid = false;
+        }
+        else if (password.length < 6) {
+            setPasswordError(t('Password must be at least 6 characters.'));
             valid = false;
         }
         else {

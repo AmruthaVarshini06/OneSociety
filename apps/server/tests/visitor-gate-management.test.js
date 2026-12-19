@@ -36,6 +36,7 @@ const argon2 = require("argon2");
 const database = require("../src/config/supabase");
 const app = require("../src/app").default;
 const visitorService = require("../src/modules/society-help/services/visitor-approval.service");
+const { resetAllRateLimiters, shutdownRateLimiters } = require("../src/middleware/rateLimiter");
 
 describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved QR Passes", () => {
     const societyId = "11111111-1111-1111-1111-111111111111";
@@ -72,6 +73,7 @@ describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved 
     });
 
     afterAll(() => {
+        shutdownRateLimiters();
         for (const relUrl of createdProofFiles) {
             const rel = relUrl.replace(/^\/proofs\//, "");
             const full = path.resolve(__dirname, "../public/proofs", rel);
@@ -81,8 +83,9 @@ describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved 
         }
     });
 
-    beforeEach(() => {
+    beforeEach(async () => {
         jest.clearAllMocks();
+        await resetAllRateLimiters();
         database.query.mockResolvedValue({ rows: [] });
     });
 

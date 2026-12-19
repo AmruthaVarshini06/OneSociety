@@ -36,8 +36,11 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-request.service"));
+const { writeApiLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody, validateParams, idParamSchema } = require("../../../middleware/validate");
+const { createServiceRequestSchema } = require("../schemas/service-hub.schema");
 const router = (0, express_1.Router)();
-router.post('/', auth_1.authenticate, async (req, res, next) => {
+router.post('/', auth_1.authenticate, writeApiLimiter, validateBody(createServiceRequestSchema), async (req, res, next) => {
     try {
         const { userId, societyId, role } = req.user;
         if (['provider_external', 'maid_external', 'tutor_external'].includes(role))
@@ -76,7 +79,7 @@ router.get('/:id', auth_1.authenticate, async (req, res, next) => {
         next(err);
     }
 });
-router.patch('/:id/respond', auth_1.authenticate, async (req, res, next) => {
+router.patch('/:id/respond', auth_1.authenticate, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         const updated = await svc.respondToRequest(req.params.id, req.user.userId, req.body);
         res.json(updated);
@@ -87,7 +90,7 @@ router.patch('/:id/respond', auth_1.authenticate, async (req, res, next) => {
         next(err);
     }
 });
-router.patch('/:id/status', auth_1.authenticate, async (req, res, next) => {
+router.patch('/:id/status', auth_1.authenticate, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         const updated = await svc.updateRequestStatus(req.params.id, req.user.userId, req.body?.status, req.body?.rejectionReason);
         res.json(updated);
@@ -98,7 +101,7 @@ router.patch('/:id/status', auth_1.authenticate, async (req, res, next) => {
         next(err);
     }
 });
-router.delete('/:id/cancel', auth_1.authenticate, async (req, res, next) => {
+router.delete('/:id/cancel', auth_1.authenticate, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         await svc.cancelRequest(req.params.id, req.user.userId, req.body?.reason);
         res.json({ message: 'Cancelled' });

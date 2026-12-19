@@ -36,12 +36,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-complaint.service"));
+const { complaintLimiter, writeApiLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody, validateParams, idParamSchema } = require("../../../middleware/validate");
+const { fileServiceComplaintSchema, resolveServiceComplaintSchema } = require("../schemas/service-hub.schema");
 const router = (0, express_1.Router)();
-router.post('/', auth_1.authenticate, async (req, res) => {
+router.post('/', auth_1.authenticate, complaintLimiter, validateBody(fileServiceComplaintSchema), async (req, res) => {
     const { userId, societyId } = req.user;
     const { providerProfileId, category, description, requestId, agreementId } = req.body;
-    if (!providerProfileId || !category || !description)
-        return res.status(400).json({ message: 'providerProfileId, category, description required' });
     const complaint = await svc.fileComplaint(userId, societyId, providerProfileId, category, description, requestId, agreementId);
     res.status(201).json(complaint);
 });
@@ -51,12 +52,10 @@ router.get('/', auth_1.authenticate, async (req, res) => {
     const complaints = await svc.getAllComplaints(req.user.societyId, req.query.status);
     res.json(complaints);
 });
-router.patch('/:id/resolve', auth_1.authenticate, async (req, res) => {
+router.patch('/:id/resolve', auth_1.authenticate, writeApiLimiter, validateParams(idParamSchema), validateBody(resolveServiceComplaintSchema), async (req, res) => {
     if (req.user?.role !== 'president')
         return res.status(403).json({ message: 'President only' });
     const { notes, status } = req.body;
-    if (!notes || !status)
-        return res.status(400).json({ message: 'notes and status required' });
     const complaint = await svc.resolveComplaint(req.params.id, req.user.userId, notes, status);
     res.json(complaint);
 });

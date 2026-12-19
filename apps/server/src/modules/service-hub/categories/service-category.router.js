@@ -36,6 +36,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-category.service"));
+const { writeApiLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody } = require("../../../middleware/validate");
+const { createCategorySchema } = require("../schemas/service-hub.schema");
 const router = (0, express_1.Router)();
 router.get('/', async (req, res) => {
     const cats = await svc.listCategories();
@@ -47,13 +50,13 @@ router.get('/:slug', async (req, res) => {
         return res.status(404).json({ message: 'Category not found' });
     res.json(cat);
 });
-router.post('/', auth_1.authenticate, async (req, res) => {
+router.post('/', auth_1.authenticate, writeApiLimiter, validateBody(createCategorySchema), async (req, res) => {
     if (req.user?.role !== 'president')
         return res.status(403).json({ message: 'President only' });
     const cat = await svc.createCategory(req.body);
     res.status(201).json(cat);
 });
-router.post('/:id/options', auth_1.authenticate, async (req, res) => {
+router.post('/:id/options', auth_1.authenticate, writeApiLimiter, async (req, res) => {
     if (req.user?.role !== 'president')
         return res.status(403).json({ message: 'President only' });
     const cat = await svc.addOptionToCategory(req.params.id, req.body);

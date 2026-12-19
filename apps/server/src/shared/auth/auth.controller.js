@@ -57,6 +57,7 @@ async function loginHandler(req, res) {
     const identifier = useFlatLogin ? body.flatNumber : body.username;
     const result = await authService.login(identifier, body.password, body.societyId, body.providerCategory, {
         loginMode: useFlatLogin ? 'flat' : 'username',
+        expectedRole: body.expectedRole,
     });
     res.cookie('refreshToken', result.refreshToken, {
         httpOnly: true,

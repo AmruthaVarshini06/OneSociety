@@ -14,6 +14,7 @@ const jwt = require("jsonwebtoken");
 const argon2 = require("argon2");
 const database = require("../src/config/supabase");
 const app = require("../src/app").default;
+const { resetAllRateLimiters, shutdownRateLimiters } = require("../src/middleware/rateLimiter");
 
 describe("Resident registration, president approval, and flat-number login", () => {
     const societyId = "11111111-1111-1111-1111-111111111111";
@@ -31,10 +32,15 @@ describe("Resident registration, president approval, and flat-number login", () 
         residentToken = jwt.sign({ userId: residentId, role: "resident", societyId }, process.env.JWT_ACCESS_SECRET);
     });
 
-    beforeEach(() => {
+    beforeEach(async () => {
         jest.clearAllMocks();
+        await resetAllRateLimiters();
         // Default: ensureResidentRegistrationSchema ALTER TABLE calls resolve cleanly
         database.query.mockResolvedValue({ rows: [] });
+    });
+
+    afterAll(() => {
+        shutdownRateLimiters();
     });
 
     describe("POST /api/v1/auth/register", () => {
@@ -50,7 +56,7 @@ describe("Resident registration, president approval, and flat-number login", () 
                     societyId,
                 });
 
-            expect(res.status).toBe(400);
+            expect(res.status).toBe(422);
             expect(res.body.message).toBe("Validation error");
             const paths = res.body.errors.map((e) => e.path);
             expect(paths).toEqual(expect.arrayContaining(["fullName", "flatNumber", "email", "phone", "password"]));
