@@ -154,6 +154,7 @@ router.get('/flats/:id', async (req, res) => {
 router.get('/members', async (req, res) => {
     try {
         const societyId = req.user?.societyId;
+        const canViewContact = ['president', 'guard', 'resident', 'secondary_member'].includes(req.user?.role);
         const mRes = await (0, supabase_1.query)(`SELECT u.id, u.username, u.full_name, u.role, u.phone, u.email, f.number AS flat_number, b.name as block_name
        FROM users u
        LEFT JOIN flats f ON u.flat_id = f.id
@@ -165,8 +166,8 @@ router.get('/members', async (req, res) => {
             username: m.username,
             fullName: m.full_name,
             role: m.role,
-            phone: m.phone,
-            email: m.email,
+            phone: canViewContact ? m.phone : null,
+            email: canViewContact ? m.email : null,
             flat: m.flat_number ? `${m.block_name}-${m.flat_number}` : null,
         })));
     }

@@ -14,12 +14,16 @@ module.exports = {
   rules: {
     '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     '@typescript-eslint/no-explicit-any': 'warn',
+    '@typescript-eslint/no-var-requires': 'off',
     '@typescript-eslint/explicit-function-return-type': 'off',
     'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
   },
   overrides: [
     {
-      files: ['apps/mobile/**/*.{ts,tsx}'],
+      files: ['apps/mobile/**/*.{js,jsx,ts,tsx}'],
+      env: {
+        browser: true,
+      },
       plugins: ['react', 'react-hooks'],
       rules: {
         'react-hooks/rules-of-hooks': 'error',
@@ -27,7 +31,7 @@ module.exports = {
       },
     },
     {
-      files: ['**/*.test.ts', '**/*.spec.ts'],
+      files: ['**/*.test.{js,ts}', '**/*.spec.{js,ts}'],
       env: { jest: true },
       rules: {
         '@typescript-eslint/no-explicit-any': 'off',

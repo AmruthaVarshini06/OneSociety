@@ -607,6 +607,10 @@ async function refreshAccessToken(refreshToken) {
     if (!user) {
         throw createHttpError(401, 'Refresh token revoked or user not found');
     }
+    const approvalStatus = String(user.approval_status || 'APPROVED').toUpperCase();
+    if (approvalStatus === 'PENDING' || approvalStatus === 'REJECTED') {
+        throw createHttpError(403, 'Account is not approved');
+    }
     const accessToken = signAccessToken({
         userId: user.id,
         role: user.role,

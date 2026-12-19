@@ -340,8 +340,15 @@ async function updateProviderProfile(userId, updates) {
      RETURNING *`, [updates.name, updates.phone, updates.category, userId]);
     return res.rows[0];
 }
-async function convertToPermanent(providerId, presidentId) {
-    const res = await (0, supabase_1.query)(`UPDATE service_providers SET account_type = 'PERMANENT' WHERE id = $1 RETURNING *`, [providerId]);
+async function convertToPermanent(providerId, presidentId, societyId) {
+    const res = societyId
+        ? await (0, supabase_1.query)(`UPDATE service_providers SET account_type = 'PERMANENT' WHERE id = $1 AND society_id = $2 RETURNING *`, [providerId, societyId])
+        : await (0, supabase_1.query)(`UPDATE service_providers SET account_type = 'PERMANENT' WHERE id = $1 RETURNING *`, [providerId]);
+    if (res.rows.length === 0) {
+        const err = new Error('Provider not found');
+        err.statusCode = 404;
+        throw err;
+    }
     return res.rows[0];
 }
 async function uploadProviderDocument(data) {

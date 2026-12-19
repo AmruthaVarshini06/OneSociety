@@ -28,7 +28,7 @@ async function refreshSocketToken() {
             clearAuth();
             return false;
         }
-        setTokens(newAccessToken, newRefreshToken);
+        setTokens(newAccessToken, newRefreshToken ?? refreshToken);
         return true;
     }
     catch {

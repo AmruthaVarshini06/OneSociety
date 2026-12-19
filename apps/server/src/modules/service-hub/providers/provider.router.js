@@ -156,11 +156,18 @@ router.patch('/:id', auth_1.authenticate, async (req, res) => {
     const updated = await svc.updateProviderProfile(profile.userId.toString(), req.body);
     res.json(updated);
 });
-router.post('/:id/convert-permanent', auth_1.authenticate, async (req, res) => {
+router.post('/:id/convert-permanent', auth_1.authenticate, async (req, res, next) => {
     if (req.user?.role !== 'president')
         return res.status(403).json({ message: 'President only' });
-    const updated = await svc.convertToPermanent(req.params.id, req.user.userId);
-    res.json(updated);
+    try {
+        const updated = await svc.convertToPermanent(req.params.id, req.user.userId, req.user.societyId);
+        res.json(updated);
+    }
+    catch (err) {
+        if (err.statusCode)
+            return res.status(err.statusCode).json({ message: err.message });
+        next(err);
+    }
 });
 router.post('/:id/documents', auth_1.authenticate, async (req, res) => {
     const { userId } = req.user;

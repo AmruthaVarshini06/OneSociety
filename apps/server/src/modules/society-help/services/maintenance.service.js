@@ -336,8 +336,13 @@ async function raiseExpenseQuery(societyId, residentUserId, dto) {
     RETURNING *`, [societyId, residentUserId, dto.flatCode || 'A-102', dto.ledgerEntryId, dto.question.trim()]);
     return res.rows[0];
 }
-async function replyExpenseQuery(queryId, presidentUserId, reply) {
-    const res = await (0, supabase_1.query)(`UPDATE expense_queries
+async function replyExpenseQuery(queryId, presidentUserId, reply, societyId) {
+    const res = societyId
+        ? await (0, supabase_1.query)(`UPDATE expense_queries
+     SET president_reply = $1, replied_at = NOW()
+     WHERE id = $2 AND society_id = $3
+     RETURNING *`, [reply.trim(), queryId, societyId])
+        : await (0, supabase_1.query)(`UPDATE expense_queries
      SET president_reply = $1, replied_at = NOW()
      WHERE id = $2
      RETURNING *`, [reply.trim(), queryId]);

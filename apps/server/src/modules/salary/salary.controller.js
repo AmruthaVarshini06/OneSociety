@@ -17,11 +17,16 @@ async function recordWatchmanSalaryHandler(req, res) {
             res.status(400).json({ error: 'guardUserId, month, and amountPaise are required.' });
             return;
         }
+        const cleanProof = typeof proofPhoto === 'string' ? proofPhoto.trim() : '';
+        if (!cleanProof) {
+            res.status(400).json({ error: 'A receipt or payment proof photo is required to record watchman salary.' });
+            return;
+        }
         const entry = await (0, salary_service_1.recordWatchmanSalaryPayment)(user.societyId, user.userId, guardUserId, {
             month,
             amountPaise: Number(amountPaise),
             reference: reference || '',
-            proofPhoto: proofPhoto || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
+            proofPhoto: cleanProof,
         });
         res.status(201).json(entry);
     }
@@ -33,6 +38,10 @@ async function recordWatchmanSalaryHandler(req, res) {
 async function getGuardSalaryRecordsHandler(req, res) {
     try {
         const user = req.user;
+        if (user.role !== 'guard' && user.role !== 'president') {
+            res.status(403).json({ error: 'Only guards and the president can view salary records.' });
+            return;
+        }
         const records = await (0, salary_service_1.getGuardSalaryRecords)(user.societyId, user.userId);
         res.json(records);
     }
@@ -44,6 +53,10 @@ async function getGuardSalaryRecordsHandler(req, res) {
 async function getSocietyGuardsHandler(req, res) {
     try {
         const user = req.user;
+        if (user.role !== 'president') {
+            res.status(403).json({ error: 'Only the president can list society guards.' });
+            return;
+        }
         const guards = await (0, salary_service_1.getSocietyGuards)(user.societyId);
         res.json(guards);
     }

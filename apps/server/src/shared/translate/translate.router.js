@@ -5,6 +5,17 @@ const auth_1 = require("../../middleware/auth");
 
 const router = (0, express_1.Router)();
 const translationCache = new Map();
+const MAX_CACHE_ENTRIES = 500;
+const MAX_BATCH_TEXTS = 50;
+function setCache(key, value) {
+    if (translationCache.size >= MAX_CACHE_ENTRIES) {
+        const oldestKey = translationCache.keys().next().value;
+        if (oldestKey !== undefined) {
+            translationCache.delete(oldestKey);
+        }
+    }
+    translationCache.set(key, value);
+}
 
 const SARVAM_LANG_MAP = {
     en: 'en-IN',
@@ -79,7 +90,7 @@ async function translateText(text, targetLang) {
                 translated = json[0].map((part) => (Array.isArray(part) ? part[0] : '')).join('') || cleanText;
             }
         }
-        translationCache.set(cacheKey, translated);
+        setCache(cacheKey, translated);
         return translated;
     }
     catch {
@@ -93,6 +104,9 @@ router.post('/', auth_1.authenticate, async (req, res) => {
         return res.status(400).json({ message: 'targetLang is required' });
     }
     if (Array.isArray(texts)) {
+        if (texts.length > MAX_BATCH_TEXTS) {
+            return res.status(400).json({ message: `texts array exceeds maximum of ${MAX_BATCH_TEXTS} items` });
+        }
         const results = await Promise.all(texts.map((item) => translateText(item, targetLang)));
         return res.json({ translations: results });
     }

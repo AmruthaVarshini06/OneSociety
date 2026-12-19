@@ -106,7 +106,7 @@ apiClient.interceptors.response.use((response) => {
                 refreshToken,
             });
             const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data;
-            setTokens(newAccessToken, newRefreshToken);
+            setTokens(newAccessToken, newRefreshToken ?? refreshToken);
             processQueue(null, newAccessToken);
             if (originalRequest.headers) {
                 originalRequest.headers['Authorization'] = `Bearer ${newAccessToken}`;

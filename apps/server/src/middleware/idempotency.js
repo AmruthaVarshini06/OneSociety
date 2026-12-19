@@ -16,22 +16,26 @@ setInterval(() => {
 }, 60_000);
 function idempotencyCheck(req, res, next) {
     const idempotencyKey = req.headers['idempotency-key'];
-    if (!idempotencyKey) {
+    if (!idempotencyKey || typeof idempotencyKey !== 'string') {
         next();
         return;
     }
-    const cacheEntry = cache.get(idempotencyKey);
+    const scope = req.user?.userId || req.ip || 'anon';
+    const cacheKey = `${scope}:${req.method}:${req.originalUrl}:${idempotencyKey}`;
+    const cacheEntry = cache.get(cacheKey);
     if (cacheEntry && cacheEntry.expiresAt > Date.now()) {
         res.status(cacheEntry.statusCode).json(cacheEntry.body);
         return;
     }
     const originalJson = res.json.bind(res);
     res.json = (body) => {
-        cache.set(idempotencyKey, {
-            statusCode: res.statusCode,
-            body,
-            expiresAt: Date.now() + getTtlMs(),
-        });
+        if (res.statusCode < 500) {
+            cache.set(cacheKey, {
+                statusCode: res.statusCode,
+                body,
+                expiresAt: Date.now() + getTtlMs(),
+            });
+        }
         return originalJson(body);
     };
     next();
