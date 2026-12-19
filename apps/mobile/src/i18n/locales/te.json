@@ -26,6 +26,7 @@
       "Domestic Help": "గృహ సహాయం",
       "Resident Tutor": "నివాస ట్యూటర్",
       "Delivery Partner": "డెలివరీ పార్ట్‌నర్",
+      "Maid • Tutor • Maintenance": "మెయిడ్ • ట్యూటర్ • నిర్వహణ",
       "Maid • Tutor": "మెయిడ్ • ట్యూటర్"
     }
   },
@@ -3259,8 +3260,24 @@
   "Back to Roles": "పాత్రలకు తిరిగి వెళ్ళండి",
   "Service Providers": "సేవా ప్రొవైడర్లు",
   "Maid & Tutor Sign In": "మెయిడ్ & ట్యూటర్ సైన్ ఇన్",
+  "Maid, Tutor & Maintenance Sign In": "మెయిడ్, ట్యూటర్ & నిర్వహణ సైన్ ఇన్",
   "SELECT SERVICE PROVIDER TYPE": "సేవా ప్రొవైడర్ రకాన్ని ఎంచుకోండి",
   "Tutor Sign In": "ట్యూటర్ సైన్ ఇన్",
   "Maid Sign In": "మెయిడ్ సైన్ ఇన్",
+  "Plumber": "ప్లంబర్",
+  "Plumbing Login": "ప్లంబింగ్ లాగిన్",
+  "Plumber Sign In": "ప్లంబర్ సైన్ ఇన్",
+  "Electrician": "ఎలక్ట్రీషియన్",
+  "Electrical Login": "ఎలక్ట్రికల్ లాగిన్",
+  "Electrician Sign In": "ఎలక్ట్రీషియన్ సైన్ ఇన్",
+  "Security": "సెక్యూరిటీ",
+  "Security Staff Login": "సెక్యూరిటీ సిబ్బంది లాగిన్",
+  "Security Sign In": "సెక్యూరిటీ సైన్ ఇన్",
+  "Housekeeping": "హౌస్‌కీపింగ్",
+  "Cleaning & Waste Login": "శుభ్రత & వ్యర్థాల లాగిన్",
+  "Housekeeping Sign In": "హౌస్‌కీపింగ్ సైన్ ఇన్",
+  "Other": "ఇతర",
+  "General Maintenance": "సాధారణ నిర్వహణ",
+  "Other Sign In": "ఇతర సైన్ ఇన్",
   "Enter the username and password created by the Society President.": "సొసైటీ అధ్యక్షుడు సృష్టించిన యూజర్‌నేమ్ మరియు పాస్‌వర్డ్ నమోదు చేయండి."
 }

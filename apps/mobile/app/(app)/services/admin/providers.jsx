@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Alert, RefreshControl, TouchableOpacity, TextInput, Platform } from 'react-native';
+import { StyleSheet, ScrollView, View, RefreshControl, TouchableOpacity, TextInput, Modal } from 'react-native';
 import { Text, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
@@ -7,7 +7,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAllAdminProviders, removeAdminProvider } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
 
-export default function AdminAllProvidersScreen() {
+const CATEGORY_META = {
+    MAID: { label: 'Maid', badge: 'MAID', icon: 'broom', color: '#D97706', bg: '#FFFBEB' },
+    TUTOR: { label: 'Tutor', badge: 'TUTOR', icon: 'school', color: '#15803D', bg: '#F0FDF4' },
+    PLUMBER: { label: 'Plumber', badge: 'PLUMBER', icon: 'pipe-wrench', color: '#0284C7', bg: '#E0F2FE' },
+    ELECTRICIAN: { label: 'Electrician', badge: 'ELECTRICIAN', icon: 'lightning-bolt', color: '#EA580C', bg: '#FFF7ED' },
+    SECURITY: { label: 'Security', badge: 'SECURITY', icon: 'shield-account', color: '#4F46E5', bg: '#EEF2FF' },
+    HOUSEKEEPING: { label: 'Housekeeping', badge: 'HOUSEKEEPING', icon: 'spray-bottle', color: '#059669', bg: '#ECFDF5' },
+    OTHER: { label: 'Other', badge: 'OTHER', icon: 'wrench', color: '#475569', bg: '#F1F5F9' },
+};
+
+export default function AdminAllProvidersScreen({ defaultTitle } = {}) {
     const { t } = useTranslation();
     const params = useLocalSearchParams();
     const navigation = useNavigation();
@@ -17,12 +27,14 @@ export default function AdminAllProvidersScreen() {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('ALL');
     const [deletingId, setDeletingId] = useState(null);
+    const [confirmTarget, setConfirmTarget] = useState(null);
+    const [feedback, setFeedback] = useState({ type: '', text: '' });
 
     React.useLayoutEffect(() => {
         navigation.setOptions({
-            title: isDeleteMode ? t('Delete Provider') : t('View Providers'),
+            title: isDeleteMode ? t('Delete Provider') : t(defaultTitle || 'View Providers'),
         });
-    }, [isDeleteMode, navigation, t]);
+    }, [defaultTitle, isDeleteMode, navigation, t]);
 
     const { data: providers = [], isLoading, isRefetching, refetch } = useQuery({
         queryKey: ['admin-all-providers'],
@@ -38,48 +50,60 @@ export default function AdminAllProvidersScreen() {
             return removeAdminProvider(providerId);
         },
         onSuccess: () => {
+            const removedName = confirmTarget?.name || t('Provider');
             setDeletingId(null);
+            setConfirmTarget(null);
+            setFeedback({
+                type: 'success',
+                text: `${removedName} ${t('has been permanently deleted from the database.')}`,
+            });
             queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
-            if (Platform.OS !== 'web') {
-                Alert.alert(t('Deleted'), t('Provider has been permanently deleted from the database.'));
-            }
         },
         onError: (err) => {
             setDeletingId(null);
-            Alert.alert(t('Delete Error'), err.response?.data?.message || err.message);
+            setConfirmTarget(null);
+            setFeedback({
+                type: 'error',
+                text: err.response?.data?.message || err.response?.data?.error || err.message || t('Failed to delete provider.'),
+            });
         },
     });
 
     const handleDelete = (p) => {
-        const pid = p._id || p.id;
-        const msg = t(
-            'Are you sure you want to permanently delete {{name}} ({{category}})? This will remove the provider and their login account from the database.',
-            { name: p.name, category: p.category === 'TUTOR' ? t('Tutor') : t('Maid') }
-        );
-        if (Platform.OS === 'web' && typeof globalThis !== 'undefined' && typeof globalThis.confirm === 'function') {
-            if (globalThis.confirm(msg)) {
-                deleteMutation.mutate(pid);
-            }
-            return;
-        }
-        Alert.alert(t('Delete Provider'), msg, [
-            { text: t('Cancel'), style: 'cancel' },
-            { text: t('Delete'), style: 'destructive', onPress: () => deleteMutation.mutate(pid) },
-        ]);
+        setFeedback({ type: '', text: '' });
+        setConfirmTarget(p);
+    };
+
+    const confirmDeleteNow = () => {
+        if (!confirmTarget) return;
+        const pid = confirmTarget._id || confirmTarget.id;
+        deleteMutation.mutate(pid);
     };
 
     const getCategory = (p) => {
+        const role = String(p.role || p.serviceRole || '').toLowerCase();
         const cat = String(p.category || p.rawCategory || '').toUpperCase();
-        return cat.includes('TUTOR') || cat.includes('EDUCATION') ? 'TUTOR' : 'MAID';
+        if (role === 'plumber' || cat.includes('PLUMB')) return 'PLUMBER';
+        if (role === 'electrician' || cat.includes('ELECTRIC')) return 'ELECTRICIAN';
+        if (role === 'security' || cat.includes('SECURITY')) return 'SECURITY';
+        if (role === 'housekeeping' || cat.includes('HOUSEKEEP')) return 'HOUSEKEEPING';
+        if (role === 'other' || cat === 'OTHER' || cat.includes('MAINTENANCE')) return 'OTHER';
+        if (role === 'tutor_external' || cat.includes('TUTOR') || cat.includes('EDUCATION')) return 'TUTOR';
+        return 'MAID';
     };
 
-    const maidCount = providers.filter((p) => getCategory(p) === 'MAID').length;
-    const tutorCount = providers.filter((p) => getCategory(p) === 'TUTOR').length;
+    const countByCat = (key) => providers.filter((p) => getCategory(p) === key).length;
+    const maidCount = countByCat('MAID');
+    const tutorCount = countByCat('TUTOR');
+    const plumberCount = countByCat('PLUMBER');
+    const electricianCount = countByCat('ELECTRICIAN');
+    const securityCount = countByCat('SECURITY');
+    const housekeepingCount = countByCat('HOUSEKEEPING');
+    const otherCount = countByCat('OTHER');
 
     const filteredProviders = providers.filter((p) => {
         const cat = getCategory(p);
-        if (activeFilter === 'MAID' && cat !== 'MAID') return false;
-        if (activeFilter === 'TUTOR' && cat !== 'TUTOR') return false;
+        if (activeFilter !== 'ALL' && cat !== activeFilter) return false;
 
         const q = searchQuery.trim().toLowerCase();
         if (!q) return true;
@@ -95,6 +119,11 @@ export default function AdminAllProvidersScreen() {
         { key: 'ALL', label: `${t('All')} (${providers.length})` },
         { key: 'MAID', label: `${t('Maid')} (${maidCount})` },
         { key: 'TUTOR', label: `${t('Tutor')} (${tutorCount})` },
+        { key: 'PLUMBER', label: `${t('Plumber')} (${plumberCount})` },
+        { key: 'ELECTRICIAN', label: `${t('Electrician')} (${electricianCount})` },
+        { key: 'SECURITY', label: `${t('Security')} (${securityCount})` },
+        { key: 'HOUSEKEEPING', label: `${t('Housekeeping')} (${housekeepingCount})` },
+        { key: 'OTHER', label: `${t('Other')} (${otherCount})` },
     ];
 
     return (
@@ -108,15 +137,15 @@ export default function AdminAllProvidersScreen() {
                     <View style={styles.heroTopRow}>
                         <View style={styles.heroTextCol}>
                             <Text style={styles.heroEyebrow}>
-                                {isDeleteMode ? t('SERVICEHUB • DELETE PROVIDER') : t('SERVICEHUB • VIEW PROVIDERS')}
+                                {isDeleteMode ? t('SERVICEHUB • DELETE PROVIDER') : t('SERVICEHUB • MANAGE PROVIDERS')}
                             </Text>
                             <Text style={styles.heroTitle}>
-                                {isDeleteMode ? t('Delete Service Providers') : t('All Service Providers')}
+                                {isDeleteMode ? t('Delete Service Providers') : t(defaultTitle || 'All Service Providers')}
                             </Text>
                             <Text style={styles.heroSub}>
                                 {isDeleteMode
-                                    ? t('Filter Maid or Tutor accounts and delete them permanently from the database.')
-                                    : t('Browse all registered Maid and Tutor service providers in your society.')}
+                                    ? t('Filter Maid, Tutor, Plumber, Electrician, or other accounts and delete them permanently from the database.')
+                                    : t('Browse all registered Maid, Tutor, Plumber, Electrician, and maintenance providers in your society.')}
                             </Text>
                         </View>
                         <TouchableOpacity
@@ -146,6 +175,14 @@ export default function AdminAllProvidersScreen() {
                         <View style={styles.statTile}>
                             <Text style={styles.statValue}>{tutorCount}</Text>
                             <Text style={styles.statLabel}>{t('Tutor')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{plumberCount}</Text>
+                            <Text style={styles.statLabel}>{t('Plumber')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{electricianCount}</Text>
+                            <Text style={styles.statLabel}>{t('Electrician')}</Text>
                         </View>
                     </View>
                 </View>
@@ -188,6 +225,29 @@ export default function AdminAllProvidersScreen() {
                     </ScrollView>
                 </View>
 
+                {feedback.text ? (
+                    <View
+                        style={[
+                            styles.feedbackBanner,
+                            feedback.type === 'error' ? styles.feedbackError : styles.feedbackSuccess,
+                        ]}
+                    >
+                        <MaterialCommunityIcons
+                            name={feedback.type === 'error' ? 'alert-circle-outline' : 'check-circle-outline'}
+                            size={18}
+                            color={feedback.type === 'error' ? '#B91C1C' : '#15803D'}
+                        />
+                        <Text
+                            style={[
+                                styles.feedbackText,
+                                { color: feedback.type === 'error' ? '#B91C1C' : '#15803D' },
+                            ]}
+                        >
+                            {feedback.text}
+                        </Text>
+                    </View>
+                ) : null}
+
                 {isLoading ? (
                     <View style={styles.loadingBox}>
                         <ActivityIndicator size="large" color={isDeleteMode ? '#DC2626' : '#0284C7'} />
@@ -198,16 +258,16 @@ export default function AdminAllProvidersScreen() {
                             <MaterialCommunityIcons name="account-search-outline" size={30} color="#64748B" />
                         </View>
                         <Text style={styles.emptyTitle}>{t('No Providers Found')}</Text>
-                        <Text style={styles.emptySub}>{t('Try adjusting your search or Maid / Tutor filter.')}</Text>
+                        <Text style={styles.emptySub}>{t('Try adjusting your search or category filter.')}</Text>
                     </View>
                 ) : (
                     <View style={styles.cardsGrid}>
                         {filteredProviders.map((p) => {
                             const pid = p._id || p.id;
                             const cat = getCategory(p);
-                            const isTutor = cat === 'TUTOR';
-                            const accent = isTutor ? '#15803D' : '#D97706';
-                            const iconBg = isTutor ? '#F0FDF4' : '#FFFBEB';
+                            const meta = CATEGORY_META[cat] || CATEGORY_META.OTHER;
+                            const accent = meta.color;
+                            const iconBg = meta.bg;
                             const isBusy = deletingId === pid && deleteMutation.isPending;
 
                             return (
@@ -219,7 +279,7 @@ export default function AdminAllProvidersScreen() {
                                         <View style={styles.identityRow}>
                                             <View style={[styles.avatarCircle, { backgroundColor: iconBg }]}>
                                                 <MaterialCommunityIcons
-                                                    name={isTutor ? 'school' : 'broom'}
+                                                    name={meta.icon}
                                                     size={21}
                                                     color={accent}
                                                 />
@@ -227,14 +287,14 @@ export default function AdminAllProvidersScreen() {
                                             <View style={styles.nameCol}>
                                                 <Text style={styles.providerName}>{p.name}</Text>
                                                 <Text style={[styles.providerType, { color: accent }]}>
-                                                    {isTutor ? t('Tutor') : t('Maid')}
+                                                    {t(meta.label)}
                                                     {p.username ? ` • @${p.username}` : ''}
                                                 </Text>
                                             </View>
                                         </View>
                                         <View style={[styles.statusBadge, { backgroundColor: iconBg }]}>
                                             <Text style={[styles.statusBadgeText, { color: accent }]}>
-                                                {isTutor ? t('TUTOR') : t('MAID')}
+                                                {t(meta.badge)}
                                             </Text>
                                         </View>
                                     </View>
@@ -285,6 +345,79 @@ export default function AdminAllProvidersScreen() {
                     </View>
                 )}
             </View>
+
+            <Modal
+                visible={!!confirmTarget}
+                transparent
+                animationType="fade"
+                onRequestClose={() => !deleteMutation.isPending && setConfirmTarget(null)}
+            >
+                <View style={styles.modalBackdrop}>
+                    <View style={styles.modalCard}>
+                        <View style={styles.modalTopRow}>
+                            <View style={styles.modalWarnCircle}>
+                                <MaterialCommunityIcons name="alert-outline" size={26} color="#DC2626" />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.modalEyebrow}>{t('CONFIRM ACCOUNT REMOVAL')}</Text>
+                                <Text style={styles.modalTitle}>{t('Delete Service Provider?')}</Text>
+                            </View>
+                        </View>
+
+                        {confirmTarget ? (() => {
+                            const catKey = getCategory(confirmTarget);
+                            const catMeta = CATEGORY_META[catKey] || CATEGORY_META.OTHER;
+                            return (
+                                <View style={styles.modalSummaryBox}>
+                                    <View style={styles.modalSummaryRow}>
+                                        <Text style={styles.modalProviderName}>{confirmTarget.name}</Text>
+                                        <View style={[styles.modalCatBadge, { backgroundColor: catMeta.bg }]}>
+                                            <Text style={[styles.modalCatText, { color: catMeta.color }]}>
+                                                {t(catMeta.label)}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                    <Text style={styles.modalProviderMeta}>
+                                        {confirmTarget.username ? `@${confirmTarget.username}` : ''}
+                                        {confirmTarget.username && confirmTarget.phone ? ' • ' : ''}
+                                        {confirmTarget.phone || ''}
+                                    </Text>
+                                </View>
+                            );
+                        })() : null}
+
+                        <Text style={styles.modalBodyText}>
+                            {t('This will permanently delete the provider profile and revoke their login account from the database. This action cannot be undone.')}
+                        </Text>
+
+                        <View style={styles.modalActionsRow}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                activeOpacity={0.85}
+                                disabled={deleteMutation.isPending}
+                                onPress={() => setConfirmTarget(null)}
+                            >
+                                <Text style={styles.modalCancelText}>{t('Cancel')}</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.modalDeleteBtn, deleteMutation.isPending && styles.deleteBtnDisabled]}
+                                activeOpacity={0.85}
+                                disabled={deleteMutation.isPending}
+                                onPress={confirmDeleteNow}
+                            >
+                                {deleteMutation.isPending ? (
+                                    <ActivityIndicator size={16} color="#FFFFFF" />
+                                ) : (
+                                    <MaterialCommunityIcons name="trash-can-outline" size={17} color="#FFFFFF" />
+                                )}
+                                <Text style={styles.modalDeleteText}>
+                                    {deleteMutation.isPending ? t('Deleting...') : t('Yes, Delete Account')}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </ScrollView>
     );
 }
@@ -426,4 +559,86 @@ const styles = StyleSheet.create({
     },
     deleteBtnDisabled: { opacity: 0.7 },
     deleteBtnText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
+    feedbackBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        borderWidth: 1,
+    },
+    feedbackSuccess: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+    feedbackError: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+    feedbackText: { flex: 1, fontSize: 13, fontWeight: '700' },
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.58)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 18,
+    },
+    modalCard: {
+        width: '100%',
+        maxWidth: 440,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 20,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 14,
+        shadowColor: '#0F172A',
+        shadowOpacity: 0.22,
+        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 6,
+    },
+    modalTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    modalWarnCircle: {
+        width: 46,
+        height: 46,
+        borderRadius: 14,
+        backgroundColor: '#FEE2E2',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    modalEyebrow: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, color: '#DC2626' },
+    modalTitle: { fontSize: 18, fontWeight: '800', color: '#0F172A', marginTop: 1 },
+    modalSummaryBox: {
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 12,
+        gap: 4,
+    },
+    modalSummaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    modalProviderName: { fontSize: 15, fontWeight: '800', color: '#0F172A', flex: 1 },
+    modalCatBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+    modalCatText: { fontSize: 11, fontWeight: '800' },
+    modalProviderMeta: { fontSize: 12.5, color: '#64748B', fontWeight: '600' },
+    modalBodyText: { fontSize: 13, color: '#475569', lineHeight: 19 },
+    modalActionsRow: { flexDirection: 'row', gap: 10, marginTop: 2 },
+    modalCancelBtn: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 12,
+        borderRadius: 12,
+        backgroundColor: '#F1F5F9',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    modalCancelText: { fontSize: 13.5, fontWeight: '800', color: '#475569' },
+    modalDeleteBtn: {
+        flex: 1.4,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingVertical: 12,
+        borderRadius: 12,
+        backgroundColor: '#DC2626',
+    },
+    modalDeleteText: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' },
 });

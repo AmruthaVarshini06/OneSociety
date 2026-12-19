@@ -4,8 +4,9 @@ import { Text, TextInput, Button, Card, Chip, Dialog, Portal, ActivityIndicator 
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { checkComplaintScope, getSimilarComplaints, submitComplaint } from '../../../src/services/complaints';
+import { checkComplaintScope, getSimilarComplaints, submitComplaint, previewClassification } from '../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import { validateTextField, extractApiError } from '../../../src/utils/validation';
 
 const CATEGORIES = [
     { label: 'Lift', icon: 'elevator-passenger' },
@@ -102,11 +103,34 @@ export default function NewComplaintScreen() {
     const [hasCheckedSimilar, setHasCheckedSimilar] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState('');
+    const [aiPreview, setAiPreview] = useState(null);
+
+    useEffect(() => {
+        if (description.trim().length < 6) {
+            setAiPreview(null);
+            return;
+        }
+        const timer = setTimeout(async () => {
+            try {
+                const res = await previewClassification({
+                    title: specificArea.trim(),
+                    description: description.trim(),
+                    location: `${specificArea} ${block}`,
+                });
+                setAiPreview(res.data);
+            } catch {
+                // Non-fatal preview
+            }
+        }, 450);
+        return () => clearTimeout(timer);
+    }, [description, specificArea, block]);
     const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
     const selectedCatObj = CATEGORIES.find((c) => c.label === category) || CATEGORIES[0];
 
     useEffect(() => {
         if (description.trim().length < 8 || specificArea.trim().length < 3) {
+            setSimilarMatches([]);
+            setHasCheckedSimilar(false);
             return;
         }
         const timer = setTimeout(() => {
@@ -159,14 +183,16 @@ export default function NewComplaintScreen() {
 
     const handleScopeCheckAndSubmit = async () => {
         setFormError('');
-        if (!specificArea.trim()) {
-            const msg = t('Please specify the exact area (e.g. Lift 2, Basement Parking, Corridor near 201).');
+        const areaErr = validateTextField(specificArea, { required: true, label: 'Specific area', min: 2, max: 200 });
+        if (areaErr) {
+            const msg = t(areaErr);
             setFormError(msg);
             Alert.alert(t('Location Required'), msg);
             return;
         }
-        if (!description.trim()) {
-            const msg = t('Please provide a clear description of the problem.');
+        const descErr = validateTextField(description, { required: true, label: 'Description', min: 5, max: 2000 });
+        if (descErr) {
+            const msg = t(descErr);
             setFormError(msg);
             Alert.alert(t('Description Required'), msg);
             return;
@@ -177,20 +203,16 @@ export default function NewComplaintScreen() {
             Alert.alert(t('Photo Required'), msg);
             return;
         }
+        if (photos.length > 6) {
+            const msg = t('Maximum 6 photos allowed.');
+            setFormError(msg);
+            Alert.alert(t('Photo Limit'), msg);
+            return;
+        }
         setSubmitting(true);
         try {
-            const scopeRes = await checkComplaintScope({
-                description,
-                specificArea,
-                category,
-            });
-            if (scopeRes.data.scopeStatus === 'INTERNAL_FLAT_BLOCKED') {
-                setScopeResult(scopeRes.data);
-                setScopeModalVisible(true);
-                setSubmitting(false);
-                return;
-            }
             const res = await submitComplaint({
+                title: specificArea.trim(),
                 category,
                 location: {
                     block: block === 'NONE' ? undefined : block,
@@ -201,16 +223,19 @@ export default function NewComplaintScreen() {
                 photos,
                 linkToClusterId,
             });
-            Alert.alert(t('Complaint Submitted'), t('Your complaint #{{complaintNumber}} has been logged under Issue #{{clusterNumber}}. Priority: {{priorityLevel}}.', {
-                complaintNumber: res.data.complaint.complaintNumber,
-                clusterNumber: res.data.cluster.clusterNumber,
-                priorityLevel: res.data.cluster.priorityLevel,
-            }), [
-                {
-                    text: t('View Issue'),
-                    onPress: () => router.replace(`/(app)/complaints/${res.data.cluster._id}`),
-                },
-            ]);
+            const aiCat = res.data.aiClassification?.category || category;
+            const confPct = res.data.aiClassification?.confidence ? Math.round(res.data.aiClassification.confidence * 100) : null;
+            const routedCnt = res.data.routing?.notifiedCount ?? 0;
+            Alert.alert(
+                t('Complaint Submitted'),
+                `Complaint #${res.data.complaint.complaintNumber} logged! AI classified as ${aiCat}${confPct ? ` (${confPct}%)` : ''} • Routed to ${routedCnt} active ${aiCat.toLowerCase()} worker(s).`,
+                [
+                    {
+                        text: t('View Issue'),
+                        onPress: () => router.replace(`/(app)/complaints/${res.data.cluster._id}`),
+                    },
+                ]
+            );
             router.replace(`/(app)/complaints/${res.data.cluster._id}`);
         }
         catch (err) {
@@ -219,9 +244,9 @@ export default function NewComplaintScreen() {
                 setScopeModalVisible(true);
             }
             else {
-                const msg = err.response?.data?.error || err.message || t('Failed to submit complaint.');
-                setFormError(msg);
-                Alert.alert(t('Error'), msg);
+                const { message } = extractApiError(err, t('Failed to submit complaint.'));
+                setFormError(message);
+                Alert.alert(t('Error'), message);
             }
         }
         finally {
@@ -500,11 +525,13 @@ export default function NewComplaintScreen() {
               <View style={styles.aiHintRow}>
                 <MaterialCommunityIcons name="robot-outline" size={16} color="#0284C7"/>
                 <Text style={styles.aiHintText}>
-                  {checkingSimilar
-                    ? t('Checking for similar open issues...')
-                    : hasCheckedSimilar && similarMatches.length === 0
-                        ? t('No duplicate open issues found — ready to submit as a new report.')
-                        : t('AI automatically checks scope, safety urgency, and duplicate reports.')}
+                  {aiPreview
+                    ? `AI Detected: ${aiPreview.category} (${Math.round(aiPreview.confidence * 100)}% confidence) • Severity ${aiPreview.severity}/5 • ${aiPreview.priority} priority → routes to ${aiPreview.workerRole}s`
+                    : checkingSimilar
+                        ? t('Checking for similar open issues...')
+                        : hasCheckedSimilar && similarMatches.length === 0
+                            ? t('No duplicate open issues found — ready to submit as a new report.')
+                            : t('AI automatically classifies category, severity, priority, and routes to matching workers.')}
                 </Text>
                 {description.trim().length > 0 && specificArea.trim().length > 0 && (
                   <TouchableOpacity onPress={checkSimilarIssues} disabled={checkingSimilar}>
@@ -529,7 +556,12 @@ export default function NewComplaintScreen() {
                               {t('{{count}} reports', { count: m.cluster.reportCount })}
                             </Chip>
                           </View>
-                          <Text style={styles.matchReason}>{t('Match: {{reason}}', { reason: m.matchReason })}</Text>
+                          <Text style={styles.matchReason}>
+                            {t('Match: {{reason}}', {
+                              reason: m.matchReason || `${Math.round((m.similarityScore || 0) * 100)}% similar`,
+                            })}
+                            {m.similarityScore ? ` (${Math.round(m.similarityScore * 100)}%)` : ''}
+                          </Text>
                           <TouchableOpacity
                             activeOpacity={0.8}
                             style={[styles.linkBtn, linked && styles.linkBtnActive]}

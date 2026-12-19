@@ -273,6 +273,8 @@ export default function FamilyMembersScreen() {
                                     placeholder={t('e.g. kavya.a102')}
                                     autoCapitalize="none"
                                     autoCorrect={false}
+                                    autoComplete="off"
+                                    textContentType="none"
                                     value={username}
                                     onChangeText={setUsername}
                                 />
@@ -284,6 +286,8 @@ export default function FamilyMembersScreen() {
                                     style={styles.input}
                                     placeholder={t('10-digit mobile number')}
                                     keyboardType="phone-pad"
+                                    inputMode="tel"
+                                    autoComplete="tel"
                                     value={phone}
                                     onChangeText={setPhone}
                                 />
@@ -295,6 +299,8 @@ export default function FamilyMembersScreen() {
                                     style={styles.input}
                                     placeholder={t('8+ chars, upper, lower, digit, symbol')}
                                     secureTextEntry
+                                    autoComplete="new-password"
+                                    textContentType="newPassword"
                                     value={password}
                                     onChangeText={setPassword}
                                 />
@@ -306,6 +312,8 @@ export default function FamilyMembersScreen() {
                                     style={styles.input}
                                     placeholder={t('Re-enter password')}
                                     secureTextEntry
+                                    autoComplete="new-password"
+                                    textContentType="newPassword"
                                     value={confirmPassword}
                                     onChangeText={setConfirmPassword}
                                 />

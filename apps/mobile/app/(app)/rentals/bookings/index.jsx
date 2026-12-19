@@ -88,8 +88,18 @@ function BookingCard({ booking }) {
               <View style={styles.metaRow}>
                 <View style={styles.metaItem}>
                   <MaterialCommunityIcons name="calendar-clock" size={13} color="#64748B"/>
-                  <Text style={styles.metaText}>{t('Starts')} {formatDate(booking.startAt)}</Text>
+                  <Text style={styles.metaText}>{t('Starts')} {formatDate(booking.actualStartAt || booking.startAt)}</Text>
                 </View>
+                <View style={styles.metaItem}>
+                  <MaterialCommunityIcons name="calendar-check" size={13} color="#64748B"/>
+                  <Text style={styles.metaText}>{t('Ends')} {formatDate(booking.effectiveEndAt || booking.expectedEndAt)}</Text>
+                </View>
+                {booking.totalDurationLabel ? (
+                  <View style={styles.metaItem}>
+                    <MaterialCommunityIcons name="timer-outline" size={13} color="#64748B"/>
+                    <Text style={styles.metaText}>{booking.totalDurationLabel}</Text>
+                  </View>
+                ) : null}
                 {(renter || owner) && (
                   <View style={styles.metaItem}>
                     <MaterialCommunityIcons name="account-outline" size={13} color="#64748B"/>
@@ -99,6 +109,44 @@ function BookingCard({ booking }) {
                   </View>
                 )}
               </View>
+
+              {(() => {
+                  const rStatus = booking.status === 'OVERDUE'
+                      ? 'OVERDUE'
+                      : (booking.status === 'RETURNED' || booking.status === 'SETTLED')
+                          ? 'RETURNED'
+                          : booking.reminderStatus;
+                  if (!rStatus || rStatus === 'NONE' || rStatus === 'CANCELLED') return null;
+                  const meta = rStatus === 'SENT'
+                      ? { label: t('Reminder Sent'), bg: '#DBEAFE', text: '#1D4ED8', icon: 'bell-check-outline' }
+                      : rStatus === 'SCHEDULED'
+                          ? { label: t('Reminder Scheduled'), bg: '#FEF3C7', text: '#B45309', icon: 'bell-ring-outline' }
+                          : rStatus === 'OVERDUE'
+                              ? { label: t('Overdue'), bg: '#FEE2E2', text: '#B91C1C', icon: 'bell-alert-outline' }
+                              : { label: t('Returned'), bg: '#DCFCE7', text: '#15803D', icon: 'check-circle-outline' };
+                  return (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: meta.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+                        <MaterialCommunityIcons name={meta.icon} size={12} color={meta.text} />
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: meta.text }}>{meta.label}</Text>
+                      </View>
+                      {rStatus === 'SCHEDULED' && booking.reminderScheduledAt ? (
+                        <Text style={{ fontSize: 10.5, color: '#64748B', fontWeight: '600' }}>
+                          {t('Next:')} {formatDate(booking.reminderScheduledAt)}
+                        </Text>
+                      ) : null}
+                      {booking.status === 'IN_USE' && booking.remainingLabel && booking.remainingLabel !== '—' ? (
+                        <Text style={{ fontSize: 10.5, color: '#15803D', fontWeight: '700' }}>
+                          • {booking.remainingLabel} {t('left')}
+                        </Text>
+                      ) : booking.hasNotStarted && booking.startsInLabel ? (
+                        <Text style={{ fontSize: 10.5, color: '#475569', fontWeight: '600' }}>
+                          • {t('Starts in')} {booking.startsInLabel}
+                        </Text>
+                      ) : null}
+                    </View>
+                  );
+              })()}
             </View>
           </View>
 

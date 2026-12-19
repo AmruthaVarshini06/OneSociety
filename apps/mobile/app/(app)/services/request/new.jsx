@@ -8,6 +8,13 @@ import { createRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
 import { translateServiceOption } from '../../../../src/i18n';
+import {
+    validateDateStringField,
+    validateTimeStringField,
+    validateFlatCodeField,
+    validatePositiveNumberField,
+    extractApiError,
+} from '../../../../src/utils/validation';
 const DAYS = [
     { label: 'Mon', value: 1 },
     { label: 'Tue', value: 2 },
@@ -47,11 +54,27 @@ export default function NewServiceRequestScreen() {
     const createMutation = useMutation({
         mutationFn: async () => {
             setErrorMsg('');
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate.trim())) {
-                throw new Error(t('Please enter a valid date in YYYY-MM-DD format.'));
+            const startErr = validateDateStringField(startDate, { required: true, label: 'Start date', disallowPast: true });
+            if (startErr) throw new Error(t(startErr));
+            if (!(workType === 'PERMANENT' && isOngoing)) {
+                const endErr = validateDateStringField(endDate, { required: true, label: 'End date', disallowPast: true });
+                if (endErr) throw new Error(t(endErr));
+                if (endDate.trim() < startDate.trim()) {
+                    throw new Error(t('End date must be on or after start date.'));
+                }
             }
-            if (startDate.trim() < todayStr) {
-                throw new Error(t('Past dates are not allowed. Please select today or a future date.'));
+            const fromErr = validateTimeStringField(timeFrom, { required: true, label: 'Start time' });
+            if (fromErr) throw new Error(t(fromErr));
+            const toErr = validateTimeStringField(timeTo, { required: true, label: 'End time' });
+            if (toErr) throw new Error(t(toErr));
+            if (timeTo.trim() <= timeFrom.trim()) {
+                throw new Error(t('End time must be later than start time.'));
+            }
+            const flatErr = validateFlatCodeField(flatNumber, { required: true, label: 'Flat number' });
+            if (flatErr) throw new Error(t(flatErr));
+            if (proposedBudgetRs.trim()) {
+                const budgetErr = validatePositiveNumberField(proposedBudgetRs, { required: false, label: 'Proposed budget', min: 1, max: 1000000 });
+                if (budgetErr) throw new Error(t(budgetErr));
             }
             const extraFieldValues = {};
             if (categorySlug?.includes('domestic') || categorySlug?.includes('maid')) {
@@ -61,7 +84,7 @@ export default function NewServiceRequestScreen() {
             else if (categorySlug?.includes('education') || categorySlug?.includes('tutor')) {
                 extraFieldValues.subjectOrClass = subjectOrClass;
             }
-            const budgetPaise = proposedBudgetRs ? Math.round(parseFloat(proposedBudgetRs) * 100) : undefined;
+            const budgetPaise = proposedBudgetRs.trim() ? Math.round(parseFloat(proposedBudgetRs) * 100) : undefined;
             const payload = {
                 providerProfileId: providerId,
                 categorySlug: categorySlug || 'general',
@@ -70,10 +93,10 @@ export default function NewServiceRequestScreen() {
                 isOngoing: workType === 'PERMANENT' ? isOngoing : false,
                 startDate: new Date(`${startDate.trim()}T00:00:00`),
                 endDate: workType === 'PERMANENT' && isOngoing ? undefined : new Date(`${endDate.trim()}T23:59:59`),
-                dailyTimeSlot: { from: timeFrom, to: timeTo },
+                dailyTimeSlot: { from: timeFrom.trim(), to: timeTo.trim() },
                 daysOfWeek: selectedDays,
-                flatNumber,
-                requirementsText: requirementsText || `${selectedOption} for Flat ${flatNumber}`,
+                flatNumber: flatNumber.trim().toUpperCase(),
+                requirementsText: requirementsText.trim() || `${selectedOption} for Flat ${flatNumber.trim().toUpperCase()}`,
                 extraFieldValues,
                 proposedBudgetPaise: budgetPaise,
             };
@@ -84,8 +107,8 @@ export default function NewServiceRequestScreen() {
             setCreatedRequest(data);
         },
         onError: (err) => {
-            const msg = err.response?.data?.message || err.response?.data?.error || err.message || t('Failed to send request');
-            setErrorMsg(msg);
+            const { message } = extractApiError(err, t('Failed to send request'));
+            setErrorMsg(message);
         },
     });
     const toggleDay = (day) => {

@@ -1,12 +1,15 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
-import { TextInput, Text, HelperText, Snackbar, ActivityIndicator, Surface } from 'react-native-paper';
+import { TextInput, Text, HelperText, ActivityIndicator, Surface } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { authService } from '../../src/services/auth';
 import { useAuthStore } from '../../src/store/auth';
+import { USERNAME_REGEX, extractApiError } from '../../src/utils/validation';
+
+const WORKER_ROLES = ['plumber', 'electrician', 'security', 'housekeeping', 'other'];
 
 const SERVICE_PROVIDER_TYPES = [
     {
@@ -16,6 +19,7 @@ const SERVICE_PROVIDER_TYPES = [
         icon: 'broom',
         color: '#D97706',
         bg: '#FFFBEB',
+        sampleUsername: 'e.g. kajal',
     },
     {
         id: 'TUTOR',
@@ -24,6 +28,52 @@ const SERVICE_PROVIDER_TYPES = [
         icon: 'school',
         color: '#15803D',
         bg: '#F0FDF4',
+        sampleUsername: 'e.g. laxmi',
+    },
+    {
+        id: 'PLUMBER',
+        label: 'Plumber',
+        role: 'Plumbing Login',
+        icon: 'pipe-wrench',
+        color: '#0284C7',
+        bg: '#E0F2FE',
+        sampleUsername: 'e.g. suresh',
+    },
+    {
+        id: 'ELECTRICIAN',
+        label: 'Electrician',
+        role: 'Electrical Login',
+        icon: 'lightning-bolt',
+        color: '#EA580C',
+        bg: '#FFF7ED',
+        sampleUsername: 'e.g. ramesh',
+    },
+    {
+        id: 'SECURITY',
+        label: 'Security',
+        role: 'Security Staff Login',
+        icon: 'shield-account',
+        color: '#4F46E5',
+        bg: '#EEF2FF',
+        sampleUsername: 'e.g. vikram_security',
+    },
+    {
+        id: 'HOUSEKEEPING',
+        label: 'Housekeeping',
+        role: 'Cleaning & Waste Login',
+        icon: 'spray-bottle',
+        color: '#059669',
+        bg: '#ECFDF5',
+        sampleUsername: 'e.g. latha_housekeeping',
+    },
+    {
+        id: 'OTHER',
+        label: 'Other',
+        role: 'General Maintenance',
+        icon: 'wrench',
+        color: '#475569',
+        bg: '#F1F5F9',
+        sampleUsername: 'e.g. mahesh_carpenter',
     },
 ];
 
@@ -38,41 +88,67 @@ export default function ServiceProviderLoginScreen() {
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [usernameError, setUsernameError] = useState('');
     const [passwordError, setPasswordError] = useState('');
-    const [snackbarVisible, setSnackbarVisible] = useState(false);
-    const [snackbarMessage, setSnackbarMessage] = useState('');
+    const [formError, setFormError] = useState('');
+
+    const selectedMeta = SERVICE_PROVIDER_TYPES.find((item) => item.id === selectedType) || SERVICE_PROVIDER_TYPES[0];
 
     const loginMutation = useMutation({
         mutationFn: () => authService.login(username.trim().toLowerCase(), password.trim(), selectedType, selectedSociety?.id),
         onSuccess: (data) => {
+            setFormError('');
             setTokens(data.accessToken, data.refreshToken);
             setUser(data.user);
             if (data.user.mustChangePassword) {
                 router.replace('/(auth)/change-password');
+            }
+            else if (WORKER_ROLES.includes(data.user.role)) {
+                router.replace('/(app)/home/worker');
             }
             else {
                 router.replace('/(app)/home/provider');
             }
         },
         onError: (error) => {
-            const message = !error.response
-                ? 'Cannot reach server. Make sure the backend is running on port 3000.'
-                : (error.response?.data?.message || error.response?.data?.error || t('login.error.invalidCredentials'));
-            setSnackbarMessage(message);
-            setSnackbarVisible(true);
+            const { message, fieldErrors } = extractApiError(error, t('login.error.invalidCredentials'));
+            if (fieldErrors.username) setUsernameError(fieldErrors.username);
+            if (fieldErrors.password) setPasswordError(fieldErrors.password);
+            const status = error.response?.status;
+            let finalMsg;
+            if (!error.response) {
+                finalMsg = t('Cannot reach server. Please ensure the backend server is running.');
+            } else if (status === 403) {
+                finalMsg = message.toLowerCase().includes('role mismatch')
+                    ? message
+                    : `${t('Role mismatch: You are not authorized to log in as')} ${t(selectedMeta.label)}. ${message}`;
+            } else if (status === 401) {
+                finalMsg = t('Invalid username or password. Please check your credentials.');
+            } else {
+                finalMsg = message;
+            }
+            setFormError(finalMsg);
         },
     });
 
     function validate() {
         let valid = true;
-        if (!username.trim()) {
-            setUsernameError(t('login.error.required'));
+        const cleanUser = username.trim();
+        if (!cleanUser) {
+            setUsernameError(t('Username is required.'));
+            valid = false;
+        }
+        else if (!USERNAME_REGEX.test(cleanUser)) {
+            setUsernameError(t('Username must be 3–50 chars (letters, numbers, ., _, -).'));
             valid = false;
         }
         else {
             setUsernameError('');
         }
         if (!password.trim()) {
-            setPasswordError(t('login.error.required'));
+            setPasswordError(t('Password is required.'));
+            valid = false;
+        }
+        else if (password.length < 6) {
+            setPasswordError(t('Password must be at least 6 characters.'));
             valid = false;
         }
         else {
@@ -82,6 +158,7 @@ export default function ServiceProviderLoginScreen() {
     }
 
     function handleLogin() {
+        setFormError('');
         if (!validate())
             return;
         loginMutation.mutate();
@@ -102,7 +179,7 @@ export default function ServiceProviderLoginScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="headlineSmall" style={styles.brandTitle}>{t('Service Providers')}</Text>
-                <Text style={styles.brandSubtitle}>{t('Maid & Tutor Sign In')}</Text>
+                <Text style={styles.brandSubtitle}>{t('Maid, Tutor & Maintenance Sign In')}</Text>
               </View>
             </Surface>
 
@@ -117,7 +194,10 @@ export default function ServiceProviderLoginScreen() {
                     return (
                       <TouchableOpacity
                         key={sp.id}
-                        onPress={() => setSelectedType(sp.id)}
+                        onPress={() => {
+                            setSelectedType(sp.id);
+                            setFormError('');
+                        }}
                         style={[
                             styles.personaCard,
                             isSelected && { borderColor: sp.color, backgroundColor: sp.bg },
@@ -141,23 +221,36 @@ export default function ServiceProviderLoginScreen() {
 
             <Surface style={styles.card} elevation={2}>
               <Text variant="titleLarge" style={styles.cardHeader}>
-                {selectedType === 'TUTOR' ? t('Tutor Sign In') : t('Maid Sign In')}
+                {t(`${selectedMeta.label} Sign In`)}
               </Text>
               <Text style={styles.cardSub}>
                 {t('Enter the username and password created by the Society President.')}
               </Text>
 
+              {!!formError && (
+                <View style={styles.formAlertBox} accessibilityRole="alert">
+                  <MaterialCommunityIcons name="alert-circle-outline" size={20} color="#B91C1C"/>
+                  <Text style={styles.formAlertText}>{formError}</Text>
+                </View>
+              )}
+
               <TextInput
                 label={t('login.username')}
+                placeholder={t(selectedMeta.sampleUsername || 'e.g. kajal')}
                 value={username}
                 onChangeText={(text) => {
                     setUsername(text);
                     if (usernameError)
                         setUsernameError('');
+                    if (formError)
+                        setFormError('');
                 }}
                 mode="outlined"
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete="off"
+                textContentType="none"
+                nativeID={`sp-user-${selectedType}`}
                 outlineColor="#CBD5E1"
                 activeOutlineColor="#1E3A8A"
                 left={<TextInput.Icon icon="account"/>}
@@ -172,14 +265,20 @@ export default function ServiceProviderLoginScreen() {
 
               <TextInput
                 label={t('login.password')}
+                placeholder={t('Enter your password')}
                 value={password}
                 onChangeText={(text) => {
                     setPassword(text);
                     if (passwordError)
                         setPasswordError('');
+                    if (formError)
+                        setFormError('');
                 }}
                 mode="outlined"
                 secureTextEntry={!passwordVisible}
+                autoComplete="new-password"
+                textContentType="newPassword"
+                nativeID={`sp-pass-${selectedType}`}
                 outlineColor="#CBD5E1"
                 activeOutlineColor="#1E3A8A"
                 left={<TextInput.Icon icon="lock"/>}
@@ -211,15 +310,6 @@ export default function ServiceProviderLoginScreen() {
             </Surface>
           </View>
         </ScrollView>
-
-        <Snackbar
-          visible={snackbarVisible}
-          onDismiss={() => setSnackbarVisible(false)}
-          duration={4000}
-          action={{ label: t('common.cancel'), onPress: () => setSnackbarVisible(false) }}
-        >
-          {snackbarMessage}
-        </Snackbar>
       </KeyboardAvoidingView>
     );
 }
@@ -261,8 +351,8 @@ const styles = StyleSheet.create({
     personaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     personaCard: {
         flexGrow: 1,
-        flexBasis: '48%',
-        minWidth: 200,
+        flexBasis: '47%',
+        minWidth: 145,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
@@ -291,6 +381,25 @@ const styles = StyleSheet.create({
     },
     cardHeader: { fontWeight: '900', color: '#0F172A' },
     cardSub: { fontSize: 13, color: '#64748B', marginBottom: 6 },
+    formAlertBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 9,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FCA5A5',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 11,
+        marginBottom: 4,
+    },
+    formAlertText: {
+        flex: 1,
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#B91C1C',
+        lineHeight: 18,
+    },
     input: { backgroundColor: '#FFFFFF' },
     signInBtn: {
         marginTop: 8,

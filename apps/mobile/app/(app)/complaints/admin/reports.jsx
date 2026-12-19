@@ -243,6 +243,69 @@ export default function ComplaintsReportsScreen() {
                     ))}
                 </View>
 
+                <View style={styles.sectionCard}>
+                    <View style={styles.sectionHeader}>
+                        <View style={[styles.sectionIconWrap, { backgroundColor: '#EEF2FF' }]}>
+                            <MaterialCommunityIcons name="clock-outline" size={18} color="#4338CA" />
+                        </View>
+                        <View style={styles.sectionHeaderText}>
+                            <Text style={styles.sectionTitle}>{t('Category Avg Resolution Time & Ratings')}</Text>
+                            <Text style={styles.sectionSub}>{t('Live database averages per category (active vs total elapsed)')}</Text>
+                        </View>
+                    </View>
+                    <View style={{ gap: 8, marginTop: 8 }}>
+                        {(reports.categoryResolutionStats || []).map((cs) => (
+                            <View key={cs.category} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
+                                        {cs.category} ({cs.resolvedCount}/{cs.totalComplaints} resolved • {cs.overdueCount} overdue)
+                                    </Text>
+                                    <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
+                                        Avg Total: {cs.avgResolutionHours !== null ? `${cs.avgResolutionHours}h` : '—'} • Active Work: {cs.avgActiveWorkHours !== null ? `${cs.avgActiveWorkHours}h` : '—'}
+                                    </Text>
+                                </View>
+                                <View style={{ backgroundColor: '#FFFBEB', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#FDE68A' }}>
+                                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#B45309' }}>
+                                        {cs.avgRating !== null ? `★ ${cs.avgRating} (${cs.ratingCount})` : 'No ratings'}
+                                    </Text>
+                                </View>
+                            </View>
+                        ))}
+                    </View>
+                </View>
+
+                {vendorPerformance.length > 0 ? (
+                    <View style={styles.sectionCard}>
+                        <View style={styles.sectionHeader}>
+                            <View style={[styles.sectionIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                                <MaterialCommunityIcons name="account-hard-hat" size={18} color="#15803D" />
+                            </View>
+                            <View style={styles.sectionHeaderText}>
+                                <Text style={styles.sectionTitle}>{t('Service Provider Performance')}</Text>
+                                <Text style={styles.sectionSub}>{t('Jobs completed, resolution time & resident ratings per worker')}</Text>
+                            </View>
+                        </View>
+                        <View style={{ gap: 8, marginTop: 8 }}>
+                            {vendorPerformance.map((v, idx) => (
+                                <View key={v.providerUserId || idx} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
+                                            {v.vendor} {v.category ? `• ${v.category}` : ''}
+                                        </Text>
+                                        <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
+                                            {v.jobs} done / {v.activeJobs || 0} active
+                                            {v.avgResolutionHours !== null && v.avgResolutionHours !== undefined ? ` • Avg ${v.avgResolutionHours}h` : ''}
+                                        </Text>
+                                    </View>
+                                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#B45309' }}>
+                                        {v.avgRating !== null && v.avgRating !== undefined ? `★ ${v.avgRating} (${v.ratingCount})` : '—'}
+                                    </Text>
+                                </View>
+                            ))}
+                        </View>
+                    </View>
+                ) : null}
+
                 <View style={styles.twoColGrid}>
                     <View style={styles.gridCard}>
                         <View style={styles.sectionHeader}>

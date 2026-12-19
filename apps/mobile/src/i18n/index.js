@@ -138,16 +138,9 @@ i18next.use(initReactI18next).init({
     },
     defaultNS: 'translation',
     lng: 'en',
-    fallbackLng: (code) => (normalizeLocale(code) === 'en' ? ['en'] : []),
+    fallbackLng: 'en',
     returnEmptyString: false,
     returnNull: false,
-    parseMissingKeyHandler: (key, defaultValue) => {
-        const baseText =
-            (typeof defaultValue === 'string' && defaultValue) ||
-            (typeof enTranslations[key] === 'string' && enTranslations[key]) ||
-            key;
-        return baseText;
-    },
     interpolation: {
         escapeValue: false,
     },

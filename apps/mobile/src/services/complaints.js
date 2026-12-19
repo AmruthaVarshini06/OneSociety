@@ -15,6 +15,7 @@ export const startWorkInProgress = (clusterId, data) => apiClient.post(`/api/v1/
 export const addProgressUpdate = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/progress-update`, data);
 export const markSolved = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/solved`, data);
 export const recordCost = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/cost`, data);
+export const createComplaintPaymentOrder = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/payment-order`, data);
 export const recordPayment = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/payment`, data);
 export const markOutOfScope = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/out-of-scope`, data);
 export const overridePriority = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/override-priority`, data);
@@ -29,3 +30,25 @@ export const getBatchingSuggestions = () => apiClient.get('/api/v1/complaints/ve
 export const checkVendorClash = (vendorPhone, visitDate, clusterId) => apiClient.get('/api/v1/complaints/vendors/clash-check', {
     params: { vendorPhone, visitDate, clusterId },
 });
+
+// R3: AI Classification, Ratings, Worker Routing, SLA & Analytics
+export const previewClassification = (data) => apiClient.post('/api/v1/complaints/classify-preview', data);
+export const rateComplaint = (clusterId, data) => apiClient.post(`/api/v1/complaints/cluster/${clusterId}/rate`, data);
+
+// Category-based Service Provider Worker Portal
+export const getWorkerDashboard = () => apiClient.get('/api/v1/complaints/worker/dashboard');
+export const acceptWorkerRequest = (clusterId) => apiClient.post(`/api/v1/complaints/worker/requests/${clusterId}/accept`);
+export const rejectWorkerRequest = (clusterId, reason) => apiClient.post(`/api/v1/complaints/worker/requests/${clusterId}/reject`, { reason });
+
+// President: Category-based Service Provider Registration & Management
+export const listCategoryProviders = (category) => apiClient.get('/api/v1/complaints/admin/service-providers', { params: { category } });
+export const registerCategoryProvider = (data) => apiClient.post('/api/v1/complaints/admin/service-providers', data);
+export const updateCategoryProvider = (userId, data) => apiClient.patch(`/api/v1/complaints/admin/service-providers/${userId}`, data);
+
+// President: SLA Configuration, Escalations & AI Evaluation
+export const getSlaConfigs = () => apiClient.get('/api/v1/complaints/admin/sla-configs');
+export const updateSlaConfig = (category, data) => apiClient.put(`/api/v1/complaints/admin/sla-configs/${encodeURIComponent(category)}`, data);
+export const runSlaCheckNow = () => apiClient.post('/api/v1/complaints/admin/sla/check-now');
+export const getSlaEscalations = () => apiClient.get('/api/v1/complaints/admin/sla/escalations');
+export const correctAiCategory = (clusterId, category, reroute = true) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/correct-category`, { category, reroute });
+export const evaluateAiClassifier = (samples) => apiClient.post('/api/v1/complaints/admin/ai/evaluate', samples ? { samples } : {});

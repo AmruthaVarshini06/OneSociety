@@ -59,6 +59,7 @@ const escrowService = __importStar(require("../../../shared/escrow/escrow.servic
 const auditService = __importStar(require("../../../shared/audit/audit.service"));
 const notification_service_1 = require("../../../shared/notifications/notification.service");
 const razorpay_adapter_1 = require("../../group-buying/payment/razorpay.adapter");
+const rentalReminder = require("./rental-reminder.service");
 const OWNER_RESPONSE_HOURS = 12;
 const MS_PER_HOUR = 60 * 60 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
@@ -102,7 +103,8 @@ function calculateBookingCharge(ratePerUnitPaise, safeDepositPaise, bookedUnits)
     };
 }
 function computeEndAt(startAt, units, billingUnit) {
-    const ms = billingUnit === 'HOUR' ? units * MS_PER_HOUR : units * MS_PER_DAY;
+    const isHour = String(billingUnit || '').toUpperCase().startsWith('HOUR');
+    const ms = isHour ? units * MS_PER_HOUR : units * MS_PER_DAY;
     return new Date(startAt.getTime() + ms);
 }
 async function resolveFlatId(userId, societyId) {
@@ -123,6 +125,43 @@ function mapBooking(row) {
     const units = Number(row.booked_units || 1);
     const chargePaise = Number(row.charge_paise || rate * units);
     const depositPaise = Number(row.safe_deposit_paise || 0);
+    const nowMs = Date.now();
+    const startDateObj = new Date(row.actual_start_at || row.start_at || row.created_at);
+    const endDateObj = new Date(row.effective_end_at || row.expected_end_at || row.created_at);
+    const totalDurationMs = Math.max(0, endDateObj.getTime() - startDateObj.getTime());
+    const storedDurationMins = row.rental_duration_minutes !== null && row.rental_duration_minutes !== undefined
+        ? Number(row.rental_duration_minutes)
+        : Math.round((totalDurationMs / 60000) * 100) / 100;
+    const isClosed = ['RETURNED', 'SETTLED', 'CANCELLED', 'DECLINED', 'EXPIRED'].includes(row.status);
+    const hasNotStarted = !isClosed && !row.actual_start_at && (startDateObj.getTime() > nowMs || ['REQUESTED', 'ACCEPTED', 'PICKUP_PENDING'].includes(row.status));
+    const startsInMs = hasNotStarted ? Math.max(0, startDateObj.getTime() - nowMs) : 0;
+    const rawRemainingMs = endDateObj.getTime() - nowMs;
+    const remainingMs = isClosed
+        ? 0
+        : hasNotStarted
+            ? totalDurationMs
+            : Math.min(totalDurationMs, Math.max(0, rawRemainingMs));
+    const isOverdueNow = !isClosed && !hasNotStarted && rawRemainingMs < 0;
+    const remainingLabel = isClosed
+        ? '—'
+        : hasNotStarted
+            ? `${rentalReminder.formatDurationHuman(totalDurationMs)} (Not started)`
+            : isOverdueNow
+                ? `Overdue by ${rentalReminder.formatDurationHuman(Math.abs(rawRemainingMs))}`
+                : rentalReminder.formatDurationHuman(remainingMs);
+    const reminderLeadMs = row.reminder_scheduled_at
+        ? Math.max(0, endDateObj.getTime() - new Date(row.reminder_scheduled_at).getTime())
+        : (row.reminder_rule === 'ONE_DAY_BEFORE'
+            ? 24 * 60 * 60 * 1000
+            : row.reminder_rule === 'TWENTY_PERCENT_REMAINING'
+                ? Math.round(totalDurationMs * 0.2)
+                : 0);
+    const rawReminderStatus = row.reminder_status || 'NONE';
+    const displayReminderStatus = row.status === 'RETURNED' || row.status === 'SETTLED'
+        ? (rawReminderStatus === 'SENT' ? 'SENT' : 'CANCELLED')
+        : row.status === 'OVERDUE'
+            ? 'OVERDUE'
+            : rawReminderStatus;
     return {
         id: row.id,
         _id: row.id,
@@ -171,6 +210,20 @@ function mapBooking(row) {
         extraChargePaise: row.extra_charge_paise ? Number(row.extra_charge_paise) : undefined,
         settledAt: row.settled_at ? new Date(row.settled_at) : undefined,
         createdAt: new Date(row.created_at),
+        totalDurationMs,
+        totalDurationMinutes: storedDurationMins,
+        totalDurationLabel: rentalReminder.formatDurationHuman(totalDurationMs),
+        hasNotStarted,
+        startsInMs,
+        startsInLabel: startsInMs > 0 ? rentalReminder.formatDurationHuman(startsInMs) : null,
+        remainingMs,
+        remainingLabel,
+        reminderLeadLabel: reminderLeadMs > 0 ? rentalReminder.formatDurationHuman(reminderLeadMs) : null,
+        reminderRule: row.reminder_rule || null,
+        reminderScheduledAt: row.reminder_scheduled_at ? new Date(row.reminder_scheduled_at) : null,
+        reminderStatus: displayReminderStatus,
+        reminderSentAt: row.reminder_sent_at ? new Date(row.reminder_sent_at) : null,
+        overdueNotifiedAt: row.overdue_notified_at ? new Date(row.overdue_notified_at) : null,
     };
 }
 async function previewBooking(itemId, billingUnit, bookedUnits, societyId) {
@@ -199,14 +252,16 @@ async function createBooking(data, renterId, societyId) {
     }
     const startAt = new Date(data.startAt);
     const expectedEndAt = computeEndAt(startAt, data.bookedUnits, data.billingUnit);
+    const initialDurationMinutes = Math.round(((expectedEndAt.getTime() - startAt.getTime()) / 60000) * 100) / 100;
     const calc = calculateBookingCharge(ratePerUnit, Number(item.safe_deposit_paise || 0), data.bookedUnits);
     const renterFlatId = await resolveFlatId(renterId, societyId);
     const ownerFlatId = item.flat_id;
     const res = await (0, supabase_1.query)(`INSERT INTO rental_bookings (
       society_id, item_id, renter_id, owner_id, renter_flat_id, owner_flat_id,
       billing_unit, booked_units, rate_per_unit_paise, charge_paise,
-      safe_deposit_paise, total_escrow_paise, start_at, expected_end_at, effective_end_at, status
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, 'REQUESTED')
+      safe_deposit_paise, total_escrow_paise, start_at, expected_end_at, effective_end_at,
+      rental_duration_minutes, reminder_status, status
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, $15, 'NONE', 'REQUESTED')
     RETURNING *`, [
         societyId,
         item.id,
@@ -222,6 +277,7 @@ async function createBooking(data, renterId, societyId) {
         calc.totalPaise,
         startAt.toISOString(),
         expectedEndAt.toISOString(),
+        initialDurationMinutes,
     ]);
     const booking = mapBooking(res.rows[0]);
     auditService.log(renterId, societyId, 'BOOKING_REQUESTED', booking.id, 'RentalBooking', {
@@ -238,14 +294,19 @@ async function respondToBooking(bookingId, ownerId, data) {
     if (!booking)
         throw new Error('Booking request not found or already responded');
     const newStatus = data.action === 'ACCEPT' ? 'ACCEPTED' : 'DECLINED';
-    const res = await (0, supabase_1.query)(`UPDATE rental_bookings SET status = $1 WHERE id = $2 RETURNING *`, [newStatus, bookingId]);
-    const updated = mapBooking(res.rows[0]);
+    const res = await (0, supabase_1.query)(`UPDATE rental_bookings SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *`, [newStatus, bookingId]);
+    let updatedRow = res.rows[0];
     if (data.action === 'ACCEPT') {
+        await rentalReminder.scheduleOrRecalculateReminder(bookingId);
+        const refreshed = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1`, [bookingId]);
+        updatedRow = refreshed.rows[0] || updatedRow;
         await (0, notification_service_1.sendNotification)(booking.renter_id.toString(), 'Booking Accepted!', `Your rental request was accepted. Please complete the payment to confirm your booking.`, 'BOOKING_ACCEPTED', bookingId, { bookingId });
     }
     else {
+        await rentalReminder.cancelPendingReminders(bookingId, { updateBookingStatus: false });
         await (0, notification_service_1.sendNotification)(booking.renter_id.toString(), 'Booking Declined', `The owner declined your rental request. Try another listing.`, 'BOOKING_DECLINED', bookingId, { bookingId });
     }
+    const updated = mapBooking(updatedRow);
     auditService.log(ownerId, booking.society_id, `BOOKING_${data.action}D`, bookingId, 'RentalBooking');
     return updated;
 }
@@ -304,8 +365,10 @@ async function cancelBooking(bookingId, userId, societyId) {
     if (!isRenter && !isOwner)
         throw new Error('Not authorized to cancel this booking');
     const cancelledBy = isRenter ? 'renter' : 'owner';
-    const res = await (0, supabase_1.query)(`UPDATE rental_bookings SET status = 'CANCELLED' WHERE id = $1 RETURNING *`, [bookingId]);
-    const updated = mapBooking(res.rows[0]);
+    const res = await (0, supabase_1.query)(`UPDATE rental_bookings SET status = 'CANCELLED', updated_at = NOW() WHERE id = $1 RETURNING *`, [bookingId]);
+    await rentalReminder.cancelPendingReminders(bookingId, { updateBookingStatus: true });
+    const refreshed = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1`, [bookingId]);
+    const updated = mapBooking(refreshed.rows[0] || res.rows[0]);
     const notifyId = isRenter ? booking.owner_id : booking.renter_id;
     await (0, notification_service_1.sendNotification)(notifyId.toString(), 'Booking Cancelled', `The booking was cancelled by the ${cancelledBy}.`, 'BOOKING_CANCELLED', bookingId, { bookingId });
     auditService.log(userId, societyId, 'BOOKING_CANCELLED', bookingId, 'RentalBooking', { cancelledBy });
@@ -416,10 +479,12 @@ async function confirmHandover(bookingId, userId, societyId, data) {
     const now = new Date();
     const effectiveEndAt = computeEndAt(now, Number(booking.booked_units), booking.billing_unit);
     const updateRes = await (0, supabase_1.query)(`UPDATE rental_bookings
-     SET status = 'IN_USE', actual_start_at = $1, effective_end_at = $2
+     SET status = 'IN_USE', actual_start_at = $1, effective_end_at = $2, updated_at = NOW()
      WHERE id = $3
      RETURNING *`, [now.toISOString(), effectiveEndAt.toISOString(), bookingId]);
-    const updated = mapBooking(updateRes.rows[0]);
+    await rentalReminder.scheduleOrRecalculateReminder(bookingId, { startAt: now, endAt: effectiveEndAt });
+    const refreshed = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1`, [bookingId]);
+    const updated = mapBooking(refreshed.rows[0] || updateRes.rows[0]);
     auditService.log(userId, societyId, 'HANDOVER_CONFIRMED', bookingId, 'RentalBooking', {
         actualStartAt: now,
         effectiveEndAt,
@@ -486,10 +551,17 @@ async function payExtension(bookingId, renterId, societyId, _data) {
     lastExt.paidAt = new Date();
     const updateRes = await (0, supabase_1.query)(`UPDATE rental_bookings
      SET effective_end_at = $1, booked_units = booked_units + $2, charge_paise = charge_paise + $3,
-         total_escrow_paise = total_escrow_paise + $3, extensions = $4
+         total_escrow_paise = total_escrow_paise + $3, extensions = $4,
+         status = CASE WHEN status = 'OVERDUE' AND $1::timestamptz > NOW() THEN 'IN_USE' ELSE status END,
+         updated_at = NOW()
      WHERE id = $5
      RETURNING *`, [newEnd.toISOString(), lastExt.requestedUnits, lastExt.additionalChargePaise, JSON.stringify(extensions), bookingId]);
-    return mapBooking(updateRes.rows[0]);
+    await rentalReminder.scheduleOrRecalculateReminder(bookingId, {
+        startAt: booking.actual_start_at || booking.start_at,
+        endAt: newEnd,
+    });
+    const refreshed = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1`, [bookingId]);
+    return mapBooking(refreshed.rows[0] || updateRes.rows[0]);
 }
 async function uploadReturnPhotos(bookingId, userId, societyId, data) {
     const bRes = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1 AND society_id = $2 AND status IN ('IN_USE', 'OVERDUE', 'RETURN_PENDING')`, [bookingId, societyId]);
@@ -542,18 +614,22 @@ async function confirmReturn(bookingId, ownerId, societyId, data) {
     const newStatus = 'RETURNED';
     const updateRes = await (0, supabase_1.query)(`UPDATE rental_bookings
        SET status = $1, condition_confirmed_by_owner = 'GOOD', actual_end_at = $2,
-           early_refund_paise = $3
+           early_refund_paise = $3, updated_at = NOW()
        WHERE id = $4
        RETURNING *`, [newStatus, now.toISOString(), calc.earlyRefundPaise, bookingId]);
+    await rentalReminder.cancelPendingReminders(bookingId, { updateBookingStatus: true });
+    const refreshed = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1`, [bookingId]);
     await (0, notification_service_1.sendNotification)(booking.renter_id.toString(), 'Item Returned in Good Condition!', `The owner verified the returned item in good condition. Settlement ready.`, 'RENTAL_RETURNED', bookingId, { bookingId });
-    return mapBooking(updateRes.rows[0]);
+    return mapBooking(refreshed.rows[0] || updateRes.rows[0]);
 }
 async function payOvertime(bookingId, renterId, societyId, data) {
     const bRes = await (0, supabase_1.query)('SELECT * FROM rental_bookings WHERE id = $1 AND renter_id = $2', [bookingId, renterId]);
     if (!bRes.rows[0])
         throw new Error('Booking not found');
-    const updateRes = await (0, supabase_1.query)(`UPDATE rental_bookings SET status = 'RETURNED' WHERE id = $1 RETURNING *`, [bookingId]);
-    return mapBooking(updateRes.rows[0]);
+    const updateRes = await (0, supabase_1.query)(`UPDATE rental_bookings SET status = 'RETURNED', updated_at = NOW() WHERE id = $1 RETURNING *`, [bookingId]);
+    await rentalReminder.cancelPendingReminders(bookingId, { updateBookingStatus: true });
+    const refreshed = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1`, [bookingId]);
+    return mapBooking(refreshed.rows[0] || updateRes.rows[0]);
 }
 async function renterConfirmReturn(bookingId, renterId, societyId, data) {
     const bRes = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1 AND society_id = $2 AND renter_id = $3`, [bookingId, societyId, renterId]);

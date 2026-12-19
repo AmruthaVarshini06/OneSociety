@@ -57,6 +57,7 @@ async function loginHandler(req, res) {
     const identifier = useFlatLogin ? body.flatNumber : body.username;
     const result = await authService.login(identifier, body.password, body.societyId, body.providerCategory, {
         loginMode: useFlatLogin ? 'flat' : 'username',
+        expectedRole: body.expectedRole,
     });
     res.cookie('refreshToken', result.refreshToken, {
         httpOnly: true,
@@ -83,6 +84,8 @@ async function loginHandler(req, res) {
             flatNumber: result.user.flatCode || null,
             flatId: result.user.flat_id || null,
             primaryResidentId: result.user.primary_resident_id || null,
+            serviceCategory: result.user.service_category || null,
+            isActive: result.user.is_active !== false,
             approvalStatus: result.user.approvalStatus || 'APPROVED',
         },
     });

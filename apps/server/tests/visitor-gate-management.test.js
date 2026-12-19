@@ -36,6 +36,7 @@ const argon2 = require("argon2");
 const database = require("../src/config/supabase");
 const app = require("../src/app").default;
 const visitorService = require("../src/modules/society-help/services/visitor-approval.service");
+const { resetAllRateLimiters, shutdownRateLimiters } = require("../src/middleware/rateLimiter");
 
 describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved QR Passes", () => {
     const societyId = "11111111-1111-1111-1111-111111111111";
@@ -72,6 +73,7 @@ describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved 
     });
 
     afterAll(() => {
+        shutdownRateLimiters();
         for (const relUrl of createdProofFiles) {
             const rel = relUrl.replace(/^\/proofs\//, "");
             const full = path.resolve(__dirname, "../public/proofs", rel);
@@ -81,8 +83,9 @@ describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved 
         }
     });
 
-    beforeEach(() => {
+    beforeEach(async () => {
         jest.clearAllMocks();
+        await resetAllRateLimiters();
         database.query.mockResolvedValue({ rows: [] });
     });
 
@@ -1103,8 +1106,9 @@ describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved 
                 createdProofFiles.push(insertReqCall[1][7]);
             }
             expect(mockSendNotification).toHaveBeenCalledWith(primaryResidentId, expect.any(String), expect.any(String), "VISITOR_APPROVAL_REQUEST", requestId, expect.any(Object));
-            expect(mockSendNotification).toHaveBeenCalledWith(secondaryMemberId, expect.any(String), expect.any(String), "VISITOR_APPROVAL_REQUEST", requestId, expect.any(Object));
-            expect(io.to).toHaveBeenCalledWith(`user:${secondaryMemberId}`);
+            // C2 Option A (Strict R1.2): secondary members are NOT notified at t = 0 before the 2-minute escalation.
+            expect(mockSendNotification).not.toHaveBeenCalledWith(secondaryMemberId, expect.any(String), expect.any(String), "VISITOR_APPROVAL_REQUEST", requestId, expect.any(Object));
+            expect(io.to).not.toHaveBeenCalledWith(`user:${secondaryMemberId}`);
 
             // 2. Secondary member lists family requests -> sees exact shared request scoped to linked family/flat
             database.query.mockImplementation(async (sql) => {
@@ -1150,9 +1154,7 @@ describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved 
             expect(listRes.body.requests).toHaveLength(1);
             expect(listRes.body.requests[0].visitorName).toBe("Rohan Courier");
 
-            // 3. Secondary member approves -> records decisionByRole/UserId, notifies guard & primary resident, emits socket sync
-            mockSendNotification.mockClear();
-            io.to.mockClear();
+            // 2b. Secondary member cannot decide while still in PRIMARY stage (C2 Option A)
             database.query.mockImplementation(async (sql) => {
                 if (sql.includes("SELECT * FROM visitor_requests WHERE id = $1 AND society_id = $2")) {
                     return {
@@ -1166,6 +1168,47 @@ describe("Visitor Gate Management, Secondary Members, Escalation & Pre-Approved 
                             primary_resident_id: primaryResidentId,
                             status: "PENDING_APPROVAL",
                             escalation_stage: "PRIMARY",
+                        }],
+                    };
+                }
+                if (sql.includes("FROM users u") && sql.includes("WHERE u.id = $1 AND u.society_id = $2")) {
+                    return {
+                        rows: [{
+                            id: secondaryMemberId,
+                            role: "secondary_member",
+                            society_id: societyId,
+                            flat_id: flatId,
+                            primary_resident_id: primaryResidentId,
+                            full_name: "Ananya Verma",
+                            block_name: "A",
+                            flat_num: "102",
+                        }],
+                    };
+                }
+                return { rows: [] };
+            });
+
+            const earlyApproveRes = await request(app)
+                .post(`/api/v1/society-help/gate/visitor-requests/${requestId}/approve`)
+                .set("Authorization", `Bearer ${secondaryToken}`);
+            expect(earlyApproveRes.status).toBe(403);
+
+            // 3. After 2-minute escalation to SECONDARY stage, secondary member approves -> records decisionByRole/UserId, notifies guard & primary resident, emits socket sync
+            mockSendNotification.mockClear();
+            io.to.mockClear();
+            database.query.mockImplementation(async (sql) => {
+                if (sql.includes("SELECT * FROM visitor_requests WHERE id = $1 AND society_id = $2")) {
+                    return {
+                        rows: [{
+                            id: requestId,
+                            request_code: "VIS-20261218-SYNC01",
+                            society_id: societyId,
+                            flat_id: flatId,
+                            flat_code: "A-102",
+                            visitor_name: "Rohan Courier",
+                            primary_resident_id: primaryResidentId,
+                            status: "ESCALATED",
+                            escalation_stage: "SECONDARY",
                         }],
                     };
                 }

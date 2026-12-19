@@ -1,6 +1,13 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.EXTERNAL_PROVIDER_ROLES = exports.ROLES = void 0;
+exports.WORKER_ROLES = exports.EXTERNAL_PROVIDER_ROLES = exports.ROLES = void 0;
+exports.WORKER_ROLES = [
+    'plumber',
+    'electrician',
+    'security',
+    'housekeeping',
+    'other',
+];
 exports.ROLES = [
     'resident',
     'secondary_member',
@@ -12,6 +19,7 @@ exports.ROLES = [
     'maid_external',
     'tutor_external',
     'delivery_partner',
+    ...exports.WORKER_ROLES,
 ];
 exports.EXTERNAL_PROVIDER_ROLES = [
     'provider_external',
@@ -19,3 +27,4 @@ exports.EXTERNAL_PROVIDER_ROLES = [
     'tutor_external',
 ];
 exports.isExternalProviderRole = (role) => exports.EXTERNAL_PROVIDER_ROLES.includes(role);
+exports.isWorkerRole = (role) => exports.WORKER_ROLES.includes(role);

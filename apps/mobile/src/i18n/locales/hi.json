@@ -26,6 +26,7 @@
       "Domestic Help": "घरेलू सहायता",
       "Resident Tutor": "निवासी ट्यूटर",
       "Delivery Partner": "डिलीवरी पार्टनर",
+      "Maid • Tutor • Maintenance": "मेड • ट्यूटर • मेंटेनेंस",
       "Maid • Tutor": "मेड • ट्यूटर"
     }
   },
@@ -3259,8 +3260,24 @@
   "Back to Roles": "भूमिकाओं पर वापस जाएं",
   "Service Providers": "सेवा प्रदाता",
   "Maid & Tutor Sign In": "मेड और ट्यूटर साइन इन",
+  "Maid, Tutor & Maintenance Sign In": "मेड, ट्यूटर और मेंटेनेंस साइन इन",
   "SELECT SERVICE PROVIDER TYPE": "सेवा प्रदाता प्रकार चुनें",
   "Tutor Sign In": "ट्यूटर साइन इन",
   "Maid Sign In": "मेड साइन इन",
+  "Plumber": "प्लंबर",
+  "Plumbing Login": "प्लंबिंग लॉगिन",
+  "Plumber Sign In": "प्लंबर साइन इन",
+  "Electrician": "इलेक्ट्रीशियन",
+  "Electrical Login": "इलेक्ट्रिकल लॉगिन",
+  "Electrician Sign In": "इलेक्ट्रीशियन साइन इन",
+  "Security": "सुरक्षा",
+  "Security Staff Login": "सुरक्षा स्टाफ लॉगिन",
+  "Security Sign In": "सुरक्षा साइन इन",
+  "Housekeeping": "हाउसकीपिंग",
+  "Cleaning & Waste Login": "सफाई और कचरा लॉगिन",
+  "Housekeeping Sign In": "हाउसकीपिंग साइन इन",
+  "Other": "अन्य",
+  "General Maintenance": "सामान्य मेंटेनेंस",
+  "Other Sign In": "अन्य साइन इन",
   "Enter the username and password created by the Society President.": "सोसायटी अध्यक्ष द्वारा बनाया गया यूज़रनेम और पासवर्ड दर्ज करें।"
 }

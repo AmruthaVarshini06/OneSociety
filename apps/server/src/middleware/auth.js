@@ -23,6 +23,7 @@ function authenticate(req, res, next) {
             userId: payload.userId,
             role: payload.role,
             societyId: payload.societyId,
+            serviceCategory: payload.serviceCategory || null,
         };
         next();
     }

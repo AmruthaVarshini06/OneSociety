@@ -2,6 +2,16 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../middleware/auth");
+const { translateLimiter } = require("../../middleware/rateLimiter");
+const { validateBody, z } = require("../../middleware/validate");
+const translateBodySchema = z.object({
+    targetLang: z.string({ required_error: 'targetLang is required' }).trim().min(2).max(15),
+    text: z.string().max(2000).optional(),
+    texts: z.array(z.string().max(2000)).max(50, 'texts array exceeds maximum of 50 items').optional(),
+}).refine((d) => typeof d.text === 'string' || Array.isArray(d.texts), {
+    message: 'text or texts array is required',
+    path: ['text'],
+});
 
 const router = (0, express_1.Router)();
 const translationCache = new Map();
@@ -98,23 +108,14 @@ async function translateText(text, targetLang) {
     }
 }
 
-router.post('/', auth_1.authenticate, async (req, res) => {
-    const { text, texts, targetLang } = req.body || {};
-    if (!targetLang) {
-        return res.status(400).json({ message: 'targetLang is required' });
-    }
+router.post('/', auth_1.authenticate, translateLimiter, validateBody(translateBodySchema), async (req, res) => {
+    const { text, texts, targetLang } = req.body;
     if (Array.isArray(texts)) {
-        if (texts.length > MAX_BATCH_TEXTS) {
-            return res.status(400).json({ message: `texts array exceeds maximum of ${MAX_BATCH_TEXTS} items` });
-        }
         const results = await Promise.all(texts.map((item) => translateText(item, targetLang)));
         return res.json({ translations: results });
     }
-    if (typeof text === 'string') {
-        const translatedText = await translateText(text, targetLang);
-        return res.json({ translatedText });
-    }
-    return res.status(400).json({ message: 'text or texts array is required' });
+    const translatedText = await translateText(text, targetLang);
+    return res.json({ translatedText });
 });
 
 exports.default = router;

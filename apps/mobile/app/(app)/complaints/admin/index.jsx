@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, TextInput } from 'react-native';
+import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, TextInput, Modal, Image } from 'react-native';
 import { Text, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { getPresidentDashboard, getComplaintsFeed } from '../../../../src/services/complaints';
+import { getPresidentDashboard, getComplaintsFeed, getClusterDetails } from '../../../../src/services/complaints';
+import apiClient from '../../../../src/api/client';
 import { useTranslation } from 'react-i18next';
 
 const PRIORITY_STYLES = {
@@ -47,6 +48,25 @@ export default function PresidentComplaintsCenter() {
     const [issues, setIssues] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [queueFilter, setQueueFilter] = useState('ALL');
+    const [reportersModalItem, setReportersModalItem] = useState(null);
+    const [reportersDetail, setReportersDetail] = useState(null);
+    const [reportersLoading, setReportersLoading] = useState(false);
+    const [reportersError, setReportersError] = useState('');
+
+    const handleOpenReporters = async (item) => {
+        setReportersModalItem(item);
+        setReportersDetail(null);
+        setReportersError('');
+        setReportersLoading(true);
+        try {
+            const res = await getClusterDetails(item._id);
+            setReportersDetail(res.data);
+        } catch (err) {
+            setReportersError(err.response?.data?.error || t('Failed to load resident report details.'));
+        } finally {
+            setReportersLoading(false);
+        }
+    };
 
     const fetchData = useCallback(async () => {
         try {
@@ -130,9 +150,9 @@ export default function PresidentComplaintsCenter() {
     const filteredQueueIssues = getFilteredQueueIssues();
 
     const totalIssuesCount = metrics?.totalIssuesCount || issues.length;
-    const slaBreachedCount = metrics?.pastTargetTimeCount || issues.filter((i) => i.status !== 'SOLVED' && i.status !== 'CLOSED' && getDaysOpen(i) >= 5).length;
+    const slaBreachedCount = metrics?.overdueCount ?? metrics?.pastTargetTimeCount ?? issues.filter((i) => i.slaStatus === 'ESCALATED' || (i.status !== 'SOLVED' && i.status !== 'CLOSED' && getDaysOpen(i) >= 5)).length;
     const spentThisMonthRupees = Math.round((metrics?.totalSpentThisMonthPaise || 0) / 100).toLocaleString();
-    const avgResolveDays = metrics?.avgSolvingTimeDays || 0;
+    const avgResolveLabel = metrics?.avgResolutionHours > 0 ? `${metrics.avgResolutionHours}h` : `${metrics?.avgSolvingTimeDays || 0}d`;
 
     const kanbanColumns = [
         { key: 'NEW', label: t('New'), color: '#6366F1', bg: '#EEF2FF' },
@@ -152,7 +172,7 @@ export default function PresidentComplaintsCenter() {
                 <View style={styles.heroCard}>
                     <View style={styles.heroTopRow}>
                         <View style={styles.heroTextCol}>
-                            <Text style={styles.heroEyebrow}>{t('FACILITY REPAIRS â€¢ PRESIDENT CONTROL')}</Text>
+                            <Text style={styles.heroEyebrow}>{t('FACILITY REPAIRS • PRESIDENT CONTROL')}</Text>
                             <Text style={styles.heroTitle}>{t('Complaints Queue')}</Text>
                             <Text style={styles.heroSub}>
                                 {t('Prioritize resident issue clusters, assign vendors, and monitor repair SLAs.')}
@@ -191,7 +211,7 @@ export default function PresidentComplaintsCenter() {
                             <Text style={styles.statLabel}>{t('Spent This Month')}</Text>
                         </View>
                         <View style={styles.statTile}>
-                            <Text style={styles.statValue}>{avgResolveDays}d</Text>
+                            <Text style={styles.statValue}>{avgResolveLabel}</Text>
                             <Text style={styles.statLabel}>{t('Avg Resolve Time')}</Text>
                         </View>
                     </View>
@@ -209,6 +229,20 @@ export default function PresidentComplaintsCenter() {
                         <View style={styles.navTextCol}>
                             <Text style={styles.navTitle}>{t('Reports & Audits')}</Text>
                             <Text style={styles.navSub} numberOfLines={1}>{t('Spend & SLA analytics')}</Text>
+                        </View>
+                        <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.navCard}
+                        activeOpacity={0.85}
+                        onPress={() => router.push('/(app)/complaints/admin/service-providers')}
+                    >
+                        <View style={[styles.navIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                            <MaterialCommunityIcons name="account-wrench" size={20} color="#15803D" />
+                        </View>
+                        <View style={styles.navTextCol}>
+                            <Text style={styles.navTitle}>{t('Workers & SLA')}</Text>
+                            <Text style={styles.navSub} numberOfLines={1}>{t('Roles, SLA & AI 60-test')}</Text>
                         </View>
                         <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
                     </TouchableOpacity>
@@ -359,29 +393,69 @@ export default function PresidentComplaintsCenter() {
                                         <View style={styles.locationRow}>
                                             <MaterialCommunityIcons name="map-marker-outline" size={15} color="#64748B" />
                                             <Text style={styles.locationText}>
-                                                {item.location?.specificArea} ({item.location?.block || t('Society')})
+                                                {item.residentName ? `${item.residentName} • ` : ''}
+                                                {item.flatCode ? `Flat ${item.flatCode} • ` : ''}
+                                                {item.location?.specificArea}
+                                            </Text>
+                                        </View>
+                                        {item.description && item.description !== item.title ? (
+                                            <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }} numberOfLines={2}>
+                                                {item.description}
+                                            </Text>
+                                        ) : null}
+
+                                        <View style={styles.reasonBox}>
+                                            <MaterialCommunityIcons name="robot-outline" size={15} color="#B45309" />
+                                            <Text style={styles.reasonText}>
+                                                AI: {item.aiCategory || item.category}
+                                                {item.aiConfidence !== null && item.aiConfidence !== undefined ? ` (${Math.round(item.aiConfidence * 100)}%)` : ''}
+                                                {item.slaDeadlineAt ? ` • SLA: ${new Date(item.slaDeadlineAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
                                             </Text>
                                         </View>
 
-                                        {item.priorityReason ? (
-                                            <View style={styles.reasonBox}>
-                                                <MaterialCommunityIcons name="robot-outline" size={15} color="#B45309" />
-                                                <Text style={styles.reasonText}>{item.priorityReason}</Text>
+                                        {item.assignedProviderName ? (
+                                            <View style={{ backgroundColor: item.step1AutoCompleted ? '#DCFCE7' : '#E0F2FE', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: item.step1AutoCompleted ? '#15803D' : '#0369A1' }}>
+                                                    {item.step1AutoCompleted ? '✅ Step 1 Auto-Completed • ' : 'Assigned: '}
+                                                    {item.assignedProviderName}
+                                                    {item.assignedProviderPhone ? ` (${item.assignedProviderPhone})` : ''}
+                                                    {item.acceptedAt ? ` • Accepted ${new Date(item.acceptedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                                                </Text>
                                             </View>
+                                        ) : item.slaStatus === 'ESCALATED' ? (
+                                            <View style={{ backgroundColor: '#FEE2E2', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>
+                                                    ⚠️ SLA Escalated — Manual assignment required in Step 1 (Contact)
+                                                </Text>
+                                            </View>
+                                        ) : null}
+
+                                        {item.avgRating !== null && item.avgRating !== undefined ? (
+                                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#B45309' }}>
+                                                ⭐ Resident Rating: {item.avgRating}/5 ({item.ratingCount})
+                                            </Text>
                                         ) : null}
 
                                         <View style={styles.issueFooter}>
                                             <View style={styles.footerPillsRow}>
-                                                <View style={styles.reportsPill}>
-                                                    <MaterialCommunityIcons name="account-group-outline" size={14} color="#475569" />
-                                                    <Text style={styles.reportsPillText}>
+                                                <TouchableOpacity
+                                                    style={styles.reportsPill}
+                                                    activeOpacity={0.75}
+                                                    onPress={(e) => {
+                                                        e?.stopPropagation?.();
+                                                        handleOpenReporters(item);
+                                                    }}
+                                                >
+                                                    <MaterialCommunityIcons name="account-group-outline" size={14} color="#1E40AF" />
+                                                    <Text style={[styles.reportsPillText, { color: '#1E40AF' }]}>
                                                         {t('{{count}} reports', { count: item.reportCount })}
                                                     </Text>
-                                                </View>
+                                                    <MaterialCommunityIcons name="chevron-right" size={14} color="#1E40AF" />
+                                                </TouchableOpacity>
                                                 <View style={styles.agePill}>
                                                     <MaterialCommunityIcons name="clock-outline" size={14} color="#475569" />
                                                     <Text style={styles.agePillText}>
-                                                        {daysOpen === 0 ? t('Today') : t('{{days}}d open', { days: daysOpen })}
+                                                        {daysOpen === 0 ? t('Today') : `${daysOpen}d ${t('open')}`}
                                                     </Text>
                                                 </View>
                                             </View>
@@ -401,6 +475,150 @@ export default function PresidentComplaintsCenter() {
                         )}
                     </View>
             </View>
+
+            <Modal
+                visible={!!reportersModalItem}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setReportersModalItem(null)}
+            >
+                <View style={styles.reportersModalBackdrop}>
+                    <View style={styles.reportersModalCard}>
+                        <View style={styles.reportersModalHeader}>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.reportersModalEyebrow}>
+                                    #{reportersModalItem?.clusterNumber} • {t('Resident Reports')}
+                                </Text>
+                                <Text style={styles.reportersModalTitle} numberOfLines={2}>
+                                    {reportersModalItem?.title}
+                                </Text>
+                            </View>
+                            <TouchableOpacity
+                                style={styles.reportersCloseBtn}
+                                onPress={() => setReportersModalItem(null)}
+                            >
+                                <MaterialCommunityIcons name="close" size={20} color="#475569" />
+                            </TouchableOpacity>
+                        </View>
+
+                        {reportersLoading ? (
+                            <View style={styles.reportersStateBox}>
+                                <ActivityIndicator size="small" color="#B45309" />
+                                <Text style={styles.reportersStateText}>{t('Loading resident details...')}</Text>
+                            </View>
+                        ) : reportersError ? (
+                            <View style={styles.reportersStateBox}>
+                                <MaterialCommunityIcons name="alert-circle-outline" size={24} color="#DC2626" />
+                                <Text style={[styles.reportersStateText, { color: '#DC2626' }]}>{reportersError}</Text>
+                            </View>
+                        ) : (
+                            <ScrollView style={styles.reportersScroll} contentContainerStyle={{ gap: 10 }}>
+                                <View style={styles.reportersSummaryBar}>
+                                    <Text style={styles.reportersSummaryText}>
+                                        {(reportersDetail?.complaintIds?.length ?? reportersModalItem?.reportCount ?? 0)} {t('reports')} • {reportersDetail?.affectedResidentsCount ?? 1} {t('resident(s)')}
+                                    </Text>
+                                </View>
+
+                                {(reportersDetail?.complaintIds || []).map((rep, idx) => (
+                                    <View key={rep.id || idx} style={styles.reporterItemCard}>
+                                        <View style={styles.reporterItemTop}>
+                                            <View style={styles.reporterAvatar}>
+                                                <MaterialCommunityIcons name="account" size={18} color="#1E40AF" />
+                                            </View>
+                                            <View style={{ flex: 1 }}>
+                                                <View style={styles.reporterNameRow}>
+                                                    <Text style={styles.reporterName}>{rep.residentName || t('Resident')}</Text>
+                                                    {rep.flatCode ? (
+                                                        <View style={styles.flatPill}>
+                                                            <Text style={styles.flatPillText}>{t('Flat')} {rep.flatCode}</Text>
+                                                        </View>
+                                                    ) : null}
+                                                </View>
+                                                <Text style={styles.reporterMeta}>
+                                                    {rep.residentUsername ? `@${rep.residentUsername} • ` : ''}
+                                                    {rep.complaintNumber ? `#${rep.complaintNumber} • ` : ''}
+                                                    {rep.createdAt
+                                                        ? new Date(rep.createdAt).toLocaleString('en-IN', {
+                                                              day: 'numeric',
+                                                              month: 'short',
+                                                              year: 'numeric',
+                                                              hour: '2-digit',
+                                                              minute: '2-digit',
+                                                          })
+                                                        : ''}
+                                                </Text>
+                                            </View>
+                                        </View>
+
+                                        {(rep.residentPhone || rep.residentEmail) ? (
+                                            <View style={styles.reporterContactRow}>
+                                                {rep.residentPhone ? (
+                                                    <View style={styles.contactChip}>
+                                                        <MaterialCommunityIcons name="phone-outline" size={13} color="#0369A1" />
+                                                        <Text style={styles.contactChipText}>{rep.residentPhone}</Text>
+                                                    </View>
+                                                ) : null}
+                                                {rep.residentEmail ? (
+                                                    <View style={styles.contactChip}>
+                                                        <MaterialCommunityIcons name="email-outline" size={13} color="#0369A1" />
+                                                        <Text style={styles.contactChipText}>{rep.residentEmail}</Text>
+                                                    </View>
+                                                ) : null}
+                                            </View>
+                                        ) : null}
+
+                                        {rep.description ? (
+                                            <Text style={styles.reporterDesc}>{rep.description}</Text>
+                                        ) : null}
+
+                                        {Array.isArray(rep.photos) && rep.photos.length > 0 ? (
+                                            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
+                                                <View style={{ flexDirection: 'row', gap: 8 }}>
+                                                    {rep.photos.map((p, pIdx) => {
+                                                        const uri = String(p).startsWith('/')
+                                                            ? `${apiClient.defaults.baseURL}${p}`
+                                                            : p;
+                                                        return (
+                                                            <Image
+                                                                key={pIdx}
+                                                                source={{ uri }}
+                                                                style={styles.reporterPhoto}
+                                                                resizeMode="cover"
+                                                            />
+                                                        );
+                                                    })}
+                                                </View>
+                                            </ScrollView>
+                                        ) : null}
+                                    </View>
+                                ))}
+                            </ScrollView>
+                        )}
+
+                        <View style={styles.reportersModalFooter}>
+                            <TouchableOpacity
+                                style={styles.reportersSecondaryBtn}
+                                onPress={() => setReportersModalItem(null)}
+                            >
+                                <Text style={styles.reportersSecondaryText}>{t('Close')}</Text>
+                            </TouchableOpacity>
+                            {reportersModalItem ? (
+                                <TouchableOpacity
+                                    style={styles.reportersPrimaryBtn}
+                                    onPress={() => {
+                                        const targetId = reportersModalItem._id;
+                                        setReportersModalItem(null);
+                                        router.push(`/(app)/complaints/admin/action/${targetId}`);
+                                    }}
+                                >
+                                    <Text style={styles.reportersPrimaryText}>{t('Take Action')}</Text>
+                                    <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
+                                </TouchableOpacity>
+                            ) : null}
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </ScrollView>
     );
 }
@@ -804,4 +1022,111 @@ const styles = StyleSheet.create({
         backgroundColor: '#D97706',
     },
     batchPrimaryText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+    reportersModalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.55)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 16,
+    },
+    reportersModalCard: {
+        width: '100%',
+        maxWidth: 620,
+        maxHeight: '85%',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 18,
+        padding: 18,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 12,
+    },
+    reportersModalHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    reportersModalEyebrow: { fontSize: 11.5, fontWeight: '800', color: '#B45309' },
+    reportersModalTitle: { fontSize: 17, fontWeight: '800', color: '#0F172A', marginTop: 2 },
+    reportersCloseBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: '#F1F5F9',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    reportersStateBox: { paddingVertical: 28, alignItems: 'center', gap: 8 },
+    reportersStateText: { fontSize: 13, color: '#64748B', fontWeight: '600' },
+    reportersScroll: { maxHeight: 420 },
+    reportersSummaryBar: {
+        backgroundColor: '#EFF6FF',
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+    },
+    reportersSummaryText: { fontSize: 12.5, fontWeight: '700', color: '#1E40AF' },
+    reporterItemCard: {
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 12,
+        gap: 6,
+    },
+    reporterItemTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    reporterAvatar: {
+        width: 34,
+        height: 34,
+        borderRadius: 10,
+        backgroundColor: '#DBEAFE',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    reporterNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+    reporterName: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
+    flatPill: {
+        backgroundColor: '#DCFCE7',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 999,
+    },
+    flatPillText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
+    reporterMeta: { fontSize: 11.5, color: '#64748B', marginTop: 1 },
+    reporterContactRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+    contactChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        backgroundColor: '#E0F2FE',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 8,
+    },
+    contactChipText: { fontSize: 11.5, fontWeight: '600', color: '#0369A1' },
+    reporterDesc: { fontSize: 13, color: '#334155', lineHeight: 18 },
+    reporterPhoto: { width: 78, height: 78, borderRadius: 8, backgroundColor: '#E2E8F0' },
+    reportersModalFooter: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        gap: 10,
+        paddingTop: 6,
+        borderTopWidth: 1,
+        borderTopColor: '#F1F5F9',
+    },
+    reportersSecondaryBtn: {
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+        borderRadius: 10,
+        backgroundColor: '#F1F5F9',
+    },
+    reportersSecondaryText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    reportersPrimaryBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+        borderRadius: 10,
+        backgroundColor: '#D97706',
+    },
+    reportersPrimaryText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
 });

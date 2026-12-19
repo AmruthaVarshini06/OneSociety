@@ -30,6 +30,7 @@ export default function ComplaintsAdminLayout() {
       }}>
         <Stack.Screen name="index" options={{ title: t('Complaints Queue') }}/>
         <Stack.Screen name="vendors" options={{ title: t('Vendors & Rates') }}/>
+        <Stack.Screen name="service-providers" options={{ title: t('Service Workers, SLA & AI Test') }}/>
         <Stack.Screen name="action/[id]" options={{ title: t('Manage Complaint') }}/>
         <Stack.Screen name="reports" options={{ title: t('Reports & Audits') }}/>
       </Stack>

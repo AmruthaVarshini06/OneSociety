@@ -45,7 +45,7 @@ const delivery_schema_1 = require("./delivery.schema");
 const svc = __importStar(require("./delivery.service"));
 async function dispatchOrder(req, res) {
     const data = delivery_schema_1.dispatchOrderSchema.parse(req.body);
-    const result = await svc.dispatchOrder(req.params.orderId, req.user.userId, req.user.societyId, data);
+    const result = await svc.dispatchOrder(req.params.orderId, req.user.userId, req.user.societyId, data, req.user.role);
     res.status(201).json({ message: 'Order dispatched and passes generated', ...result });
 }
 async function getDeliveryManifest(req, res) {
@@ -71,7 +71,8 @@ async function verifyDeliveryQr(req, res) {
     res.json({ message: 'Delivery verified successfully', pass: result.pass, allDelivered: result.allDelivered });
 }
 async function requestOtpFallback(req, res) {
-    const result = await svc.requestOtpFallback(req.params.orderId, req.user.userId, req.user.societyId);
+    const data = delivery_schema_1.requestOtpSchema.parse(req.body);
+    const result = await svc.requestOtpFallback(req.params.orderId, data.flatId, req.user.societyId);
     res.json(result);
 }
 async function verifyOtpFallback(req, res) {

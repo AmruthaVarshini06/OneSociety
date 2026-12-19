@@ -36,6 +36,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-chat.service"));
+const { writeApiLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody } = require("../../../middleware/validate");
+const { sendChatMessageSchema, respondPriceOfferSchema } = require("../schemas/service-hub.schema");
 const router = (0, express_1.Router)();
 router.get('/:requestId', auth_1.authenticate, async (req, res, next) => {
     try {
@@ -48,13 +51,11 @@ router.get('/:requestId', auth_1.authenticate, async (req, res, next) => {
         next(err);
     }
 });
-router.post('/:requestId/message', auth_1.authenticate, async (req, res, next) => {
+router.post('/:requestId/message', auth_1.authenticate, writeApiLimiter, validateBody(sendChatMessageSchema), async (req, res, next) => {
     try {
         const { userId, role } = req.user;
-        const { text, senderRole } = req.body || {};
-        if (!text || !String(text).trim())
-            return res.status(400).json({ message: 'text is required' });
-        const msg = await svc.sendMessage(req.params.requestId, userId, senderRole || role || 'USER', String(text).trim());
+        const { text, senderRole } = req.body;
+        const msg = await svc.sendMessage(req.params.requestId, userId, senderRole || role || 'USER', text);
         res.status(201).json(msg);
     }
     catch (err) {
@@ -63,14 +64,12 @@ router.post('/:requestId/message', auth_1.authenticate, async (req, res, next) =
         next(err);
     }
 });
-router.post('/:requestId/price-offer', auth_1.authenticate, async (req, res) => {
+router.post('/:requestId/price-offer', auth_1.authenticate, writeApiLimiter, async (req, res) => {
     const msg = await svc.sendPriceOffer(req.params.requestId, req.user.userId, req.body);
     res.status(201).json(msg);
 });
-router.patch('/:requestId/price-offer/:offerId', auth_1.authenticate, async (req, res) => {
+router.patch('/:requestId/price-offer/:offerId', auth_1.authenticate, writeApiLimiter, validateBody(respondPriceOfferSchema), async (req, res) => {
     const { action, counterOffer } = req.body;
-    if (!action)
-        return res.status(400).json({ message: 'action required' });
     await svc.respondToPriceOffer(req.params.requestId, req.params.offerId, req.user.userId, action, counterOffer);
     res.json({ message: 'OK' });
 });

@@ -36,33 +36,40 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-agreement.service"));
+const { writeApiLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody, z, positiveAmountSchema, nonEmptyString } = require("../../../middleware/validate");
+const revisionSchema = z.object({
+    newPricePaise: positiveAmountSchema('New price'),
+    reason: nonEmptyString('Reason', 2, 500),
+});
+const revisionResponseSchema = z.object({
+    action: z.enum(['ACCEPT', 'REJECT']),
+});
+const terminateSchema = z.object({
+    reason: nonEmptyString('Reason', 2, 500),
+    noticeDays: z.coerce.number().int().min(0).max(90).optional(),
+});
 const router = (0, express_1.Router)();
 router.get('/:id', auth_1.authenticate, async (req, res) => {
     const ag = await svc.getAgreement(req.params.id, req.user.userId);
     res.json(ag);
 });
-router.post('/:id/propose-revision', auth_1.authenticate, async (req, res) => {
+router.post('/:id/propose-revision', auth_1.authenticate, writeApiLimiter, validateBody(revisionSchema), async (req, res) => {
     const { newPricePaise, reason } = req.body;
-    if (!newPricePaise || !reason)
-        return res.status(400).json({ message: 'newPricePaise and reason required' });
     const ag = await svc.proposeRevision(req.params.id, req.user.userId, Number(newPricePaise), reason);
     res.json(ag);
 });
-router.patch('/:id/revision-response', auth_1.authenticate, async (req, res) => {
+router.patch('/:id/revision-response', auth_1.authenticate, writeApiLimiter, validateBody(revisionResponseSchema), async (req, res) => {
     const { action } = req.body;
-    if (!['ACCEPT', 'REJECT'].includes(action))
-        return res.status(400).json({ message: 'action must be ACCEPT or REJECT' });
     const ag = await svc.respondToRevision(req.params.id, req.user.userId, action);
     res.json(ag);
 });
-router.post('/:id/terminate', auth_1.authenticate, async (req, res) => {
+router.post('/:id/terminate', auth_1.authenticate, writeApiLimiter, validateBody(terminateSchema), async (req, res) => {
     const { reason, noticeDays } = req.body;
-    if (!reason)
-        return res.status(400).json({ message: 'reason required' });
     await svc.terminateAgreement(req.params.id, req.user.userId, reason, noticeDays);
     res.json({ message: 'Agreement terminated' });
 });
-router.post('/:id/complete', auth_1.authenticate, async (req, res) => {
+router.post('/:id/complete', auth_1.authenticate, writeApiLimiter, async (req, res) => {
     await svc.completeAgreement(req.params.id);
     res.json({ message: 'Agreement completed' });
 });
