@@ -37,6 +37,7 @@ const QUICK_PERSONAS = [
         bg: '#F0F9FF',
     },
     {
+<<<<<<< Updated upstream
         label: 'Maid (Sunita)',
         role: 'Domestic Help',
         username: 'sunita_maid',
@@ -44,6 +45,15 @@ const QUICK_PERSONAS = [
         icon: 'broom',
         color: '#D97706',
         bg: '#FFFBEB',
+=======
+        id: 'service_provider',
+        label: 'Service Provider',
+        role: 'Maid • Tutor • Maintenance',
+        icon: 'briefcase-account',
+        color: '#B45309',
+        bg: '#FEF3C7',
+        depthColor: '#FDE68A',
+>>>>>>> Stashed changes
     },
     {
         label: 'Tutor (Priya)',
@@ -107,8 +117,19 @@ export default function LoginScreen() {
             case 'guard': return 'guard';
             case 'supplier': return 'supplier';
             case 'provider_internal':
+<<<<<<< Updated upstream
             case 'provider_external': return 'provider';
             case 'delivery_partner': return 'delivery';
+=======
+            case 'provider_external':
+            case 'maid_external':
+            case 'tutor_external': return 'provider';
+            case 'plumber':
+            case 'electrician':
+            case 'security':
+            case 'housekeeping':
+            case 'other': return 'worker';
+>>>>>>> Stashed changes
             default: return 'resident';
         }
     }

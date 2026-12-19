@@ -13,8 +13,22 @@ exports.overridePriorityHandler = overridePriorityHandler;
 exports.mergeClustersHandler = mergeClustersHandler;
 exports.splitClusterHandler = splitClusterHandler;
 exports.hideSpamHandler = hideSpamHandler;
+exports.listServiceProvidersHandler = listServiceProvidersHandler;
+exports.registerServiceProviderHandler = registerServiceProviderHandler;
+exports.updateServiceProviderHandler = updateServiceProviderHandler;
+exports.getSlaConfigsHandler = getSlaConfigsHandler;
+exports.updateSlaConfigHandler = updateSlaConfigHandler;
+exports.runSlaCheckNowHandler = runSlaCheckNowHandler;
+exports.getEscalationHistoryHandler = getEscalationHistoryHandler;
+exports.correctAiCategoryHandler = correctAiCategoryHandler;
+exports.evaluateAiClassifierHandler = evaluateAiClassifierHandler;
 const president_action_service_1 = require("../services/president-action.service");
 const complaint_service_1 = require("../services/complaint.service");
+const worker_routing_service_1 = require("../services/worker-routing.service");
+const sla_service_1 = require("../services/sla.service");
+const complaint_classifier_1 = require("../ai/complaint-classifier");
+const path_1 = require("path");
+const fs_1 = require("fs");
 async function getDashboardMetricsHandler(req, res) {
     const societyId = req.user.societyId;
     const metrics = await (0, president_action_service_1.getPresidentDashboardMetrics)(societyId);
@@ -99,15 +113,16 @@ async function markSolvedHandler(req, res) {
     const societyId = req.user.societyId;
     const presidentId = req.user.userId;
     const clusterId = req.params.id;
-    const { note, photos, clientVersion } = req.body;
-    if (!photos || photos.length === 0) {
+    const { note, completionNote, photos, afterPhotos, clientVersion } = req.body;
+    const resolvedPhotos = Array.isArray(photos) && photos.length > 0 ? photos : (Array.isArray(afterPhotos) ? afterPhotos : []);
+    if (resolvedPhotos.length === 0) {
         res.status(400).json({ error: 'Mandatory resolution photo is required to mark issue solved.' });
         return;
     }
     try {
         const cluster = await (0, president_action_service_1.markIssueSolved)(clusterId, presidentId, societyId, {
-            note: note || 'Issue resolved',
-            photos,
+            note: note || completionNote || 'Issue resolved',
+            photos: resolvedPhotos,
             clientVersion,
         });
         res.json({ cluster });
@@ -120,17 +135,18 @@ async function recordCostHandler(req, res) {
     const societyId = req.user.societyId;
     const presidentId = req.user.userId;
     const clusterId = req.params.id;
-    const { items, clientVersion } = req.body;
-    if (!items || !Array.isArray(items) || items.length === 0) {
+    const { items, breakdown, clientVersion } = req.body;
+    const costItems = Array.isArray(items) && items.length > 0 ? items : (Array.isArray(breakdown) ? breakdown : []);
+    if (costItems.length === 0) {
         res.status(400).json({ error: 'Cost items are required.' });
         return;
     }
     try {
-        const cluster = await (0, president_action_service_1.recordIssueCost)(clusterId, presidentId, societyId, {
-            items,
+        const result = await (0, president_action_service_1.recordIssueCost)(clusterId, presidentId, societyId, {
+            items: costItems,
             clientVersion,
         });
-        res.json({ cluster });
+        res.json(result);
     }
     catch (err) {
         res.status(400).json({ error: err.message || 'Failed to record cost breakdown' });
@@ -140,7 +156,7 @@ async function recordPaymentHandler(req, res) {
     const societyId = req.user.societyId;
     const presidentId = req.user.userId;
     const clusterId = req.params.id;
-    const { paymentMode, paidToVendor, receiptPhotoUrl, clientVersion } = req.body;
+    const { paymentMode, paidToVendor, amountPaise, referenceNumber, receiptPhotoUrl, clientVersion } = req.body;
     if (!paymentMode || !paidToVendor) {
         res.status(400).json({ error: 'Payment mode and paid-to vendor name are required.' });
         return;
@@ -149,6 +165,8 @@ async function recordPaymentHandler(req, res) {
         const cluster = await (0, president_action_service_1.recordIssuePayment)(clusterId, presidentId, societyId, {
             paymentMode,
             paidToVendor,
+            amountPaise,
+            referenceNumber,
             receiptPhotoUrl,
             clientVersion,
         });
@@ -232,4 +250,70 @@ async function hideSpamHandler(req, res) {
     }
     const complaint = await (0, complaint_service_1.hideSpamComplaint)(complaintId, presidentId, societyId, reason);
     res.json({ message: 'Post hidden as spam', complaint });
+}
+async function listServiceProvidersHandler(req, res) {
+    const providers = await (0, worker_routing_service_1.listCategoryServiceProviders)(req.user.societyId, req.query.category);
+    res.json({ providers });
+}
+async function registerServiceProviderHandler(req, res) {
+    try {
+        const result = await (0, worker_routing_service_1.registerCategoryServiceProvider)(req.body, req.user.societyId);
+        res.status(201).json(result);
+    }
+    catch (err) {
+        res.status(err.statusCode || 400).json({ error: err.message });
+    }
+}
+async function updateServiceProviderHandler(req, res) {
+    try {
+        const updated = await (0, worker_routing_service_1.updateCategoryServiceProvider)(req.params.userId, req.user.societyId, req.body);
+        res.json({ user: updated });
+    }
+    catch (err) {
+        res.status(err.statusCode || 400).json({ error: err.message });
+    }
+}
+async function getSlaConfigsHandler(req, res) {
+    const configs = await (0, sla_service_1.getSlaConfigs)(req.user.societyId);
+    res.json({ configs });
+}
+async function updateSlaConfigHandler(req, res) {
+    try {
+        const config = await (0, sla_service_1.updateSlaConfig)(req.user.societyId, req.params.category, req.body, req.user.userId);
+        res.json({ config });
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+}
+async function runSlaCheckNowHandler(req, res) {
+    const summary = await (0, sla_service_1.processSlaEscalations)({ societyId: req.user.societyId });
+    res.json(summary);
+}
+async function getEscalationHistoryHandler(req, res) {
+    const escalations = await (0, sla_service_1.getEscalationHistory)(req.user.societyId);
+    res.json({ escalations });
+}
+async function correctAiCategoryHandler(req, res) {
+    try {
+        const { category, reroute } = req.body;
+        if (!category) {
+            res.status(400).json({ error: 'Category is required.' });
+            return;
+        }
+        const result = await (0, president_action_service_1.correctAiCategory)(req.params.id, req.user.userId, req.user.societyId, category, reroute !== false);
+        res.json(result);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+}
+async function evaluateAiClassifierHandler(req, res) {
+    const evalPath = (0, path_1.resolve)(__dirname, '../../../../tests/data/r3-complaint-eval-60.json');
+    let samples = req.body?.samples;
+    if (!Array.isArray(samples) || samples.length === 0) {
+        samples = JSON.parse((0, fs_1.readFileSync)(evalPath, 'utf8'));
+    }
+    const report = (0, complaint_classifier_1.evaluateClassifier)(samples);
+    res.json(report);
 }

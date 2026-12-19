@@ -56,9 +56,48 @@ export default function PresidentComplaintsCenter() {
         <ActivityIndicator size="large"/>
       </View>);
     }
+<<<<<<< Updated upstream
     const priorityQueueIssues = issues
         .filter(i => i.status === 'NEW' || i.status === 'REOPENED')
         .sort((a, b) => b.priorityScore - a.priorityScore);
+=======
+
+    const actionNeededIssues = issues
+        .filter((i) => i.status === 'NEW' || i.status === 'REOPENED')
+        .sort(sortByPriority);
+
+    const inProgressIssues = issues
+        .filter((i) => i.status === 'CONTACTED' || i.status === 'IN_PROGRESS')
+        .sort(sortByPriority);
+    const awaitingCostIssues = issues
+        .filter((i) => i.status === 'SOLVED')
+        .sort(sortByPriority);
+
+    const getFilteredQueueIssues = () => {
+        const sortedAll = [...issues].sort(sortByPriority);
+        const base = queueFilter === 'ALL'
+            ? sortedAll
+            : sortedAll.filter((i) => i.status === queueFilter);
+
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return base;
+        return base.filter((i) => {
+            const idStr = String(i.clusterNumber || '').toLowerCase();
+            const titleStr = String(i.title || '').toLowerCase();
+            const locStr = String(i.location?.specificArea || '').toLowerCase();
+            const catStr = String(i.category || '').toLowerCase();
+            return idStr.includes(q) || titleStr.includes(q) || locStr.includes(q) || catStr.includes(q);
+        });
+    };
+
+    const filteredQueueIssues = getFilteredQueueIssues();
+
+    const totalIssuesCount = metrics?.totalIssuesCount || issues.length;
+    const slaBreachedCount = metrics?.overdueCount ?? metrics?.pastTargetTimeCount ?? issues.filter((i) => i.slaStatus === 'ESCALATED' || (i.status !== 'SOLVED' && i.status !== 'CLOSED' && getDaysOpen(i) >= 5)).length;
+    const spentThisMonthRupees = Math.round((metrics?.totalSpentThisMonthPaise || 0) / 100).toLocaleString();
+    const avgResolveLabel = metrics?.avgResolutionHours > 0 ? `${metrics.avgResolutionHours}h` : `${metrics?.avgSolvingTimeDays || 0}d`;
+
+>>>>>>> Stashed changes
     const kanbanColumns = [
         { key: 'NEW', label: t('New Reports'), color: '#6366F1' },
         { key: 'CONTACTED', label: t('Contacted'), color: '#0284C7' },
@@ -145,6 +184,7 @@ export default function PresidentComplaintsCenter() {
                       </Chip>
                     </View>
 
+<<<<<<< Updated upstream
                     <Text style={styles.queueTitle}>{item.title}</Text>
                     <Text style={styles.queueLocation}>📍 {item.location?.specificArea} ({item.location?.block || t('Society')})</Text>
 
@@ -157,6 +197,29 @@ export default function PresidentComplaintsCenter() {
                       <Button mode="contained" compact onPress={() => router.push(`/(app)/complaints/admin/action/${item._id}`)}>
                         {t('Take Action')}
                       </Button>
+=======
+                    <View style={styles.statsGrid}>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{totalIssuesCount}</Text>
+                            <Text style={styles.statLabel}>{t('Total Issues')}</Text>
+                        </View>
+                        <View style={[styles.statTile, slaBreachedCount > 0 && styles.statTileAlert]}>
+                            <Text style={[styles.statValue, slaBreachedCount > 0 && styles.statValueAlert]}>
+                                {slaBreachedCount}
+                            </Text>
+                            <Text style={[styles.statLabel, slaBreachedCount > 0 && styles.statLabelAlert]}>
+                                {t('SLA Breached')}
+                            </Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{t('Rs.')} {spentThisMonthRupees}</Text>
+                            <Text style={styles.statLabel}>{t('Spent This Month')}</Text>
+                        </View>
+                        <View style={styles.statTile}>
+                            <Text style={styles.statValue}>{avgResolveLabel}</Text>
+                            <Text style={styles.statLabel}>{t('Avg Resolve Time')}</Text>
+                        </View>
+>>>>>>> Stashed changes
                     </View>
                   </Card.Content>
                 </Card>
@@ -182,6 +245,7 @@ export default function PresidentComplaintsCenter() {
                             {t(c.priorityLevel)}
                           </Text>
                         </View>
+<<<<<<< Updated upstream
                         <Text style={styles.kanbanTitle} numberOfLines={2}>{c.title}</Text>
                         <Text style={styles.kanbanLocation} numberOfLines={1}>📍 {c.location?.specificArea}</Text>
                         <Text style={styles.kanbanReports}>👥 {t('{{count}} reports', { count: c.reportCount })}</Text>
@@ -191,6 +255,29 @@ export default function PresidentComplaintsCenter() {
               </View>);
             })}
         </ScrollView>)}
+=======
+                        <View style={styles.navTextCol}>
+                            <Text style={styles.navTitle}>{t('Reports & Audits')}</Text>
+                            <Text style={styles.navSub} numberOfLines={1}>{t('Spend & SLA analytics')}</Text>
+                        </View>
+                        <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.navCard}
+                        activeOpacity={0.85}
+                        onPress={() => router.push('/(app)/complaints/admin/service-providers')}
+                    >
+                        <View style={[styles.navIconWrap, { backgroundColor: '#DCFCE7' }]}>
+                            <MaterialCommunityIcons name="account-wrench" size={20} color="#15803D" />
+                        </View>
+                        <View style={styles.navTextCol}>
+                            <Text style={styles.navTitle}>{t('Workers & SLA')}</Text>
+                            <Text style={styles.navSub} numberOfLines={1}>{t('Roles, SLA & AI 60-test')}</Text>
+                        </View>
+                        <MaterialCommunityIcons name="chevron-right" size={20} color="#94A3B8" />
+                    </TouchableOpacity>
+                </View>
+>>>>>>> Stashed changes
 
       
       {viewTab === 'batching' && (<View style={styles.tabContent}>
@@ -213,6 +300,7 @@ export default function PresidentComplaintsCenter() {
                   <Text style={styles.batchSub}>{t('Open issues in this trade:')}</Text>
                   {b.titles.map((titleItem, i) => (<Text key={i} style={styles.batchItem}>• {titleItem}</Text>))}
 
+<<<<<<< Updated upstream
                   {b.suggestedVendorNames && b.suggestedVendorNames.length > 0 && (<Text style={styles.batchVendors}>
                       {t('Suggested vendors: {{vendors}}', { vendors: b.suggestedVendorNames.join(', ') })}
                     </Text>)}
@@ -220,6 +308,153 @@ export default function PresidentComplaintsCenter() {
               </Card>)))}
         </View>)}
     </ScrollView>);
+=======
+                        <View style={styles.sectionHeaderRow}>
+                            <View style={styles.sectionTitleGroup}>
+                                <MaterialCommunityIcons name="fire" size={18} color="#B45309" />
+                                <Text style={styles.sectionTitle}>
+                                    {queueFilter === 'ALL'
+                                        ? t('Society Complaints (Priority Order)')
+                                        : (kanbanColumns.find((c) => c.key === queueFilter)?.label || t('Complaints'))}
+                                </Text>
+                            </View>
+                            <View style={styles.countPill}>
+                                <Text style={styles.countPillText}>{filteredQueueIssues.length}</Text>
+                            </View>
+                        </View>
+
+                        {filteredQueueIssues.length === 0 ? (
+                            <View style={styles.emptyCard}>
+                                <View style={styles.emptyIconWrap}>
+                                    <MaterialCommunityIcons name="check-circle-outline" size={32} color="#15803D" />
+                                </View>
+                                <Text style={styles.emptyTitle}>{t('No Matching Issues')}</Text>
+                                <Text style={styles.emptyText}>
+                                    {searchQuery
+                                        ? t('Try clearing your search or switching filter tabs.')
+                                        : t('No pending issues in this view right now.')}
+                                </Text>
+                            </View>
+                        ) : (
+                            filteredQueueIssues.map((item) => {
+                                const prio = getPriorityMeta(item.priorityLevel);
+                                const st = getStatusMeta(item.status);
+                                const daysOpen = getDaysOpen(item);
+                                const slaBadge = getSlaBadge(item, daysOpen);
+
+                                return (
+                                    <TouchableOpacity
+                                        key={item._id}
+                                        activeOpacity={0.9}
+                                        style={[styles.issueCard, { borderLeftColor: prio.color }]}
+                                        onPress={() => router.push(`/(app)/complaints/admin/action/${item._id}`)}
+                                    >
+                                        <View style={styles.issueTopRow}>
+                                            <View style={styles.issueIdGroup}>
+                                                <Text style={styles.issueId}>#{item.clusterNumber}</Text>
+                                                <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
+                                                    <Text style={[styles.statusBadgeText, { color: st.color }]}>
+                                                        {kanbanColumns.find((c) => c.key === item.status)?.label || t(item.status)}
+                                                    </Text>
+                                                </View>
+                                                {slaBadge ? (
+                                                    <View style={[styles.slaBadge, { backgroundColor: slaBadge.bg }]}>
+                                                        <MaterialCommunityIcons name="alert-circle-outline" size={12} color={slaBadge.color} />
+                                                        <Text style={[styles.slaBadgeText, { color: slaBadge.color }]}>
+                                                            {slaBadge.label}
+                                                        </Text>
+                                                    </View>
+                                                ) : null}
+                                            </View>
+                                            <View style={[styles.priorityBadge, { backgroundColor: prio.bg, borderColor: prio.border }]}>
+                                                <Text style={[styles.priorityBadgeText, { color: prio.color }]}>
+                                                    {t(item.priorityLevel)} ({item.priorityScore})
+                                                </Text>
+                                            </View>
+                                        </View>
+
+                                        <Text style={styles.issueTitle}>{item.title}</Text>
+
+                                        <View style={styles.locationRow}>
+                                            <MaterialCommunityIcons name="map-marker-outline" size={15} color="#64748B" />
+                                            <Text style={styles.locationText}>
+                                                {item.residentName ? `${item.residentName} • ` : ''}
+                                                {item.flatCode ? `Flat ${item.flatCode} • ` : ''}
+                                                {item.location?.specificArea}
+                                            </Text>
+                                        </View>
+                                        {item.description && item.description !== item.title ? (
+                                            <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }} numberOfLines={2}>
+                                                {item.description}
+                                            </Text>
+                                        ) : null}
+
+                                        <View style={styles.reasonBox}>
+                                            <MaterialCommunityIcons name="robot-outline" size={15} color="#B45309" />
+                                            <Text style={styles.reasonText}>
+                                                AI: {item.aiCategory || item.category}
+                                                {item.aiConfidence !== null && item.aiConfidence !== undefined ? ` (${Math.round(item.aiConfidence * 100)}%)` : ''}
+                                                {item.slaDeadlineAt ? ` • SLA: ${new Date(item.slaDeadlineAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                                            </Text>
+                                        </View>
+
+                                        {item.assignedProviderName ? (
+                                            <View style={{ backgroundColor: item.step1AutoCompleted ? '#DCFCE7' : '#E0F2FE', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: item.step1AutoCompleted ? '#15803D' : '#0369A1' }}>
+                                                    {item.step1AutoCompleted ? '✅ Step 1 Auto-Completed • ' : 'Assigned: '}
+                                                    {item.assignedProviderName}
+                                                    {item.assignedProviderPhone ? ` (${item.assignedProviderPhone})` : ''}
+                                                    {item.acceptedAt ? ` • Accepted ${new Date(item.acceptedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                                                </Text>
+                                            </View>
+                                        ) : item.slaStatus === 'ESCALATED' ? (
+                                            <View style={{ backgroundColor: '#FEE2E2', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>
+                                                    ⚠️ SLA Escalated — Manual assignment required in Step 1 (Contact)
+                                                </Text>
+                                            </View>
+                                        ) : null}
+
+                                        {item.avgRating !== null && item.avgRating !== undefined ? (
+                                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#B45309' }}>
+                                                ⭐ Resident Rating: {item.avgRating}/5 ({item.ratingCount})
+                                            </Text>
+                                        ) : null}
+
+                                        <View style={styles.issueFooter}>
+                                            <View style={styles.footerPillsRow}>
+                                                <View style={styles.reportsPill}>
+                                                    <MaterialCommunityIcons name="account-group-outline" size={14} color="#475569" />
+                                                    <Text style={styles.reportsPillText}>
+                                                        {t('{{count}} reports', { count: item.reportCount })}
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.agePill}>
+                                                    <MaterialCommunityIcons name="clock-outline" size={14} color="#475569" />
+                                                    <Text style={styles.agePillText}>
+                                                        {daysOpen === 0 ? t('Today') : t('{{days}}d open', { days: daysOpen })}
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            <TouchableOpacity
+                                                style={styles.actionBtn}
+                                                activeOpacity={0.85}
+                                                onPress={() => router.push(`/(app)/complaints/admin/action/${item._id}`)}
+                                            >
+                                                <Text style={styles.actionBtnText}>{t('Take Action')}</Text>
+                                                <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
+                                            </TouchableOpacity>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            })
+                        )}
+                    </View>
+            </View>
+        </ScrollView>
+    );
+>>>>>>> Stashed changes
 }
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F8FAFC' },

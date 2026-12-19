@@ -62,6 +62,16 @@ async function loginHandler(req, res) {
             mustChangePassword: result.user.must_change_password || false,
             fullName: result.user.full_name,
             username: result.user.username,
+<<<<<<< Updated upstream
+=======
+            email: result.user.email || null,
+            phone: result.user.phone || null,
+            flatCode: result.user.flatCode || null,
+            flatNumber: result.user.flatCode || null,
+            serviceCategory: result.user.service_category || null,
+            isActive: result.user.is_active !== false,
+            approvalStatus: result.user.approvalStatus || 'APPROVED',
+>>>>>>> Stashed changes
         },
     });
 }

@@ -16,8 +16,17 @@ export default function HomeIndex() {
         case 'provider_internal':
         case 'provider_external':
             return <Redirect href="/(app)/home/provider"/>;
+<<<<<<< Updated upstream
         case 'delivery_partner':
             return <Redirect href="/(app)/home/delivery"/>;
+=======
+        case 'plumber':
+        case 'electrician':
+        case 'security':
+        case 'housekeeping':
+        case 'other':
+            return <Redirect href="/(app)/home/worker"/>;
+>>>>>>> Stashed changes
         default:
             return <Redirect href="/(app)/home/resident"/>;
     }

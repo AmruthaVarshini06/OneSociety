@@ -2,7 +2,23 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, StyleSheet, ScrollView, Alert, TouchableOpacity } from 'react-native';
 import { Text, Card, TextInput, Button, Chip, SegmentedButtons, ActivityIndicator, Divider, RadioButton, Switch, } from 'react-native-paper';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+<<<<<<< Updated upstream
 import { getClusterDetails, getSuggestedVendors, markContacted, startWorkInProgress, markSolved, recordCost, recordPayment, markOutOfScope, overridePriority, checkVendorClash, } from '../../../../../src/services/complaints';
+=======
+import {
+    getClusterDetails,
+    getSuggestedVendors,
+    markContacted,
+    startWorkInProgress,
+    markSolved,
+    recordCost,
+    recordPayment,
+    markOutOfScope,
+    overridePriority,
+    checkVendorClash,
+    correctAiCategory,
+} from '../../../../../src/services/complaints';
+>>>>>>> Stashed changes
 import { useTranslation } from 'react-i18next';
 export default function PresidentIssueActionScreen() {
     const { t } = useTranslation();
@@ -52,6 +68,7 @@ export default function PresidentIssueActionScreen() {
                 setVendorPhone(v.vendorPhone || '');
                 setVendorTrade(v.trade || '');
             }
+<<<<<<< Updated upstream
             const vRes = await getSuggestedVendors(data.category);
             setSuggestedVendors(vRes.data.vendors || []);
             if (vRes.data.vendors?.length > 0) {
@@ -61,6 +78,27 @@ export default function PresidentIssueActionScreen() {
                 setVendorName(first.name);
                 setVendorPhone(first.phone);
                 setVendorTrade(first.trade);
+=======
+            const suggestedCategory = data.effectiveCategory || data.category;
+            const vRes = await getSuggestedVendors(suggestedCategory);
+            const vendorsList = vRes.data.vendors || [];
+            setSuggestedVendors(vendorsList);
+            if (!hasAssigned) {
+                if (vendorsList.length > 0) {
+                    const first = vendorsList[0];
+                    setVendorType(first.source);
+                    setSelectedVendorId(first.id);
+                    setVendorName(first.name);
+                    setVendorPhone(first.phone);
+                    setVendorTrade(first.trade);
+                }
+                else {
+                    setSelectedVendorId('');
+                    setVendorName('');
+                    setVendorPhone('');
+                    setVendorTrade(suggestedCategory || '');
+                }
+>>>>>>> Stashed changes
             }
         }
         catch (err) {
@@ -339,9 +377,104 @@ export default function PresidentIssueActionScreen() {
                 runClashCheck(vendorPhone, d);
             }} mode="outlined" style={styles.input}/>
 
+<<<<<<< Updated upstream
             <TextInput label={t('Expected Completion Date (YYYY-MM-DD)')} value={expectedCompletion} onChangeText={setExpectedCompletion} mode="outlined" style={styles.input}/>
 
             <TextInput label={t('Instructions / Notes for Vendor')} value={contactNotes} onChangeText={setContactNotes} mode="outlined" multiline numberOfLines={2} style={styles.input}/>
+=======
+                {activeTab === 'contact' && (
+                    <View style={styles.card}>
+                        {issue.step1AutoCompleted && issue.assignedProvider ? (
+                            <View style={{ backgroundColor: '#DCFCE7', borderRadius: 12, padding: 12, gap: 4, borderWidth: 1, borderColor: '#86EFAC' }}>
+                                <Text style={{ fontSize: 14, fontWeight: '800', color: '#15803D' }}>
+                                    ✅ Step 1 – Contact Automatically Completed
+                                </Text>
+                                <Text style={{ fontSize: 12, color: '#166534' }}>
+                                    Assigned Worker: {issue.assignedProvider.name} ({issue.assignedProvider.category})
+                                    {issue.assignedProvider.phone ? ` • ${issue.assignedProvider.phone}` : ''}
+                                </Text>
+                                <Text style={{ fontSize: 12, color: '#166534' }}>
+                                    Accepted At: {issue.assignedProvider.acceptedAt ? new Date(issue.assignedProvider.acceptedAt).toLocaleString('en-IN') : '-'} • SLA: {issue.slaStatus}
+                                </Text>
+                                <Text style={{ fontSize: 11, color: '#15803D' }}>
+                                    No manual contact step required. Proceed directly to Step 2 (WIP).
+                                </Text>
+                            </View>
+                        ) : issue.slaStatus === 'ESCALATED' && !issue.assignedProvider ? (
+                            <View style={{ backgroundColor: '#FEE2E2', borderRadius: 12, padding: 12, gap: 4, borderWidth: 1, borderColor: '#FCA5A5' }}>
+                                <Text style={{ fontSize: 14, fontWeight: '800', color: '#B91C1C' }}>
+                                    ⚠️ SLA Overdue Escalation — Manual Assignment Active
+                                </Text>
+                                <Text style={{ fontSize: 12, color: '#991B1B' }}>
+                                    No {issue.effectiveCategory || issue.category} worker accepted within the SLA window. Please select a vendor below to complete Step 1 manually.
+                                </Text>
+                            </View>
+                        ) : null}
+
+                        <View style={{ backgroundColor: '#EEF2FF', borderRadius: 12, padding: 10, gap: 6, borderWidth: 1, borderColor: '#C7D2FE' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#3730A3' }}>
+                                🤖 AI Category: {issue.effectiveCategory || issue.category}
+                                {issue.aiConfidence !== null && issue.aiConfidence !== undefined ? ` (${Math.round(issue.aiConfidence * 100)}% confidence)` : ''}
+                                {issue.slaDeadlineAt ? ` • SLA: ${new Date(issue.slaDeadlineAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                            </Text>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                                {['Plumbing', 'Electrical', 'Security', 'Housekeeping', 'Other'].map((cat) => {
+                                    const active = (issue.effectiveCategory || issue.category) === cat;
+                                    return (
+                                        <TouchableOpacity
+                                            key={cat}
+                                            style={{
+                                                paddingHorizontal: 10,
+                                                paddingVertical: 5,
+                                                borderRadius: 8,
+                                                backgroundColor: active ? '#4338CA' : '#FFFFFF',
+                                                borderWidth: 1,
+                                                borderColor: active ? '#4338CA' : '#C7D2FE',
+                                            }}
+                                            onPress={async () => {
+                                                try {
+                                                    await correctAiCategory(id, cat, true);
+                                                    Alert.alert('Category Updated', `AI category corrected to ${cat}.`);
+                                                    fetchDetails();
+                                                } catch (err) {
+                                                    Alert.alert('Error', err.response?.data?.error || 'Failed to update category.');
+                                                }
+                                            }}
+                                        >
+                                            <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#3730A3' }}>
+                                                {cat}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+                        </View>
+
+                        <View style={styles.cardHeader}>
+                            <View style={styles.cardIconWrap}>
+                                <MaterialCommunityIcons name="phone-outgoing-outline" size={20} color="#B45309" />
+                            </View>
+                            <View style={styles.cardHeaderText}>
+                                <Text style={styles.cardTitle}>{t('Step 1: Contact & Assign Vendor')}</Text>
+                                <Text style={styles.cardSub}>
+                                    {t('Selecting a vendor and marking CONTACTED moves this issue out of "Needs Action".')}
+                                </Text>
+                            </View>
+                        </View>
+
+                        <View style={styles.vendorSectionHeader}>
+                            <Text style={styles.fieldLabel}>
+                                {t('Suggested Vendors ({{category}})', { category: t(issue.effectiveCategory || issue.category || 'General') })}
+                            </Text>
+                            <TouchableOpacity
+                                style={styles.manageVendorsLink}
+                                onPress={() => router.push('/(app)/complaints/admin/vendors')}
+                            >
+                                <MaterialCommunityIcons name="plus-circle-outline" size={14} color="#B45309" />
+                                <Text style={styles.manageVendorsLinkText}>{t('Manage Local Vendors')}</Text>
+                            </TouchableOpacity>
+                        </View>
+>>>>>>> Stashed changes
 
             
             {clashWarning && (<Card style={styles.warningCard} mode="contained">
@@ -469,6 +602,7 @@ export default function PresidentIssueActionScreen() {
 
               <TextInput label={t('Reason for marking out of scope *')} value={outOfScopeReason} onChangeText={setOutOfScopeReason} multiline numberOfLines={2} mode="outlined" style={styles.input}/>
 
+<<<<<<< Updated upstream
               <Button mode="contained" onPress={handleMarkOutOfScope} loading={saving} disabled={saving} style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}>
                 {t('Mark Out of Scope')}
               </Button>
@@ -476,6 +610,183 @@ export default function PresidentIssueActionScreen() {
           </Card>
         </View>)}
     </ScrollView>);
+=======
+                        <View style={styles.inputGroup}>
+                            <Text style={styles.inputLabel}>{t('Payment Reference / Transaction ID')}</Text>
+                            <TextInput
+                                style={styles.textInput}
+                                value={paymentRef}
+                                onChangeText={setPaymentRef}
+                                placeholder="UPI-REF-..."
+                                placeholderTextColor="#94A3B8"
+                            />
+                        </View>
+
+                        <TouchableOpacity
+                            style={[styles.primaryBtn, { backgroundColor: '#059669' }, saving && styles.btnDisabled]}
+                            activeOpacity={0.85}
+                            onPress={handleRecordCostAndPayment}
+                            disabled={saving}
+                        >
+                            {saving ? (
+                                <ActivityIndicator size={18} color="#FFFFFF" />
+                            ) : (
+                                <MaterialCommunityIcons name="check-all" size={18} color="#FFFFFF" />
+                            )}
+                            <Text style={styles.primaryBtnText}>{t('Record Cost & Mark Paid')}</Text>
+                        </TouchableOpacity>
+
+                        <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 8 }}>
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>⭐ Resident Rating & Feedback</Text>
+                            {issue.ratings && issue.ratings.length > 0 ? (
+                                issue.ratings.map((rt) => (
+                                    <View key={rt.id} style={{ backgroundColor: '#FFFBEB', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#FDE68A' }}>
+                                        <Text style={{ fontWeight: '800', color: '#B45309', fontSize: 14 }}>
+                                            {'★'.repeat(rt.rating)}{'☆'.repeat(5 - rt.rating)} ({rt.rating}/5)
+                                        </Text>
+                                        <Text style={{ fontSize: 12, color: '#334155', marginTop: 2 }}>
+                                            By {rt.residentName}{issue.assignedProvider ? ` • Provider: ${issue.assignedProvider.name}` : ''}
+                                        </Text>
+                                        {rt.review ? <Text style={{ fontSize: 12, color: '#475569', fontStyle: 'italic', marginTop: 3 }}>"{rt.review}"</Text> : null}
+                                    </View>
+                                ))
+                            ) : (
+                                <Text style={{ fontSize: 12, color: '#64748B' }}>
+                                    No resident rating submitted yet (available after complaint is marked resolved).
+                                </Text>
+                            )}
+                        </View>
+
+                        <View style={{ marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 6 }}>
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>⏱️ Working & Resolution Time</Text>
+                            <View style={{ backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, gap: 4, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>Complaint Created: {issue.firstReportedAt ? new Date(issue.firstReportedAt).toLocaleString('en-IN') : '-'}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>Worker Accepted: {issue.assignedProvider?.acceptedAt ? new Date(issue.assignedProvider.acceptedAt).toLocaleString('en-IN') : 'Pending / Manual'}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>Work Started: {issue.workStartedAt ? new Date(issue.workStartedAt).toLocaleString('en-IN') : 'Not started'}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>Work Completed: {issue.workCompletedAt ? new Date(issue.workCompletedAt).toLocaleString('en-IN') : (issue.solvedAt ? new Date(issue.solvedAt).toLocaleString('en-IN') : 'Pending')}</Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0369A1', marginTop: 4 }}>
+                                    Active Working Time: {issue.activeWorkMinutes !== null && issue.activeWorkMinutes !== undefined ? `${(issue.activeWorkMinutes / 60).toFixed(2)} hrs (${issue.activeWorkMinutes} min)` : 'Not recorded yet'}
+                                </Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#15803D' }}>
+                                    Total Elapsed Resolution Time: {issue.totalResolutionMinutes !== null && issue.totalResolutionMinutes !== undefined ? `${(issue.totalResolutionMinutes / 60).toFixed(2)} hrs (${issue.totalResolutionMinutes} min)` : 'Not resolved yet'}
+                                </Text>
+                            </View>
+                        </View>
+                    </View>
+                )}
+
+                {activeTab === 'admin' && (
+                    <View style={styles.adminStack}>
+                        <View style={styles.card}>
+                            <View style={styles.cardHeader}>
+                                <View style={styles.cardIconWrap}>
+                                    <MaterialCommunityIcons name="flash-outline" size={20} color="#B45309" />
+                                </View>
+                                <View style={styles.cardHeaderText}>
+                                    <Text style={styles.cardTitle}>{t('Override AI Priority')}</Text>
+                                    <Text style={styles.cardSub}>
+                                        {t('Adjust urgency level and score; changes are logged in the audit trail.')}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.prioRow}>
+                                {['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'].map((p) => {
+                                    const selected = overrideLevel === p;
+                                    const meta = PRIORITY_STYLES[p];
+                                    return (
+                                        <TouchableOpacity
+                                            key={p}
+                                            style={[
+                                                styles.prioPill,
+                                                selected && { backgroundColor: meta.bg, borderColor: meta.color },
+                                            ]}
+                                            activeOpacity={0.85}
+                                            onPress={() => setOverrideLevel(p)}
+                                        >
+                                            <Text style={[styles.prioPillText, selected && { color: meta.color }]}>
+                                                {t(p)}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <View style={styles.formGrid}>
+                                <View style={styles.inputHalf}>
+                                    <Text style={styles.inputLabel}>{t('Custom Priority Score (0 - 100)')}</Text>
+                                    <TextInput
+                                        style={styles.textInput}
+                                        value={overrideScore}
+                                        onChangeText={setOverrideScore}
+                                        keyboardType="numeric"
+                                    />
+                                </View>
+                                <View style={styles.inputHalf}>
+                                    <Text style={styles.inputLabel}>{t('Reason for Override *')}</Text>
+                                    <TextInput
+                                        style={styles.textInput}
+                                        value={overrideReason}
+                                        onChangeText={setOverrideReason}
+                                        placeholder={t('e.g. Safety hazard near kids play area')}
+                                        placeholderTextColor="#94A3B8"
+                                    />
+                                </View>
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.primaryBtn, saving && styles.btnDisabled]}
+                                activeOpacity={0.85}
+                                onPress={handleOverridePriority}
+                                disabled={saving}
+                            >
+                                <MaterialCommunityIcons name="shield-edit-outline" size={18} color="#FFFFFF" />
+                                <Text style={styles.primaryBtnText}>{t('Save Priority Override')}</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={[styles.card, styles.dangerCard]}>
+                            <View style={styles.cardHeader}>
+                                <View style={[styles.cardIconWrap, { backgroundColor: '#FEE2E2' }]}>
+                                    <MaterialCommunityIcons name="cancel" size={20} color="#DC2626" />
+                                </View>
+                                <View style={styles.cardHeaderText}>
+                                    <Text style={styles.cardTitle}>{t('Mark Out of Society Scope')}</Text>
+                                    <Text style={styles.cardSub}>
+                                        {t('Closes flat-internal requests and directs residents to ServiceHub providers.')}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.inputGroup}>
+                                <Text style={styles.inputLabel}>{t('Reason for marking out of scope *')}</Text>
+                                <TextInput
+                                    style={[styles.textInput, styles.textArea]}
+                                    value={outOfScopeReason}
+                                    onChangeText={setOutOfScopeReason}
+                                    multiline
+                                    numberOfLines={2}
+                                    placeholder={t('e.g. Internal bathroom tap leak inside flat')}
+                                    placeholderTextColor="#94A3B8"
+                                />
+                            </View>
+
+                            <TouchableOpacity
+                                style={[styles.primaryBtn, { backgroundColor: '#DC2626' }, saving && styles.btnDisabled]}
+                                activeOpacity={0.85}
+                                onPress={handleMarkOutOfScope}
+                                disabled={saving}
+                            >
+                                <MaterialCommunityIcons name="close-octagon-outline" size={18} color="#FFFFFF" />
+                                <Text style={styles.primaryBtnText}>{t('Mark Out of Scope')}</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                )}
+            </View>
+        </ScrollView>
+    );
+>>>>>>> Stashed changes
 }
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F8FAFC' },

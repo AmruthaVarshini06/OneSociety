@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 export default function PresidentAdminDashboardScreen() {
     const { t } = useTranslation();
     const router = useRouter();
+<<<<<<< Updated upstream
     const { data: queue = [] } = useQuery({
         queryKey: ['admin-verification-queue'],
         queryFn: async () => {
@@ -20,6 +21,33 @@ export default function PresidentAdminDashboardScreen() {
         queryFn: async () => {
             const res = await getAdminComplaints('OPEN');
             return Array.isArray(res.data) ? res.data : [];
+=======
+
+    const cards = [
+        {
+            key: 'add',
+            eyebrow: t('ONBOARDING'),
+            title: t('Add Service Provider'),
+            desc: t('Register a new external Maid, Tutor, Plumber, Electrician, or maintenance worker and issue login credentials.'),
+            btnLabel: t('Add Provider'),
+            icon: 'account-plus-outline',
+            btnIcon: 'plus-circle-outline',
+            accent: '#1E3A8A',
+            iconBg: '#EFF6FF',
+            route: '/(app)/services/admin/create-provider',
+        },
+        {
+            key: 'delete',
+            eyebrow: t('REMOVE ACCOUNT'),
+            title: t('Delete Service Provider'),
+            desc: t('Filter Maid, Tutor, Plumber, Electrician, or other providers and permanently delete accounts from the database.'),
+            btnLabel: t('Delete Provider'),
+            icon: 'account-remove-outline',
+            btnIcon: 'trash-can-outline',
+            accent: '#DC2626',
+            iconBg: '#FEE2E2',
+            route: '/(app)/services/admin/providers?mode=delete',
+>>>>>>> Stashed changes
         },
     });
     const { data: reports } = useQuery({
@@ -41,6 +69,7 @@ export default function PresidentAdminDashboardScreen() {
         </Text>
       </View>
 
+<<<<<<< Updated upstream
       
       <View style={styles.metricsRow}>
         <Card style={[styles.metricCard, { backgroundColor: '#EDE7F6' }]} mode="contained" onPress={() => router.push('/(app)/services/admin/verification-queue')}>
@@ -51,6 +80,20 @@ export default function PresidentAdminDashboardScreen() {
             <Text variant="labelSmall" style={{ color: '#512DA8' }}>{t('Pending Verification')}</Text>
           </Card.Content>
         </Card>
+=======
+    return (
+        <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
+            <View style={styles.innerWrap}>
+                <View style={styles.heroCard}>
+                    <Text style={styles.heroEyebrow}>
+                        {t('SERVICEHUB • PROVIDER ADMINISTRATION')}
+                    </Text>
+                    <Text style={styles.heroTitle}>{t('External Service Providers')}</Text>
+                    <Text style={styles.heroSub}>
+                        {t('Register, verify, and manage Maid, Tutor, Plumber, Electrician, and maintenance accounts for your society.')}
+                    </Text>
+                </View>
+>>>>>>> Stashed changes
 
         <Card style={[styles.metricCard, { backgroundColor: '#FFEBEE' }]} mode="contained" onPress={() => router.push('/(app)/services/admin/complaints')}>
           <Card.Content style={{ alignItems: 'center' }}>

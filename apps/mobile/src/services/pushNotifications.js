@@ -33,6 +33,12 @@ export function resolveNotificationRoute(notif) {
     if (t.includes('PASS') || t.includes('VISITOR') || t.includes('PRESENCE')) {
         return '/(app)/society-help/passes';
     }
+    if (t.includes('COMPLAINT_WORKER_REQUEST') || t.includes('COMPLAINT_RATED_WORKER')) {
+        return '/(app)/home/worker';
+    }
+    if (t.includes('LENDING_')) {
+        return '/(app)/rentals/lending';
+    }
     if (t.includes('COMPLAINT') || t.includes('ISSUE_CLUSTER')) {
         return refId ? `/(app)/complaints/${refId}` : '/(app)/complaints';
     }

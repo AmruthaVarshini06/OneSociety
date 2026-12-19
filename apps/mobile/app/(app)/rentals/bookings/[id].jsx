@@ -77,7 +77,7 @@ export default function BookingDetailScreen() {
     });
     const [timeLeft, setTimeLeft] = useState({ hours: 0, minutes: 0, seconds: 0, isOverdue: false, totalSeconds: 0 });
     useEffect(() => {
-        if (booking?.status !== 'IN_USE')
+        if (booking?.status !== 'IN_USE' && booking?.status !== 'OVERDUE')
             return;
         const targetTime = new Date(booking.effectiveEndAt || booking.expectedEndAt).getTime();
         const updateTimer = () => {
@@ -417,6 +417,7 @@ export default function BookingDetailScreen() {
           </Card>)}
 
         
+<<<<<<< Updated upstream
         {booking.status === 'IN_DISPUTE' && dispute && (<Card style={[styles.card, { backgroundColor: '#FFEBEE', borderColor: '#EF9A9A', borderWidth: 1 }]} mode="elevated">
             <Card.Content style={{ gap: 8 }}>
               <View style={styles.headerRow}>
@@ -482,8 +483,11 @@ export default function BookingDetailScreen() {
 
         
         {booking.status === 'IN_USE' && (<Card style={[
+=======
+        {(booking.status === 'IN_USE' || booking.status === 'OVERDUE') && (<Card style={[
+>>>>>>> Stashed changes
                 styles.card,
-                timeLeft.isOverdue
+                timeLeft.isOverdue || booking.status === 'OVERDUE'
                     ? styles.overdueCard
                     : timeLeft.totalSeconds < 900
                         ? styles.warningCard
@@ -559,6 +563,100 @@ export default function BookingDetailScreen() {
                 </View>)}
             </Card.Content>
           </Card>)}
+
+        {['ACCEPTED', 'PICKUP_PENDING', 'IN_USE', 'OVERDUE', 'RETURN_PENDING', 'RETURNED', 'SETTLED', 'CANCELLED'].includes(booking.status) && (() => {
+            const remStatus = booking.status === 'OVERDUE'
+                ? 'OVERDUE'
+                : (booking.status === 'RETURNED' || booking.status === 'SETTLED')
+                    ? 'RETURNED'
+                    : booking.status === 'CANCELLED'
+                        ? 'CANCELLED'
+                        : (booking.reminderStatus || 'NONE');
+            const badgeMeta = remStatus === 'SENT'
+                ? { label: t('Reminder Sent'), bg: '#DBEAFE', text: '#1D4ED8', icon: 'bell-check-outline' }
+                : remStatus === 'SCHEDULED'
+                    ? { label: t('Reminder Scheduled'), bg: '#FEF3C7', text: '#B45309', icon: 'bell-ring-outline' }
+                    : remStatus === 'OVERDUE'
+                        ? { label: t('Overdue'), bg: '#FEE2E2', text: '#B91C1C', icon: 'bell-alert-outline' }
+                        : remStatus === 'RETURNED'
+                            ? { label: t('Returned'), bg: '#DCFCE7', text: '#15803D', icon: 'check-circle-outline' }
+                            : remStatus === 'CANCELLED'
+                                ? { label: t('Cancelled'), bg: '#F1F5F9', text: '#64748B', icon: 'bell-off-outline' }
+                                : { label: t('No Reminder'), bg: '#F1F5F9', text: '#64748B', icon: 'bell-outline' };
+            const ruleLabel = booking.reminderRule === 'ONE_DAY_BEFORE'
+                ? t('24h before return (> 24h rental)')
+                : booking.reminderRule === 'TWENTY_PERCENT_REMAINING'
+                    ? (booking.reminderLeadLabel
+                        ? `${t('When 20% remains')} (${booking.reminderLeadLabel} ${t('before return')})`
+                        : t('When 20% time remains (≤ 24h rental)'))
+                    : '—';
+            const liveRemainingText = (booking.status === 'IN_USE' || booking.status === 'OVERDUE')
+                ? (timeLeft.isOverdue || booking.status === 'OVERDUE'
+                    ? `${t('Overdue by')} ${timeLeft.hours}h ${timeLeft.minutes}m`
+                    : `${timeLeft.hours}h ${timeLeft.minutes}m`)
+                : (booking.hasNotStarted
+                    ? (booking.startsInLabel
+                        ? `${booking.totalDurationLabel || '—'} (${t('Starts in')} ${booking.startsInLabel})`
+                        : `${booking.totalDurationLabel || '—'} (${t('Not started yet')})`)
+                    : (booking.remainingLabel || '—'));
+            return (
+              <Card style={[styles.card, { borderColor: '#E2E8F0', borderWidth: 1 }]} mode="elevated">
+                <Card.Content style={{ gap: 6 }}>
+                  <View style={styles.headerRow}>
+                    <Text variant="titleSmall" style={{ fontWeight: '800', color: '#0F172A' }}>
+                      🔔 {t('Smart Expiry Reminder')}
+                    </Text>
+                    <Chip icon={badgeMeta.icon} compact style={{ backgroundColor: badgeMeta.bg }} textStyle={{ color: badgeMeta.text, fontWeight: '700', fontSize: 11 }}>
+                      {badgeMeta.label}
+                    </Chip>
+                  </View>
+                  <Divider style={{ marginVertical: 4 }}/>
+                  <View style={styles.scheduleRow}>
+                    <Text variant="bodySmall" style={{ color: '#64748B' }}>{t('Rental Start:')}</Text>
+                    <Text variant="bodySmall" style={{ fontWeight: '700', color: '#0F172A' }}>
+                      {formatDate(booking.actualStartAt || booking.startAt)}
+                    </Text>
+                  </View>
+                  <View style={styles.scheduleRow}>
+                    <Text variant="bodySmall" style={{ color: '#64748B' }}>{t('Rental End:')}</Text>
+                    <Text variant="bodySmall" style={{ fontWeight: '700', color: remStatus === 'OVERDUE' ? '#B91C1C' : '#0F172A' }}>
+                      {formatDate(booking.effectiveEndAt || booking.expectedEndAt)}
+                    </Text>
+                  </View>
+                  <View style={styles.scheduleRow}>
+                    <Text variant="bodySmall" style={{ color: '#64748B' }}>{t('Total Duration:')}</Text>
+                    <Text variant="bodySmall" style={{ fontWeight: '700', color: '#0F172A' }}>
+                      {booking.totalDurationLabel || '—'}
+                    </Text>
+                  </View>
+                  <View style={styles.scheduleRow}>
+                    <Text variant="bodySmall" style={{ color: '#64748B' }}>{t('Remaining Time:')}</Text>
+                    <Text variant="bodySmall" style={{ fontWeight: '700', color: remStatus === 'OVERDUE' ? '#B91C1C' : booking.hasNotStarted ? '#475569' : '#15803D' }}>
+                      {liveRemainingText}
+                    </Text>
+                  </View>
+                  <View style={styles.scheduleRow}>
+                    <Text variant="bodySmall" style={{ color: '#64748B' }}>{t('Reminder Rule:')}</Text>
+                    <Text variant="bodySmall" style={{ fontWeight: '600', color: '#334155', flexShrink: 1, textAlign: 'right' }}>
+                      {ruleLabel}
+                    </Text>
+                  </View>
+                  <View style={styles.scheduleRow}>
+                    <Text variant="bodySmall" style={{ color: '#64748B' }}>
+                      {booking.reminderSentAt ? t('Reminder Sent At:') : t('Next Reminder Time:')}
+                    </Text>
+                    <Text variant="bodySmall" style={{ fontWeight: '700', color: '#1D4ED8', flexShrink: 1, textAlign: 'right' }}>
+                      {booking.reminderSentAt
+                          ? formatDate(booking.reminderSentAt)
+                          : (booking.reminderScheduledAt
+                              ? `${formatDate(booking.reminderScheduledAt)}${booking.reminderLeadLabel ? ` (${booking.reminderLeadLabel} ${t('before end')})` : ''}`
+                              : '—')}
+                    </Text>
+                  </View>
+                </Card.Content>
+              </Card>
+            );
+        })()}
 
         
         {(booking.finalRentalChargePaise !== undefined ||

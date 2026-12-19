@@ -34,6 +34,7 @@ function BookingCard({ booking }) {
     const item = typeof booking.itemId === 'object' && booking.itemId ? booking.itemId : null;
     const renter = typeof booking.renterId === 'object' && booking.renterId ? booking.renterId : null;
     const owner = typeof booking.ownerId === 'object' && booking.ownerId ? booking.ownerId : null;
+<<<<<<< Updated upstream
     const statusStyle = STATUS_COLORS[booking.status] ?? { bg: '#F5F5F5', text: '#616161' };
     return (<Card style={styles.card} mode="elevated" onPress={() => router.push(`/(app)/rentals/bookings/${booking._id}`)}>
       <Card.Content>
@@ -48,6 +49,109 @@ function BookingCard({ booking }) {
             ? (booking.bookedUnits > 1 ? t('hrs') : t('hr'))
             : (booking.bookedUnits > 1 ? t('days') : t('day'))}
             </Text>
+=======
+    const statusStyle = STATUS_COLORS[booking.status] ?? { bg: '#F1F5F9', text: '#475569' };
+    const photoUri = resolvePhotoUri(item?.photos?.[0]);
+
+    return (
+      <View style={styles.cardWrap}>
+        <TouchableOpacity
+          activeOpacity={0.9}
+          style={styles.card}
+          onPress={() => router.push(`/(app)/rentals/bookings/${booking._id}`)}
+        >
+          <View style={styles.cardTop}>
+            <View style={styles.thumbBox}>
+              {photoUri ? (
+                <Image source={{ uri: photoUri }} style={styles.thumbImg} resizeMode="contain"/>
+              ) : (
+                <MaterialCommunityIcons name="package-variant" size={28} color="#16A34A"/>
+              )}
+            </View>
+
+            <View style={{ flex: 1, gap: 4 }}>
+              <View style={styles.cardHeader}>
+                <Text variant="titleMedium" style={styles.itemTitle} numberOfLines={2}>
+                  {item?.name ?? t('Rental Item')}
+                </Text>
+                <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
+                  <Text style={[styles.statusBadgeText, { color: statusStyle.text }]}>
+                    {booking.status.replace(/_/g, ' ')}
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.subText}>
+                {(item?.category || 'GENERAL').toUpperCase()} • {booking.bookedUnits}{' '}
+                {booking.billingUnit === 'HOUR'
+                  ? (booking.bookedUnits > 1 ? t('hrs') : t('hr'))
+                  : (booking.bookedUnits > 1 ? t('days') : t('day'))}
+              </Text>
+
+              <View style={styles.metaRow}>
+                <View style={styles.metaItem}>
+                  <MaterialCommunityIcons name="calendar-clock" size={13} color="#64748B"/>
+                  <Text style={styles.metaText}>{t('Starts')} {formatDate(booking.actualStartAt || booking.startAt)}</Text>
+                </View>
+                <View style={styles.metaItem}>
+                  <MaterialCommunityIcons name="calendar-check" size={13} color="#64748B"/>
+                  <Text style={styles.metaText}>{t('Ends')} {formatDate(booking.effectiveEndAt || booking.expectedEndAt)}</Text>
+                </View>
+                {booking.totalDurationLabel ? (
+                  <View style={styles.metaItem}>
+                    <MaterialCommunityIcons name="timer-outline" size={13} color="#64748B"/>
+                    <Text style={styles.metaText}>{booking.totalDurationLabel}</Text>
+                  </View>
+                ) : null}
+                {(renter || owner) && (
+                  <View style={styles.metaItem}>
+                    <MaterialCommunityIcons name="account-outline" size={13} color="#64748B"/>
+                    <Text style={styles.metaText}>
+                      {renter ? `${t('Renter')}: ${renter.username}` : `${t('Owner')}: ${owner.username}`}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {(() => {
+                  const rStatus = booking.status === 'OVERDUE'
+                      ? 'OVERDUE'
+                      : (booking.status === 'RETURNED' || booking.status === 'SETTLED')
+                          ? 'RETURNED'
+                          : booking.reminderStatus;
+                  if (!rStatus || rStatus === 'NONE' || rStatus === 'CANCELLED') return null;
+                  const meta = rStatus === 'SENT'
+                      ? { label: t('Reminder Sent'), bg: '#DBEAFE', text: '#1D4ED8', icon: 'bell-check-outline' }
+                      : rStatus === 'SCHEDULED'
+                          ? { label: t('Reminder Scheduled'), bg: '#FEF3C7', text: '#B45309', icon: 'bell-ring-outline' }
+                          : rStatus === 'OVERDUE'
+                              ? { label: t('Overdue'), bg: '#FEE2E2', text: '#B91C1C', icon: 'bell-alert-outline' }
+                              : { label: t('Returned'), bg: '#DCFCE7', text: '#15803D', icon: 'check-circle-outline' };
+                  return (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: meta.bg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+                        <MaterialCommunityIcons name={meta.icon} size={12} color={meta.text} />
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: meta.text }}>{meta.label}</Text>
+                      </View>
+                      {rStatus === 'SCHEDULED' && booking.reminderScheduledAt ? (
+                        <Text style={{ fontSize: 10.5, color: '#64748B', fontWeight: '600' }}>
+                          {t('Next:')} {formatDate(booking.reminderScheduledAt)}
+                        </Text>
+                      ) : null}
+                      {booking.status === 'IN_USE' && booking.remainingLabel && booking.remainingLabel !== '—' ? (
+                        <Text style={{ fontSize: 10.5, color: '#15803D', fontWeight: '700' }}>
+                          • {booking.remainingLabel} {t('left')}
+                        </Text>
+                      ) : booking.hasNotStarted && booking.startsInLabel ? (
+                        <Text style={{ fontSize: 10.5, color: '#475569', fontWeight: '600' }}>
+                          • {t('Starts in')} {booking.startsInLabel}
+                        </Text>
+                      ) : null}
+                    </View>
+                  );
+              })()}
+            </View>
+>>>>>>> Stashed changes
           </View>
           <Chip compact style={{ backgroundColor: statusStyle.bg }} textStyle={{ color: statusStyle.text, fontWeight: '700', fontSize: 10 }}>
             {booking.status.replace('_', ' ')}

@@ -57,10 +57,75 @@ export default function RentalsHomeScreen() {
         </View>
       </View>
 
+<<<<<<< Updated upstream
       <FlatList data={itemsData?.items || []} keyExtractor={(item, idx) => item._id || item.id || String(idx)} refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh}/>} ListHeaderComponent={<View>
             
             <TouchableOpacity style={styles.wantedBanner} onPress={() => router.push('/(app)/rentals/requests')}>
               <IconButton icon="magnify" size={22} iconColor="#1565C0" style={{ margin: 0 }}/>
+=======
+    const items = itemsData?.items || [];
+
+    return (
+      <SafeAreaView style={styles.container} edges={['bottom']}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetchItems}/>}
+        >
+          <View style={styles.innerWrap}>
+            <View style={styles.heroCard}>
+              <View style={styles.heroTop}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="headlineSmall" style={styles.heroTitle}>{t('Share & Rent')}</Text>
+                  <Text style={styles.heroSub}>
+                    {t('Borrow & lend tools, electronics, and home gear with refundable deposit safety')}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={styles.listBtn}
+                  onPress={() => router.push('/(app)/rentals/create')}
+                >
+                  <MaterialCommunityIcons name="plus-circle-outline" size={18} color="#15803D"/>
+                  <Text style={styles.listBtnText}>{t('List Item')}</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.quickNavRow}>
+                <TouchableOpacity style={styles.quickNavPill} onPress={() => router.push('/(app)/rentals/my-items')}>
+                  <MaterialCommunityIcons name="format-list-bulleted" size={15} color="#FFFFFF"/>
+                  <Text style={styles.quickNavText}>{t('My Items')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.quickNavPill} onPress={() => router.push('/(app)/rentals/bookings')}>
+                  <MaterialCommunityIcons name="calendar-check" size={15} color="#FFFFFF"/>
+                  <Text style={styles.quickNavText}>{t('Bookings')}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={[styles.wantedBanner, { backgroundColor: '#ECFDF5', borderColor: '#6EE7B7' }]}
+              onPress={() => router.push('/(app)/rentals/lending')}
+            >
+              <View style={[styles.wantedIconBox, { backgroundColor: '#D1FAE5' }]}>
+                <MaterialCommunityIcons name="handshake-outline" size={20} color="#047857"/>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.wantedTitle, { color: '#065F46' }]}>{t('Item Sharing & Lending Board (Free)')}</Text>
+                <Text style={[styles.wantedSub, { color: '#047857' }]}>{t('Borrow & lend household items • Due dates • 1-day return reminders')}</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={22} color="#047857"/>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              style={styles.wantedBanner}
+              onPress={() => router.push('/(app)/rentals/requests')}
+            >
+              <View style={styles.wantedIconBox}>
+                <MaterialCommunityIcons name="hand-wave-outline" size={20} color="#15803D"/>
+              </View>
+>>>>>>> Stashed changes
               <View style={{ flex: 1 }}>
                 <Text variant="bodyMedium" style={styles.wantedTitle}>
                   {t('Neighbours Looking to Borrow')}

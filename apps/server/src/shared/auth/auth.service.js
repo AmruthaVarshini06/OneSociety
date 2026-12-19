@@ -55,10 +55,81 @@ async function login(username, password, societyId) {
     if (!passwordValid) {
         throw createHttpError(401, 'Invalid credentials');
     }
+<<<<<<< Updated upstream
+=======
+    // Check approval state only after password verification so wrong-password probes cannot enumerate pending/rejected accounts.
+    const approvalStatus = String(user.approval_status || (user.is_active === false ? 'REJECTED' : 'APPROVED')).toUpperCase();
+    if (approvalStatus === 'PENDING') {
+        throw createHttpError(403, 'Your account is pending approval by the Society President.');
+    }
+    if (approvalStatus === 'REJECTED') {
+        throw createHttpError(403, 'Your registration request was rejected by the Society President.');
+    }
+    if (user.is_active === false) {
+        throw createHttpError(403, 'Your account is inactive. Please contact your Society President.');
+    }
+    const resolvedFlatCode = user.requested_flat_number || (user.block_name && user.flat_num ? `${user.block_name}-${user.flat_num}` : user.flat_num || null);
+    user.flatCode = resolvedFlatCode;
+    user.approvalStatus = approvalStatus;
+    const EXTERNAL_PROVIDER_ROLES = ['provider_external', 'maid_external', 'tutor_external'];
+    const WORKER_CATEGORY_TO_ROLE = {
+        PLUMBER: 'plumber',
+        ELECTRICIAN: 'electrician',
+        SECURITY: 'security',
+        HOUSEKEEPING: 'housekeeping',
+        OTHER: 'other',
+    };
+    const ROLE_TO_WORKER_CATEGORY = {
+        plumber: 'PLUMBER',
+        electrician: 'ELECTRICIAN',
+        security: 'SECURITY',
+        housekeeping: 'HOUSEKEEPING',
+        other: 'OTHER',
+    };
+    let providerCategory = null;
+    if (expectedProviderCategory && WORKER_CATEGORY_TO_ROLE[expectedProviderCategory]) {
+        const expectedRole = WORKER_CATEGORY_TO_ROLE[expectedProviderCategory];
+        if (user.role !== expectedRole) {
+            const actualLabel = ROLE_TO_WORKER_CATEGORY[user.role]
+                || (EXTERNAL_PROVIDER_ROLES.includes(user.role) ? 'MAID/TUTOR' : user.role.toUpperCase());
+            throw createHttpError(403, `This account is registered as ${actualLabel}, not ${expectedProviderCategory}`);
+        }
+        providerCategory = expectedProviderCategory;
+    }
+    else if (!expectedProviderCategory && ROLE_TO_WORKER_CATEGORY[user.role]) {
+        providerCategory = ROLE_TO_WORKER_CATEGORY[user.role];
+    }
+    else if (EXTERNAL_PROVIDER_ROLES.includes(user.role) || expectedProviderCategory) {
+        if (expectedProviderCategory && !EXTERNAL_PROVIDER_ROLES.includes(user.role)) {
+            throw createHttpError(403, 'This login is only for external Maid or Tutor accounts');
+        }
+        if (expectedProviderCategory === 'MAID' && user.role === 'tutor_external') {
+            throw createHttpError(403, 'This account is registered as a TUTOR, not a MAID');
+        }
+        if (expectedProviderCategory === 'TUTOR' && user.role === 'maid_external') {
+            throw createHttpError(403, 'This account is registered as a MAID, not a TUTOR');
+        }
+        const spRes = await (0, supabase_1.query)(`SELECT category, is_active, is_removed FROM service_providers WHERE user_id = $1 AND society_id = $2 AND COALESCE(is_removed, false) = false LIMIT 1`, [user.id, societyId]);
+        const sp = spRes.rows[0];
+        if (!sp || sp.is_active === false) {
+            throw createHttpError(403, 'Provider account is inactive or removed');
+        }
+        const catUpper = String(sp.category || '').toUpperCase();
+        providerCategory = user.role === 'tutor_external'
+            ? 'TUTOR'
+            : user.role === 'maid_external'
+                ? 'MAID'
+                : (catUpper.includes('TUTOR') || catUpper.includes('EDUCATION') ? 'TUTOR' : 'MAID');
+        if (expectedProviderCategory && providerCategory !== expectedProviderCategory) {
+            throw createHttpError(403, `This account is registered as a ${providerCategory}, not a ${expectedProviderCategory}`);
+        }
+    }
+>>>>>>> Stashed changes
     const accessToken = signAccessToken({
         userId: user.id,
         role: user.role,
         societyId: user.society_id,
+        serviceCategory: user.service_category || null,
     });
     const refreshToken = signRefreshToken({ userId: user.id });
     return {
@@ -69,6 +140,38 @@ async function login(username, password, societyId) {
         user,
     };
 }
+<<<<<<< Updated upstream
+=======
+async function getDemoAccounts(societyId) {
+    const demoUsernames = ['suresh.kumar', 'ramesh.naidu', 'guard.gate1', 'supplier.fresh'];
+    const [demoUsers, providers, presidentCheck] = await Promise.all([
+        (0, supabase_1.query)(
+            'SELECT username FROM users WHERE society_id = $1 AND is_active = TRUE AND username = ANY($2::text[])',
+            [societyId, demoUsernames],
+        ),
+        (0, supabase_1.query)(
+            `SELECT EXISTS (
+               SELECT 1 FROM users
+               WHERE society_id = $1 AND is_active = TRUE AND role IN ('provider_external', 'maid_external', 'tutor_external', 'plumber', 'electrician', 'security', 'housekeeping', 'other')
+             ) AS available`,
+            [societyId],
+        ),
+        (0, supabase_1.query)(
+            `SELECT EXISTS (
+               SELECT 1 FROM users
+               WHERE society_id = $1 AND is_active = TRUE AND role = 'president'
+             ) AS has_president`,
+            [societyId],
+        ),
+    ]);
+    return {
+        usernames: demoUsers.rows.map((row) => row.username),
+        hasServiceProviders: providers.rows[0]?.available === true,
+        hasPresident: presidentCheck.rows[0]?.has_president === true,
+    };
+}
+exports.getDemoAccounts = getDemoAccounts;
+>>>>>>> Stashed changes
 async function refreshAccessToken(refreshToken) {
     let payload;
     try {
@@ -86,6 +189,7 @@ async function refreshAccessToken(refreshToken) {
         userId: user.id,
         role: user.role,
         societyId: user.society_id,
+        serviceCategory: user.service_category || null,
     });
     return { accessToken };
 }
@@ -111,15 +215,20 @@ async function changePassword(userId, currentPassword, newPassword) {
 async function createAccount(input, societyId) {
     const generatedPassword = input.password || 'Initial@1234';
     const passwordHash = await argon2_1.default.hash(generatedPassword);
-    const { rows } = await (0, supabase_1.query)(`INSERT INTO users (username, email, password_hash, role, society_id, flat_id, must_change_password)
-     VALUES ($1, $2, $3, $4, $5, $6, TRUE)
-     RETURNING id, username, email, role, society_id, flat_id, must_change_password, created_at;`, [
+    const isActive = input.isActive !== undefined ? input.isActive : true;
+    const { rows } = await (0, supabase_1.query)(`INSERT INTO users (username, email, password_hash, role, society_id, flat_id, full_name, phone, service_category, is_active, must_change_password)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)
+     RETURNING id, username, email, role, society_id, flat_id, full_name, phone, service_category, is_active, must_change_password, created_at;`, [
         input.username.toLowerCase().trim(),
         input.email?.toLowerCase().trim() || null,
         passwordHash,
         input.role,
         societyId,
         input.flatId || null,
+        input.fullName?.trim() || null,
+        input.phone?.trim() || null,
+        input.serviceCategory || null,
+        isActive,
     ]);
     return {
         user: rows[0],

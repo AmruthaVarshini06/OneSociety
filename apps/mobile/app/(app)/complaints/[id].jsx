@@ -3,7 +3,7 @@ import { View, StyleSheet, ScrollView, RefreshControl, Image, Alert, TouchableOp
 import { Text, Card, Button, ActivityIndicator, Portal, Dialog, TextInput } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { getClusterDetails, reopenIssue, confirmIssueFixed } from '../../../src/services/complaints';
+import { getClusterDetails, reopenIssue, confirmIssueFixed, rateComplaint } from '../../../src/services/complaints';
 import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
 
@@ -33,6 +33,23 @@ export default function IssueDetailsScreen() {
         'https://images.unsplash.com/photo-1584467735871-8e85353a8413?w=500',
     ]);
     const [submittingReopen, setSubmittingReopen] = useState(false);
+    const [selectedRating, setSelectedRating] = useState(5);
+    const [ratingReview, setRatingReview] = useState('');
+    const [submittingRating, setSubmittingRating] = useState(false);
+
+    const handleSubmitRating = async () => {
+        setSubmittingRating(true);
+        try {
+            await rateComplaint(id, { rating: selectedRating, review: ratingReview.trim() });
+            Alert.alert('Thank You!', `Your ${selectedRating}/5 rating has been recorded for this repair.`);
+            setRatingReview('');
+            fetchDetails();
+        } catch (err) {
+            Alert.alert('Rating Notice', err.response?.data?.error || 'Could not submit rating.');
+        } finally {
+            setSubmittingRating(false);
+        }
+    };
 
     const fetchDetails = useCallback(async () => {
         try {
@@ -200,8 +217,29 @@ export default function IssueDetailsScreen() {
                 <View style={styles.reasonBox}>
                   <MaterialCommunityIcons name="robot-outline" size={16} color="#4338CA"/>
                   <View style={{ flex: 1 }}>
+<<<<<<< Updated upstream
                     <Text style={styles.reasonLabel}>{t('AI Priority Engine')}</Text>
                     <Text style={styles.reasonContent}>{issue.priorityReason}</Text>
+=======
+                    <Text style={styles.reasonLabel}>
+                      AI Classification: {issue.effectiveCategory || issue.category}
+                      {issue.aiConfidence !== null && issue.aiConfidence !== undefined ? ` (${Math.round(issue.aiConfidence * 100)}%)` : ''}
+                      {issue.aiSeverity ? ` • Severity ${issue.aiSeverity}/5` : ''}
+                    </Text>
+                    <TranslatedText style={styles.reasonContent}>{issue.priorityReason}</TranslatedText>
+                    {issue.slaDeadlineAt && (
+                      <Text style={{ fontSize: 11, color: issue.slaStatus === 'ESCALATED' ? '#B91C1C' : '#312E81', fontWeight: '700', marginTop: 3 }}>
+                        SLA Status: {issue.slaStatus} • Deadline: {safeDateStr(issue.slaDeadlineAt, true, t)}
+                      </Text>
+                    )}
+                    {issue.assignedProvider && (
+                      <Text style={{ fontSize: 11, color: '#15803D', fontWeight: '700', marginTop: 2 }}>
+                        ✅ Assigned: {issue.assignedProvider.name} ({issue.assignedProvider.category})
+                        {issue.assignedProvider.phone ? ` • ${issue.assignedProvider.phone}` : ''}
+                        {issue.step1AutoCompleted ? ' — Step 1 Auto-Completed' : ''}
+                      </Text>
+                    )}
+>>>>>>> Stashed changes
                   </View>
                 </View>
               ) : null}
@@ -394,6 +432,49 @@ export default function IssueDetailsScreen() {
                       <Text style={styles.paymentRef}>{t('Ref: {{ref}}', { ref: issue.payment.referenceNumber })}</Text>
                     )}
                   </View>
+                )}
+              </Card.Content>
+            </Card>
+          )}
+
+          {(issue.status === 'SOLVED' || issue.status === 'CLOSED') && (
+            <Card style={[styles.sectionCard, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]} mode="elevated">
+              <Card.Content style={{ gap: 8 }}>
+                <View style={styles.secHeader}>
+                  <MaterialCommunityIcons name="star-outline" size={18} color="#B45309"/>
+                  <Text style={[styles.sectionTitle, { color: '#92400E' }]}>Rate Completed Repair</Text>
+                </View>
+                {issue.myRating ? (
+                  <View style={{ gap: 2 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: '#B45309' }}>
+                      {'★'.repeat(issue.myRating.rating)}{'☆'.repeat(5 - issue.myRating.rating)} ({issue.myRating.rating}/5)
+                    </Text>
+                    {issue.myRating.review ? <Text style={{ fontSize: 13, color: '#334155', fontStyle: 'italic' }}>"{issue.myRating.review}"</Text> : null}
+                    <Text style={{ fontSize: 11, color: '#64748B' }}>Thank you — your rating is recorded and visible to the President.</Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <TouchableOpacity key={star} onPress={() => setSelectedRating(star)}>
+                          <Text style={{ fontSize: 28, color: star <= selectedRating ? '#D97706' : '#CBD5E1' }}>★</Text>
+                        </TouchableOpacity>
+                      ))}
+                      <Text style={{ fontWeight: '800', color: '#92400E', marginLeft: 4 }}>{selectedRating}/5</Text>
+                    </View>
+                    <TextInput
+                      label="Optional Feedback / Review"
+                      value={ratingReview}
+                      onChangeText={setRatingReview}
+                      mode="outlined"
+                      multiline
+                      numberOfLines={2}
+                      style={{ backgroundColor: '#FFFFFF' }}
+                    />
+                    <Button mode="contained" buttonColor="#D97706" loading={submittingRating} onPress={handleSubmitRating}>
+                      Submit Rating
+                    </Button>
+                  </>
                 )}
               </Card.Content>
             </Card>

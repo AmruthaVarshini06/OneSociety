@@ -23,6 +23,7 @@ export default function RentalsLayout() {
               </TouchableOpacity>),
         }}>
       <Stack.Screen name="index" options={{ title: t('Share & Rent') }}/>
+      <Stack.Screen name="lending" options={{ title: t('Item Sharing Board') }}/>
       <Stack.Screen name="create" options={{ title: t('List an Item') }}/>
       <Stack.Screen name="my-items" options={{ title: t('My Listed Items') }}/>
       <Stack.Screen name="[id]" options={{ title: t('Item Details') }}/>
