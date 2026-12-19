@@ -2,9 +2,11 @@ import axios from 'axios';
 import { io } from 'socket.io-client';
 import { useAuthStore } from '../store/auth';
 
-const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL ??
-    process.env.EXPO_PUBLIC_API_URL ??
-    'http://localhost:4000';
+const SOCKET_URL = (typeof window !== 'undefined' && window.location?.hostname === 'localhost')
+    ? 'http://localhost:3000'
+    : (process.env.EXPO_PUBLIC_SOCKET_URL ??
+        process.env.EXPO_PUBLIC_API_URL ??
+        'http://localhost:3000');
 
 let socket = null;
 let isRefreshingSocketToken = false;
