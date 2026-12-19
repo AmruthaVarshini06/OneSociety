@@ -89,11 +89,19 @@ function getDealPriceText(order, t) {
     return null;
 }
 
+function isOrderTrulyDemandOpen(order) {
+    if (order?.status !== 'DEMAND_OPEN')
+        return false;
+    if (!order.demandCloseAt)
+        return true;
+    return new Date(order.demandCloseAt).getTime() > Date.now();
+}
+
 function OrderCard({ order }) {
     const { t } = useTranslation();
     const isDemandDeadlinePassed =
         order.status === 'DEMAND_OPEN' &&
-        Boolean(order.demandCloseAt && new Date(order.demandCloseAt).getTime() <= Date.now());
+        !isOrderTrulyDemandOpen(order);
     const meta = isDemandDeadlinePassed
         ? { color: '#B91C1C', bg: '#FEE2E2', label: 'Demand Closed', icon: 'clock-alert-outline' }
         : (STATUS_META[order.status] ?? {
@@ -271,18 +279,21 @@ export default function GroupOrdersListScreen() {
         [allOrders, mySupplierId]
     );
     const demandOpenCount = useMemo(
-        () => allOrders.filter((o) => o.status === 'DEMAND_OPEN').length,
+        () => allOrders.filter((o) => isOrderTrulyDemandOpen(o)).length,
         [allOrders]
     );
 
     const filteredOrders = useMemo(() => {
         let list = allOrders;
+        if (activeFilter === 'DEMAND_OPEN') {
+            list = list.filter((o) => isOrderTrulyDemandOpen(o));
+        }
         if (role === 'resident' && scopeTab === 'MINE') {
-            list = allOrders.filter((o) => o.hasMyOrder);
+            list = list.filter((o) => o.hasMyOrder);
         } else if (role === 'supplier' && scopeTab === 'ACCEPTED_ME') {
-            list = mySupplierId ? allOrders.filter((o) => String(o.supplierId || '') === String(mySupplierId)) : [];
+            list = mySupplierId ? list.filter((o) => String(o.supplierId || '') === String(mySupplierId)) : [];
         } else if (role === 'supplier' && scopeTab === 'DEMAND_OPEN') {
-            list = allOrders.filter((o) => o.status === 'DEMAND_OPEN');
+            list = list.filter((o) => isOrderTrulyDemandOpen(o));
         }
         if (activeCategory !== 'ALL') {
             list = list.filter((o) => (o.productCategory || '').toUpperCase() === activeCategory);
@@ -295,11 +306,11 @@ export default function GroupOrdersListScreen() {
             (o.productCategory || '').toLowerCase().includes(q) ||
             (o.description || '').toLowerCase().includes(q)
         );
-    }, [allOrders, role, scopeTab, mySupplierId, activeCategory, searchQuery]);
+    }, [allOrders, activeFilter, role, scopeTab, mySupplierId, activeCategory, searchQuery]);
 
     const stats = useMemo(() => {
         const total = allOrders.length;
-        const demandOpen = allOrders.filter((o) => o.status === 'DEMAND_OPEN').length;
+        const demandOpen = allOrders.filter((o) => isOrderTrulyDemandOpen(o)).length;
         const completed = allOrders.filter((o) => o.status === 'COMPLETED' || o.status === 'DELIVERED').length;
         return { total, demandOpen, completed };
     }, [allOrders]);

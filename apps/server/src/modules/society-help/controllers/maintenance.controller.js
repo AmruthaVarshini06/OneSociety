@@ -207,7 +207,14 @@ async function replyExpenseQueryHandler(req, res) {
             return;
         }
         const q = await (0, maintenance_service_1.replyExpenseQuery)(queryId, user.userId, answer, user.societyId);
-        res.json(q);
+        res.json({
+            ...q,
+            _id: q.id,
+            answer: q.president_reply,
+            presidentReply: q.president_reply,
+            status: q.president_reply ? 'ANSWERED' : 'OPEN',
+            repliedAt: q.replied_at,
+        });
     }
     catch (err) {
         res.status(400).json({ error: err.message || 'Failed to reply to query.' });

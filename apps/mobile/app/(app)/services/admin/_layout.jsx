@@ -29,7 +29,7 @@ export default function ServicesAdminLayout() {
           ),
       }}>
         <Stack.Screen name="index" options={{ title: t('Manage Providers') }}/>
-        <Stack.Screen name="verification-queue" options={{ title: t('Provider Approvals') }}/>
+        <Stack.Screen name="verification-queue" options={{ title: t('Manage Providers') }}/>
         <Stack.Screen name="providers" options={{ title: t('Providers Directory') }}/>
         <Stack.Screen name="create-provider" options={{ title: t('Create Provider') }}/>
         <Stack.Screen name="complaints" options={{ title: t('Service Complaints') }}/>

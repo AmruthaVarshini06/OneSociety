@@ -56,20 +56,18 @@ export default function PresidentQueriesScreen() {
         try {
             const accRes = await getMaintenanceAccounts();
             const entries = accRes.data.entries || [];
-            const results = [];
-            for (const entry of entries) {
-                try {
-                    const qRes = await getExpenseQueries(entry._id);
-                    if (qRes.data && qRes.data.length > 0) {
-                        results.push({
-                            entry,
-                            queries: qRes.data,
-                        });
+            const fetched = await Promise.all(
+                entries.map(async (entry) => {
+                    try {
+                        const qRes = await getExpenseQueries(entry._id);
+                        const queries = Array.isArray(qRes.data) ? qRes.data : [];
+                        return queries.length > 0 ? { entry, queries } : null;
+                    } catch {
+                        return null;
                     }
-                } catch {
-                }
-            }
-            setEntriesWithQueries(results);
+                })
+            );
+            setEntriesWithQueries(fetched.filter(Boolean));
         } catch {
         } finally {
             setLoading(false);
@@ -118,12 +116,30 @@ export default function PresidentQueriesScreen() {
         try {
             setReplyingId(queryId);
             setFeedback({ type: '', text: '' });
-            await replyExpenseQuery(queryId, answer);
+            const res = await replyExpenseQuery(queryId, answer);
+            const savedAnswer = res?.data?.answer || res?.data?.presidentReply || res?.data?.president_reply || answer;
+            const savedRepliedAt = res?.data?.repliedAt || res?.data?.replied_at || new Date().toISOString();
+            setEntriesWithQueries((prev) =>
+                prev.map((item) => ({
+                    ...item,
+                    queries: item.queries.map((q) =>
+                        q._id === queryId || q.id === queryId
+                            ? {
+                                  ...q,
+                                  answer: savedAnswer,
+                                  presidentReply: savedAnswer,
+                                  repliedAt: savedRepliedAt,
+                                  status: 'ANSWERED',
+                              }
+                            : q
+                    ),
+                }))
+            );
             const msg = t('Your reply is now published publicly on this expense.');
             setFeedback({ type: 'success', text: msg });
             Alert.alert(t('Reply Sent'), msg);
             setReplyTextMap((prev) => ({ ...prev, [queryId]: '' }));
-            loadData();
+            await loadData();
         } catch (err) {
             const msg = err.response?.data?.error || t('Failed to send reply.');
             setFeedback({ type: 'error', text: msg });

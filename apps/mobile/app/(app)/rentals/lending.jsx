@@ -28,6 +28,11 @@ import {
     respondToBorrowRequest,
     confirmBorrowItemReturned,
 } from '../../../src/services/lending';
+import {
+    validateTextField,
+    validateDateStringField,
+    extractApiError,
+} from '../../../src/utils/validation';
 
 const ITEM_CATEGORIES = ['Tools', 'Electronics', 'Kitchen', 'Travel', 'Sports', 'Books', 'Other'];
 
@@ -76,8 +81,24 @@ export default function ItemLendingBoardScreen() {
     }, [loadAll]);
 
     const handleListItem = async () => {
-        if (!itemName.trim() || !itemCategory.trim()) {
-            Alert.alert('Required', 'Item name and category are required.');
+        const nameErr = validateTextField(itemName, { required: true, label: 'Item name', min: 2, max: 120 });
+        if (nameErr) {
+            Alert.alert('Validation Error', nameErr);
+            return;
+        }
+        const catErr = validateTextField(itemCategory, { required: true, label: 'Category', min: 2, max: 60 });
+        if (catErr) {
+            Alert.alert('Validation Error', catErr);
+            return;
+        }
+        const fromErr = validateDateStringField(availFrom, { required: false, label: 'Available from date' });
+        if (fromErr) {
+            Alert.alert('Validation Error', fromErr);
+            return;
+        }
+        const untilErr = validateDateStringField(availUntil, { required: false, label: 'Available until date' });
+        if (untilErr) {
+            Alert.alert('Validation Error', untilErr);
             return;
         }
         setSubmittingItem(true);
@@ -100,7 +121,8 @@ export default function ItemLendingBoardScreen() {
             setTab('browse');
             loadAll();
         } catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to list item.');
+            const { message } = extractApiError(err, 'Failed to list item.');
+            Alert.alert('Error', message);
         } finally {
             setSubmittingItem(false);
         }
@@ -109,6 +131,20 @@ export default function ItemLendingBoardScreen() {
     const handleRequestBorrow = async () => {
         if (!borrowTarget)
             return;
+        const startErr = validateDateStringField(startDate, { required: true, label: 'Start date' });
+        if (startErr) {
+            Alert.alert('Validation Error', startErr);
+            return;
+        }
+        const retErr = validateDateStringField(returnDate, { required: true, label: 'Expected return date' });
+        if (retErr) {
+            Alert.alert('Validation Error', retErr);
+            return;
+        }
+        if (returnDate.trim() < startDate.trim()) {
+            Alert.alert('Validation Error', 'Expected return date must be on or after the start date.');
+            return;
+        }
         setSubmittingReq(true);
         try {
             await requestToBorrowItem(borrowTarget.id, {
@@ -122,7 +158,8 @@ export default function ItemLendingBoardScreen() {
             setTab('mine');
             loadAll();
         } catch (err) {
-            Alert.alert('Could Not Request', err.response?.data?.error || 'Failed to send request.');
+            const { message } = extractApiError(err, 'Failed to send request.');
+            Alert.alert('Could Not Request', message);
         } finally {
             setSubmittingReq(false);
         }

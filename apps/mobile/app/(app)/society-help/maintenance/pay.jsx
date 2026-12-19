@@ -93,7 +93,9 @@ export default function PayMaintenanceScreen() {
         try {
             if (Platform.OS === 'web') {
                 const res = await downloadDueReceiptPdf(due._id);
-                const blob = new Blob([res.data], { type: 'application/pdf' });
+                const blob = res.data instanceof Blob
+                    ? res.data
+                    : new Blob([res.data], { type: 'application/pdf' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
@@ -101,13 +103,25 @@ export default function PayMaintenanceScreen() {
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
-                URL.revokeObjectURL(url);
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
                 return;
             }
             setReceiptDue(due);
         }
         catch (err) {
-            Alert.alert(t('Download Error'), err.response?.data?.error || t('Failed to download receipt PDF.'));
+            let errMsg = err.response?.data?.error || err.message || t('Failed to download receipt PDF.');
+            if (Platform.OS === 'web' && err.response?.data instanceof Blob) {
+                try {
+                    const parsed = JSON.parse(await err.response.data.text());
+                    if (parsed?.error) errMsg = parsed.error;
+                } catch {
+                }
+            }
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                window.alert(errMsg);
+            } else {
+                Alert.alert(t('Download Error'), errMsg);
+            }
         }
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>

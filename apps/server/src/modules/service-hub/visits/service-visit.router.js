@@ -37,6 +37,7 @@ const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-visit.service"));
 const supabase_1 = require("../../../config/supabase");
+const { writeApiLimiter } = require("../../../middleware/rateLimiter");
 const router = (0, express_1.Router)();
 router.get('/', auth_1.authenticate, async (req, res) => {
     const { userId, role } = req.user;
@@ -57,15 +58,15 @@ router.get('/', auth_1.authenticate, async (req, res) => {
     const visits = await (0, supabase_1.query)('SELECT * FROM service_visits WHERE seeker_id = $1 ORDER BY scheduled_date DESC', [userId]);
     res.json(visits.rows);
 });
-router.patch('/:id/confirm-provider', auth_1.authenticate, async (req, res) => {
+router.patch('/:id/confirm-provider', auth_1.authenticate, writeApiLimiter, async (req, res) => {
     const visit = await svc.confirmByProvider(req.params.id, req.user.userId, req.body?.notes);
     res.json(visit);
 });
-router.patch('/:id/confirm-seeker', auth_1.authenticate, async (req, res) => {
+router.patch('/:id/confirm-seeker', auth_1.authenticate, writeApiLimiter, async (req, res) => {
     const visit = await svc.confirmBySeeker(req.params.id, req.user.userId, req.body?.notes);
     res.json(visit);
 });
-router.patch('/:id/no-show', auth_1.authenticate, async (req, res) => {
+router.patch('/:id/no-show', auth_1.authenticate, writeApiLimiter, async (req, res) => {
     const visit = await svc.markNoShow(req.params.id, req.user.userId);
     res.json(visit);
 });

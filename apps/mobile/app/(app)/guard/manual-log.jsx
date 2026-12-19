@@ -21,6 +21,14 @@ import { logManualVisitor, createVisitorRequest } from '../../../src/services/so
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDateTime, formatLocaleNumber } from '../../../src/i18n/index';
+import {
+    validateTextField,
+    validatePhoneField,
+    validateFlatCodeField,
+    validateIntegerRangeField,
+    cleanPhone,
+    extractApiError,
+} from '../../../src/utils/validation';
 
 export default function GuardManualLogScreen() {
     const { t, i18n } = useTranslation();
@@ -249,31 +257,42 @@ export default function GuardManualLogScreen() {
 
     const handleSendApprovalRequest = async () => {
         setFormError('');
-        if (!visitorName.trim() || visitorName.trim().length < 2) {
-            const msg = t('Please enter the visitor full name.');
+        const nameErr = validateTextField(visitorName, { required: true, label: 'Visitor full name', min: 2, max: 120 });
+        if (nameErr) {
+            const msg = t(nameErr);
+            setFormError(msg);
+            showFeedbackAlert(t('Invalid Name'), msg);
+            return;
+        }
+        const phoneErr = validatePhoneField(phone, { required: true, label: 'Visitor phone number' });
+        if (phoneErr) {
+            const msg = t(phoneErr);
+            setFormError(msg);
+            showFeedbackAlert(t('Invalid Phone'), msg);
+            return;
+        }
+        const flatErr = validateFlatCodeField(flatCode, { required: true, label: 'Flat number' });
+        if (flatErr) {
+            const msg = t(flatErr);
+            setFormError(msg);
+            showFeedbackAlert(t('Invalid Flat Number'), msg);
+            return;
+        }
+        const purposeErr = validateTextField(purpose, { required: true, label: 'Purpose of visit', min: 2, max: 200 });
+        if (purposeErr) {
+            const msg = t(purposeErr);
             setFormError(msg);
             showFeedbackAlert(t('Required'), msg);
             return;
         }
-        const cleanedPhone = phone.replace(/[\s()-]/g, '');
-        if (!/^\+?[0-9]{10,15}$/.test(cleanedPhone)) {
-            const msg = t('Please enter a valid 10 to 15 digit visitor mobile number.');
+        const peopleErr = validateIntegerRangeField(peopleCount, { required: true, label: 'People count', min: 1, max: 50 });
+        if (peopleErr) {
+            const msg = t(peopleErr);
             setFormError(msg);
-            showFeedbackAlert(t('Required'), msg);
+            showFeedbackAlert(t('Invalid Count'), msg);
             return;
         }
-        if (!flatCode.trim()) {
-            const msg = t('Please enter the flat / apartment number (e.g. A-102).');
-            setFormError(msg);
-            showFeedbackAlert(t('Required'), msg);
-            return;
-        }
-        if (!purpose.trim()) {
-            const msg = t('Please enter the purpose of visit.');
-            setFormError(msg);
-            showFeedbackAlert(t('Required'), msg);
-            return;
-        }
+        const cleanedPhone = cleanPhone(phone);
         if (!visitorPhoto) {
             const msg = t('Please capture the visitor photograph using the camera before sending the approval request.');
             setFormError(msg);
@@ -304,7 +323,7 @@ export default function GuardManualLogScreen() {
             scrollRef.current?.scrollTo?.({ y: 0, animated: true });
         }
         catch (err) {
-            const errMsg = err.response?.data?.error || err.response?.data?.message || err.message || t('Failed to send approval request.');
+            const { message: errMsg } = extractApiError(err, t('Failed to send approval request.'));
             setFormError(errMsg);
             showFeedbackAlert(t('Request Failed'), errMsg);
         }
@@ -314,20 +333,42 @@ export default function GuardManualLogScreen() {
     };
 
     const handleSaveDelivery = async () => {
-        if (!visitorName.trim()) {
-            Alert.alert(t('Required'), t('Please enter delivery agent name.'));
+        setFormError('');
+        const nameErr = validateTextField(visitorName, { required: true, label: 'Delivery agent name', min: 2, max: 120 });
+        if (nameErr) {
+            const msg = t(nameErr);
+            setFormError(msg);
+            Alert.alert(t('Invalid Name'), msg);
             return;
         }
-        if (!flatCode.trim()) {
-            Alert.alert(t('Required'), t('Please enter flat number.'));
+        const phoneErr = validatePhoneField(phone, { required: false, label: 'Phone number' });
+        if (phoneErr) {
+            const msg = t(phoneErr);
+            setFormError(msg);
+            Alert.alert(t('Invalid Phone'), msg);
+            return;
+        }
+        const flatErr = validateFlatCodeField(flatCode, { required: true, label: 'Flat number' });
+        if (flatErr) {
+            const msg = t(flatErr);
+            setFormError(msg);
+            Alert.alert(t('Invalid Flat Number'), msg);
+            return;
+        }
+        const peopleErr = validateIntegerRangeField(peopleCount, { required: true, label: 'People count', min: 1, max: 50 });
+        if (peopleErr) {
+            const msg = t(peopleErr);
+            setFormError(msg);
+            Alert.alert(t('Invalid Count'), msg);
             return;
         }
         try {
             setSaving(true);
+            const cleanedPhone = cleanPhone(phone);
             const res = await logManualVisitor({
                 visitorType: 'DELIVERY',
                 visitorName: visitorName.trim(),
-                phone: phone.trim() || undefined,
+                phone: cleanedPhone || undefined,
                 vehicleNumber: vehicleNumber.trim() || undefined,
                 flatCode: flatCode.trim().toUpperCase(),
                 purpose: `Delivery: ${deliveryCompany}`,

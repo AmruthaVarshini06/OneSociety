@@ -145,7 +145,7 @@ async function rateComplaintHandler(req, res) {
     const clusterId = req.params.id;
     const { rating, review } = req.body;
     try {
-        const created = await (0, complaint_service_1.submitComplaintRating)(clusterId, residentId, societyId, rating, review);
+        const created = await (0, complaint_service_1.submitComplaintRating)(clusterId, residentId, societyId, rating, review, req.user.role);
         res.status(201).json({ rating: created });
     }
     catch (err) {

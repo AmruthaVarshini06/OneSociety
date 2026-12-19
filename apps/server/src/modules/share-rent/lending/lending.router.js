@@ -4,6 +4,45 @@ const { Router } = require('express');
 const { authenticate } = require('../../../middleware/auth');
 const { requireRole } = require('../../../middleware/requireRole');
 const lending = require('./lending.service');
+const { writeApiLimiter } = require('../../../middleware/rateLimiter');
+const {
+    z,
+    nonEmptyString,
+    validDateSchema,
+    idParamSchema,
+    validateBody,
+    validateParams,
+} = require('../../../middleware/validate');
+
+const createLendingItemSchema = z.object({
+    name: nonEmptyString('Item name', 2, 120),
+    category: nonEmptyString('Category', 2, 60),
+    description: z.string().trim().max(1000).optional(),
+    photoUrl: z.string().trim().max(12000000).optional(),
+    availableFrom: validDateSchema('Available from date').optional(),
+    availableUntil: validDateSchema('Available until date').optional(),
+    isAvailable: z.boolean().optional(),
+});
+
+const toggleAvailabilitySchema = z.object({
+    isAvailable: z.boolean({ invalid_type_error: 'isAvailable must be true or false' }).optional(),
+});
+
+const createBorrowRequestSchema = z.object({
+    startDate: validDateSchema('Start date'),
+    expectedReturnDate: validDateSchema('Expected return date'),
+    purpose: z.string().trim().max(500).optional(),
+});
+
+const respondBorrowRequestSchema = z.object({
+    decision: z.enum(['APPROVE', 'REJECT']).optional(),
+    action: z.enum(['APPROVE', 'REJECT']).optional(),
+    rejectionReason: z.string().trim().max(500).optional(),
+    reason: z.string().trim().max(500).optional(),
+}).refine((d) => Boolean(d.decision || d.action), {
+    message: 'Decision (APPROVE or REJECT) is required',
+    path: ['decision'],
+});
 
 const router = Router();
 router.use(authenticate);
@@ -20,7 +59,7 @@ router.get('/items', async (req, res) => {
 });
 
 // Create shared item listing
-router.post('/items', async (req, res) => {
+router.post('/items', writeApiLimiter, validateBody(createLendingItemSchema), async (req, res) => {
     try {
         const item = await lending.createLendingItem(req.body, req.user.userId, req.user.societyId);
         res.status(201).json({ item });
@@ -30,7 +69,7 @@ router.post('/items', async (req, res) => {
 });
 
 // Toggle availability
-router.patch('/items/:id/availability', async (req, res) => {
+router.patch('/items/:id/availability', writeApiLimiter, validateParams(idParamSchema), validateBody(toggleAvailabilitySchema), async (req, res) => {
     try {
         const item = await lending.toggleItemAvailability(
             req.params.id,
@@ -45,7 +84,7 @@ router.patch('/items/:id/availability', async (req, res) => {
 });
 
 // Request to borrow an item
-router.post('/items/:id/request', async (req, res) => {
+router.post('/items/:id/request', writeApiLimiter, validateParams(idParamSchema), validateBody(createBorrowRequestSchema), async (req, res) => {
     try {
         const request = await lending.createBorrowRequest(
             req.params.id,
@@ -66,7 +105,7 @@ router.get('/dashboard', async (req, res) => {
 });
 
 // Owner approves or rejects borrow request
-router.post('/requests/:id/respond', async (req, res) => {
+router.post('/requests/:id/respond', writeApiLimiter, validateParams(idParamSchema), validateBody(respondBorrowRequestSchema), async (req, res) => {
     try {
         const request = await lending.respondToBorrowRequest(
             req.params.id,
@@ -82,7 +121,7 @@ router.post('/requests/:id/respond', async (req, res) => {
 });
 
 // Owner confirms item returned
-router.post('/requests/:id/confirm-return', async (req, res) => {
+router.post('/requests/:id/confirm-return', writeApiLimiter, validateParams(idParamSchema), async (req, res) => {
     try {
         const request = await lending.confirmItemReturned(
             req.params.id,
@@ -97,7 +136,7 @@ router.post('/requests/:id/confirm-return', async (req, res) => {
 });
 
 // President trigger for testing due-date reminders on demand
-router.post('/reminders/run-now', requireRole('president'), async (req, res) => {
+router.post('/reminders/run-now', writeApiLimiter, requireRole('president'), async (req, res) => {
     const summary = await lending.processLendingReturnReminders({
         societyId: req.user.societyId,
         referenceDate: req.body?.referenceDate,

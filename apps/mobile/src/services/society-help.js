@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import apiClient from '../api/client';
 export const getMyFamilyPass = () => apiClient.get('/api/v1/society-help/gate/passes/family');
 export const generateResidentQrPass = (ttlSeconds) => apiClient.post('/api/v1/society-help/gate/passes/resident-qr', { ttlSeconds });
@@ -50,6 +51,15 @@ export const getMaintenanceDues = (month) => apiClient.get('/api/v1/society-help
 });
 export const payMaintenanceDue = (dueId, amountPaise) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/pay`, {
     amountPaise,
+});
+export const createMaintenanceRazorpayOrder = (dueId) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/create-order`, {});
+export const verifyMaintenanceRazorpayPayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/verify-payment`, data);
+export const downloadDueReceiptPdf = (dueId) => apiClient.get(`/api/v1/society-help/maintenance/dues/${dueId}/receipt`, {
+    responseType: Platform.OS === 'web' ? 'blob' : 'arraybuffer',
+});
+export const downloadMonthlyStatementPdf = (month) => apiClient.get('/api/v1/society-help/maintenance/statement', {
+    params: month ? { month } : {},
+    responseType: Platform.OS === 'web' ? 'blob' : 'arraybuffer',
 });
 export const recordOfflineMaintenancePayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/offline`, data);
 export const recordExpense = (data) => apiClient.post('/api/v1/society-help/maintenance/expenses', data);

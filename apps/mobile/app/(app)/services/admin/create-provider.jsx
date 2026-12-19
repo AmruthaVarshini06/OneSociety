@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { StyleSheet, ScrollView, View, Alert, Image, Modal, TouchableOpacity } from 'react-native';
-import { Text, Button, TextInput, Dialog, Portal, ActivityIndicator } from 'react-native-paper';
+import { StyleSheet, ScrollView, View, Alert, Image, Modal, TouchableOpacity, Platform, Share } from 'react-native';
+import { Text, Button, TextInput, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
@@ -8,15 +8,24 @@ import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createExternalAccount } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
+import {
+    USERNAME_REGEX,
+    validateTextField,
+    validatePhoneField,
+    validateEmailField,
+    validateIntegerRangeField,
+    cleanPhone,
+    extractApiError,
+} from '../../../../src/utils/validation';
 
 const PROVIDER_CATEGORIES = [
-    { key: 'MAID', label: 'Maid / Domestic Help', shortLabel: 'Maid', icon: 'broom', placeholder: 'e.g. lakshmi_maid', role: 'maid_external', color: '#D97706' },
-    { key: 'TUTOR', label: 'Tutor / Educator', shortLabel: 'Tutor', icon: 'school-outline', placeholder: 'e.g. ravi_tutor', role: 'tutor_external', color: '#15803D' },
-    { key: 'PLUMBER', label: 'Plumber', shortLabel: 'Plumber', icon: 'pipe-wrench', placeholder: 'e.g. raju_plumber', role: 'plumber', color: '#0284C7' },
-    { key: 'ELECTRICIAN', label: 'Electrician', shortLabel: 'Electrician', icon: 'lightning-bolt', placeholder: 'e.g. kiran_electrician', role: 'electrician', color: '#EA580C' },
-    { key: 'SECURITY', label: 'Security', shortLabel: 'Security', icon: 'shield-account', placeholder: 'e.g. vikram_security', role: 'security', color: '#4F46E5' },
-    { key: 'HOUSEKEEPING', label: 'Housekeeping', shortLabel: 'Housekeeping', icon: 'spray-bottle', placeholder: 'e.g. latha_cleaning', role: 'housekeeping', color: '#059669' },
-    { key: 'OTHER', label: 'Other Maintenance', shortLabel: 'Other', icon: 'wrench', placeholder: 'e.g. suresh_maint', role: 'other', color: '#475569' },
+    { key: 'MAID', label: 'Maid / Domestic Help', shortLabel: 'Maid', icon: 'broom', namePlaceholder: 'e.g. Lakshmi Devi', placeholder: 'e.g. lakshmi_maid', role: 'maid_external', color: '#D97706' },
+    { key: 'TUTOR', label: 'Tutor / Educator', shortLabel: 'Tutor', icon: 'school-outline', namePlaceholder: 'e.g. Ravi Shankar', placeholder: 'e.g. ravi_tutor', role: 'tutor_external', color: '#15803D' },
+    { key: 'PLUMBER', label: 'Plumber', shortLabel: 'Plumber', icon: 'pipe-wrench', namePlaceholder: 'e.g. Raju Kumar', placeholder: 'e.g. raju_plumber', role: 'plumber', color: '#0284C7' },
+    { key: 'ELECTRICIAN', label: 'Electrician', shortLabel: 'Electrician', icon: 'lightning-bolt', namePlaceholder: 'e.g. Kiran Babu', placeholder: 'e.g. kiran_electrician', role: 'electrician', color: '#EA580C' },
+    { key: 'SECURITY', label: 'Security', shortLabel: 'Security', icon: 'shield-account', namePlaceholder: 'e.g. Vikram Singh', placeholder: 'e.g. vikram_security', role: 'security', color: '#4F46E5' },
+    { key: 'HOUSEKEEPING', label: 'Housekeeping', shortLabel: 'Housekeeping', icon: 'spray-bottle', namePlaceholder: 'e.g. Latha Devi', placeholder: 'e.g. latha_housekeeping', role: 'housekeeping', color: '#059669' },
+    { key: 'OTHER', label: 'Other Maintenance', shortLabel: 'Other', icon: 'wrench', namePlaceholder: 'e.g. Mahesh Sharma', placeholder: 'e.g. mahesh_carpenter', role: 'other', color: '#475569' },
 ];
 
 export default function CreateExternalProviderScreen() {
@@ -58,6 +67,7 @@ export default function CreateExternalProviderScreen() {
     const [errorMsg, setErrorMsg] = useState('');
     const [credentialsDialog, setCredentialsDialog] = useState(false);
     const [issuedCreds, setIssuedCreds] = useState(null);
+    const [copiedCreds, setCopiedCreds] = useState(false);
 
     const handleOpenCamera = async () => {
         try {
@@ -119,11 +129,17 @@ export default function CreateExternalProviderScreen() {
     const createMutation = useMutation({
         mutationFn: async () => {
             setErrorMsg('');
-            if (!name.trim() || !phone.trim() || !username.trim() || !oneTimePass.trim()) {
-                throw new Error(t('Full name, phone number, username, and password are required.'));
-            }
-            if (username.trim().length < 3) {
-                throw new Error(t('Username must be at least 3 characters.'));
+            const nameErr = validateTextField(name, { required: true, label: 'Full name', min: 2, max: 120 });
+            if (nameErr) throw new Error(t(nameErr));
+            const phoneErr = validatePhoneField(phone, { required: true, label: 'Phone number' });
+            if (phoneErr) throw new Error(t(phoneErr));
+            const emailErr = validateEmailField(email, { required: false, label: 'Email' });
+            if (emailErr) throw new Error(t(emailErr));
+            const expErr = validateIntegerRangeField(experienceYears || '0', { required: false, label: 'Experience years', min: 0, max: 60 });
+            if (expErr) throw new Error(t(expErr));
+            const cleanUser = username.trim().toLowerCase();
+            if (!cleanUser || !USERNAME_REGEX.test(cleanUser)) {
+                throw new Error(t('Username must be 3–50 characters (letters, numbers, ., _, -).'));
             }
             if (oneTimePass.trim().length < 6) {
                 throw new Error(t('Password must be at least 6 characters.'));
@@ -151,35 +167,41 @@ export default function CreateExternalProviderScreen() {
 
             const res = await createExternalAccount({
                 name: name.trim(),
-                phone: phone.trim(),
+                phone: cleanPhone(phone),
                 email: email.trim() || undefined,
                 gender: gender.trim() || undefined,
                 address: address.trim() || undefined,
                 emergencyContact: emergencyContact.trim() || undefined,
                 serviceCategory,
-                experienceYears: parseInt(experienceYears, 10) || 0,
+                experienceYears: parseInt(experienceYears || '0', 10) || 0,
                 availability: availableDays.trim(),
                 workingHours: workingHours.trim(),
                 description: description.trim(),
                 serviceDetails,
                 verificationStatus: 'VERIFIED',
                 documents,
-                username: username.toLowerCase().trim(),
+                username: cleanUser,
                 oneTimePassword: oneTimePass.trim(),
             });
             return res.data;
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: ['admin-all-providers'] });
+            const matchedCat = PROVIDER_CATEGORIES.find((c) => c.key === serviceCategory) || PROVIDER_CATEGORIES[0];
+            setCopiedCreds(false);
             setIssuedCreds({
+                name: name.trim(),
                 username: data?.user?.username || username.toLowerCase().trim(),
                 oneTimePass: data?.initialPassword || oneTimePass,
                 category: serviceCategory,
+                categoryLabel: matchedCat.shortLabel || serviceCategory,
+                categoryColor: matchedCat.color || '#1E3A8A',
+                categoryIcon: matchedCat.icon || 'account-check-outline',
             });
             setCredentialsDialog(true);
         },
         onError: (err) => {
-            const msg = err.response?.data?.message || err.response?.data?.error || err.message || t('Failed to create provider account');
+            const { message: msg } = extractApiError(err, t('Failed to create provider account'));
             setErrorMsg(msg);
             Alert.alert(t('Creation Failed'), msg);
         },
@@ -212,7 +234,7 @@ export default function CreateExternalProviderScreen() {
                         value={name}
                         onChangeText={setName}
                         mode="outlined"
-                        placeholder={t('e.g. Lakshmi Devi')}
+                        placeholder={t((PROVIDER_CATEGORIES.find((c) => c.key === serviceCategory) || PROVIDER_CATEGORIES[0]).namePlaceholder)}
                         outlineStyle={styles.inputOutline}
                         style={styles.input}
                     />
@@ -525,6 +547,9 @@ export default function CreateExternalProviderScreen() {
                         onChangeText={setUsername}
                         mode="outlined"
                         autoCapitalize="none"
+                        autoCorrect={false}
+                        autoComplete="off"
+                        textContentType="none"
                         placeholder={t((PROVIDER_CATEGORIES.find((c) => c.key === serviceCategory) || PROVIDER_CATEGORIES[0]).placeholder)}
                         outlineStyle={styles.inputOutline}
                         style={styles.input}
@@ -535,6 +560,9 @@ export default function CreateExternalProviderScreen() {
                             value={oneTimePass}
                             onChangeText={setOneTimePass}
                             mode="outlined"
+                            autoComplete="new-password"
+                            textContentType="newPassword"
+                            placeholder={t('e.g. OnePass#1234')}
                             outlineStyle={styles.inputOutline}
                             style={[styles.input, { flex: 1 }]}
                         />
@@ -591,29 +619,135 @@ export default function CreateExternalProviderScreen() {
                 </View>
             </Modal>
 
-            <Portal>
-                <Dialog visible={credentialsDialog} onDismiss={() => setCredentialsDialog(false)}>
-                    <Dialog.Title>{t('Provider Account Created')}</Dialog.Title>
-                    <Dialog.Content style={{ gap: 10 }}>
-                        <Text variant="bodyMedium">
-                            {`${t('Share these credentials securely with the')} ${issuedCreds?.category || t('Provider')}:`}
-                        </Text>
-                        <View style={styles.credsBox}>
-                            <Text variant="labelMedium">
-                                {t('Username')}: <Text style={{ fontWeight: '800' }}>{issuedCreds?.username}</Text>
+            <Modal
+                visible={credentialsDialog}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setCredentialsDialog(false)}
+            >
+                <View style={styles.credsBackdrop}>
+                    <View style={styles.credsModalCard}>
+                        <View style={styles.credsModalHero}>
+                            <View style={styles.credsSuccessCircle}>
+                                <MaterialCommunityIcons name="shield-check" size={26} color="#15803D" />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.credsHeroEyebrow}>{t('ONESOCIETY • STAFF ONBOARDED')}</Text>
+                                <Text style={styles.credsHeroTitle}>{t('Provider Account Ready')}</Text>
+                            </View>
+                        </View>
+
+                        <View style={styles.credsMetaRow}>
+                            <Text style={styles.credsProviderName} numberOfLines={1}>
+                                {issuedCreds?.name || issuedCreds?.username}
                             </Text>
-                            <Text variant="labelMedium">
-                                {t('Password')}: <Text style={{ fontWeight: '800' }}>{issuedCreds?.oneTimePass}</Text>
+                            <View style={[styles.credsCatPill, { backgroundColor: `${issuedCreds?.categoryColor || '#1E3A8A'}18` }]}>
+                                <MaterialCommunityIcons
+                                    name={issuedCreds?.categoryIcon || 'account-check-outline'}
+                                    size={14}
+                                    color={issuedCreds?.categoryColor || '#1E3A8A'}
+                                />
+                                <Text style={[styles.credsCatText, { color: issuedCreds?.categoryColor || '#1E3A8A' }]}>
+                                    {t(issuedCreds?.categoryLabel || issuedCreds?.category || 'Provider')}
+                                </Text>
+                            </View>
+                        </View>
+
+                        <View style={styles.credsCardBox}>
+                            <View style={styles.credsFieldRow}>
+                                <Text style={styles.credsFieldLabel}>{t('Login Portal')}</Text>
+                                <Text style={styles.credsPortalVal}>
+                                    {t('Service Providers')} → {t(issuedCreds?.categoryLabel || issuedCreds?.category || 'Provider')}
+                                </Text>
+                            </View>
+                            <View style={styles.credsDivider} />
+                            <View style={styles.credsFieldRow}>
+                                <Text style={styles.credsFieldLabel}>{t('Username')}</Text>
+                                <View style={styles.credsValuePill}>
+                                    <Text style={styles.credsValueText} selectable>{issuedCreds?.username}</Text>
+                                </View>
+                            </View>
+                            <View style={styles.credsFieldRow}>
+                                <Text style={styles.credsFieldLabel}>{t('Temporary Password')}</Text>
+                                <View style={styles.credsValuePill}>
+                                    <Text style={styles.credsValueText} selectable>{issuedCreds?.oneTimePass}</Text>
+                                </View>
+                            </View>
+                        </View>
+
+                        <TouchableOpacity
+                            style={[styles.credsCopyBtn, copiedCreds && styles.credsCopyBtnDone]}
+                            activeOpacity={0.85}
+                            onPress={async () => {
+                                const text = `OneSociety Provider Login (${issuedCreds?.categoryLabel || issuedCreds?.category})\nPortal: Service Providers -> ${issuedCreds?.categoryLabel || issuedCreds?.category}\nUsername: ${issuedCreds?.username}\nPassword: ${issuedCreds?.oneTimePass}`;
+                                if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                    try {
+                                        await navigator.clipboard.writeText(text);
+                                        setCopiedCreds(true);
+                                        setTimeout(() => setCopiedCreds(false), 2500);
+                                        return;
+                                    } catch {
+                                    }
+                                }
+                                if (Platform.OS !== 'web') {
+                                    try {
+                                        await Share.share({ message: text });
+                                        return;
+                                    } catch {
+                                    }
+                                }
+                                if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                                    window.prompt('Copy credentials:', text);
+                                }
+                            }}
+                        >
+                            <MaterialCommunityIcons
+                                name={copiedCreds ? 'check-circle-outline' : 'content-copy'}
+                                size={16}
+                                color={copiedCreds ? '#15803D' : '#1E3A8A'}
+                            />
+                            <Text style={[styles.credsCopyText, copiedCreds && { color: '#15803D' }]}>
+                                {copiedCreds ? t('Credentials Copied!') : t('Copy Login Credentials')}
+                            </Text>
+                        </TouchableOpacity>
+
+                        <View style={styles.credsHintBox}>
+                            <MaterialCommunityIcons name="information-outline" size={16} color="#475569" />
+                            <Text style={styles.credsHintText}>
+                                {t('Share these details securely with the provider. They can sign in immediately and set a personal password on first login.')}
                             </Text>
                         </View>
-                    </Dialog.Content>
-                    <Dialog.Actions>
-                        <Button onPress={() => { setCredentialsDialog(false); router.replace('/(app)/services/admin/providers'); }}>
-                            {t('Done')}
-                        </Button>
-                    </Dialog.Actions>
-                </Dialog>
-            </Portal>
+
+                        <View style={styles.credsActionsRow}>
+                            <TouchableOpacity
+                                style={styles.credsSecondaryBtn}
+                                activeOpacity={0.85}
+                                onPress={() => {
+                                    setCredentialsDialog(false);
+                                    setName('');
+                                    setPhone('');
+                                    setEmail('');
+                                    setUsername('');
+                                    setOneTimePass('OnePass#' + Math.floor(1000 + Math.random() * 9000));
+                                }}
+                            >
+                                <Text style={styles.credsSecondaryText}>{t('Add Another')}</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.credsPrimaryBtn}
+                                activeOpacity={0.85}
+                                onPress={() => {
+                                    setCredentialsDialog(false);
+                                    router.replace('/(app)/services/admin/providers');
+                                }}
+                            >
+                                <Text style={styles.credsPrimaryText}>{t('View Providers')}</Text>
+                                <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </ScrollView>
     );
 }
@@ -751,5 +885,131 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 12,
     },
-    credsBox: { backgroundColor: '#F1F5F9', padding: 12, borderRadius: 10, gap: 4 },
+    credsBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.58)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 18,
+    },
+    credsModalCard: {
+        width: '100%',
+        maxWidth: 460,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 20,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 14,
+        shadowColor: '#0F172A',
+        shadowOpacity: 0.2,
+        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 8 },
+        elevation: 6,
+    },
+    credsModalHero: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        backgroundColor: '#1E3A8A',
+        borderRadius: 14,
+        padding: 14,
+    },
+    credsSuccessCircle: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: '#DCFCE7',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    credsHeroEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 0.9, color: '#BFDBFE' },
+    credsHeroTitle: { fontSize: 18, fontWeight: '800', color: '#FFFFFF', marginTop: 1 },
+    credsMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+    },
+    credsProviderName: { fontSize: 16, fontWeight: '800', color: '#0F172A', flex: 1 },
+    credsCatPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 999,
+    },
+    credsCatText: { fontSize: 12, fontWeight: '800' },
+    credsCardBox: {
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 14,
+        padding: 14,
+        gap: 10,
+    },
+    credsFieldRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+    },
+    credsFieldLabel: { fontSize: 12.5, fontWeight: '700', color: '#64748B' },
+    credsPortalVal: { fontSize: 12.5, fontWeight: '800', color: '#1E3A8A', textAlign: 'right', flexShrink: 1 },
+    credsDivider: { height: 1, backgroundColor: '#E2E8F0' },
+    credsValuePill: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
+    credsValueText: { fontSize: 13.5, fontWeight: '800', color: '#0F172A' },
+    credsCopyBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 7,
+        backgroundColor: '#EFF6FF',
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        borderRadius: 12,
+        paddingVertical: 11,
+    },
+    credsCopyBtnDone: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+    credsCopyText: { fontSize: 13.5, fontWeight: '800', color: '#1E3A8A' },
+    credsHintBox: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 8,
+        backgroundColor: '#F1F5F9',
+        borderRadius: 10,
+        padding: 10,
+    },
+    credsHintText: { flex: 1, fontSize: 12, color: '#475569', lineHeight: 17 },
+    credsActionsRow: { flexDirection: 'row', gap: 10, marginTop: 2 },
+    credsSecondaryBtn: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 12,
+        borderRadius: 12,
+        backgroundColor: '#F1F5F9',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    credsSecondaryText: { fontSize: 13.5, fontWeight: '800', color: '#475569' },
+    credsPrimaryBtn: {
+        flex: 1.3,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingVertical: 12,
+        borderRadius: 12,
+        backgroundColor: '#1E3A8A',
+    },
+    credsPrimaryText: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' },
 });

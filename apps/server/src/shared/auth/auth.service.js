@@ -513,12 +513,15 @@ async function login(identifier, password, societyId, expectedProviderCategory, 
     if (!user) {
         throw createHttpError(401, 'Invalid credentials');
     }
-    if (loginMode === 'username' && user.role === 'resident') {
-        throw createHttpError(403, 'Residents must sign in with their flat number and password');
-    }
     const passwordValid = await argon2_1.default.verify(user.password_hash, password);
     if (!passwordValid) {
         throw createHttpError(401, 'Invalid credentials');
+    }
+    if (options.expectedRole && user.role !== options.expectedRole) {
+        throw createHttpError(403, 'Role mismatch: You are not authorized to log in as this role.');
+    }
+    if (loginMode === 'username' && user.role === 'resident') {
+        throw createHttpError(403, 'Residents must sign in with their flat number and password');
     }
     // Check approval state only after password verification so wrong-password probes cannot enumerate pending/rejected accounts.
     const approvalStatus = String(user.approval_status || (user.is_active === false ? 'REJECTED' : 'APPROVED')).toUpperCase();

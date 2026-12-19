@@ -3,8 +3,15 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../middleware/auth");
 const supabase_1 = require("../../config/supabase");
+const { publicReadLimiter } = require("../../middleware/rateLimiter");
+const { validateQuery, validateParams, idParamSchema, z, nonEmptyString } = require("../../middleware/validate");
 const router = (0, express_1.Router)();
-router.get('/directory/states', async (_req, res) => {
+const citiesQuerySchema = z.object({ state: nonEmptyString('State', 1, 100) });
+const societiesQuerySchema = z.object({
+    state: nonEmptyString('State', 1, 100),
+    city: nonEmptyString('City', 1, 100),
+});
+router.get('/directory/states', publicReadLimiter, async (_req, res) => {
     const result = await (0, supabase_1.query)(
         `SELECT DISTINCT btrim(state) AS state
          FROM societies
@@ -13,12 +20,8 @@ router.get('/directory/states', async (_req, res) => {
     );
     res.json(result.rows.map((row) => row.state));
 });
-router.get('/directory/cities', async (req, res) => {
-    const state = String(req.query.state || '').trim();
-    if (!state) {
-        res.status(400).json({ message: 'State is required' });
-        return;
-    }
+router.get('/directory/cities', publicReadLimiter, validateQuery(citiesQuerySchema), async (req, res) => {
+    const state = req.query.state;
     const result = await (0, supabase_1.query)(
         `SELECT DISTINCT btrim(city) AS city
          FROM societies
@@ -28,13 +31,9 @@ router.get('/directory/cities', async (req, res) => {
     );
     res.json(result.rows.map((row) => row.city));
 });
-router.get('/directory/societies', async (req, res) => {
-    const state = String(req.query.state || '').trim();
-    const city = String(req.query.city || '').trim();
-    if (!state || !city) {
-        res.status(400).json({ message: 'State and city are required' });
-        return;
-    }
+router.get('/directory/societies', publicReadLimiter, validateQuery(societiesQuerySchema), async (req, res) => {
+    const state = req.query.state;
+    const city = req.query.city;
     const result = await (0, supabase_1.query)(
         `SELECT id, name, address, city, state, pincode
          FROM societies
@@ -116,7 +115,7 @@ router.get('/flats', async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 });
-router.get('/flats/:id', async (req, res) => {
+router.get('/flats/:id', validateParams(idParamSchema), async (req, res) => {
     try {
         const fRes = await (0, supabase_1.query)(`SELECT f.id, f.block_id, f.number AS flat_number, f.floor, f.is_at_home, f.away_until,
               u.id AS current_occupant_id,

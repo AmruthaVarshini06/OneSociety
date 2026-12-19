@@ -7,6 +7,7 @@ exports.startWorkInProgressHandler = startWorkInProgressHandler;
 exports.addProgressUpdateHandler = addProgressUpdateHandler;
 exports.markSolvedHandler = markSolvedHandler;
 exports.recordCostHandler = recordCostHandler;
+exports.createPaymentOrderHandler = createPaymentOrderHandler;
 exports.recordPaymentHandler = recordPaymentHandler;
 exports.markOutOfScopeHandler = markOutOfScopeHandler;
 exports.overridePriorityHandler = overridePriorityHandler;
@@ -152,11 +153,23 @@ async function recordCostHandler(req, res) {
         res.status(400).json({ error: err.message || 'Failed to record cost breakdown' });
     }
 }
+async function createPaymentOrderHandler(req, res) {
+    const societyId = req.user.societyId;
+    const clusterId = req.params.id;
+    const { amountPaise } = req.body || {};
+    try {
+        const order = await (0, president_action_service_1.createComplaintRazorpayOrder)(clusterId, societyId, amountPaise);
+        res.json(order);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to create Razorpay order' });
+    }
+}
 async function recordPaymentHandler(req, res) {
     const societyId = req.user.societyId;
     const presidentId = req.user.userId;
     const clusterId = req.params.id;
-    const { paymentMode, paidToVendor, amountPaise, referenceNumber, receiptPhotoUrl, clientVersion } = req.body;
+    const { paymentMode, paidToVendor, amountPaise, referenceNumber, razorpayOrderId, razorpayPaymentId, razorpaySignature, receiptPhotoUrl, clientVersion } = req.body;
     if (!paymentMode || !paidToVendor) {
         res.status(400).json({ error: 'Payment mode and paid-to vendor name are required.' });
         return;
@@ -167,6 +180,9 @@ async function recordPaymentHandler(req, res) {
             paidToVendor,
             amountPaise,
             referenceNumber,
+            razorpayOrderId,
+            razorpayPaymentId,
+            razorpaySignature,
             receiptPhotoUrl,
             clientVersion,
         });

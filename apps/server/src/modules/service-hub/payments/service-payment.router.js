@@ -36,6 +36,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const auth_1 = require("../../../middleware/auth");
 const svc = __importStar(require("./service-payment.service"));
+const { paymentLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody, validateParams, idParamSchema } = require("../../../middleware/validate");
+const { servicePaymentSchema } = require("../schemas/service-hub.schema");
 const router = (0, express_1.Router)();
 router.get('/earnings', auth_1.authenticate, async (req, res) => {
     const earnings = await svc.getProviderEarnings(req.user.userId);
@@ -50,14 +53,12 @@ router.get('/', auth_1.authenticate, async (req, res) => {
     const payments = await svc.getSeekerPayments(userId);
     res.json(payments);
 });
-router.post('/:id/create-order', auth_1.authenticate, async (req, res) => {
+router.post('/:id/create-order', auth_1.authenticate, paymentLimiter, validateParams(idParamSchema), async (req, res) => {
     const order = await svc.createServicePaymentOrder(req.params.id, req.user.userId);
     res.json(order);
 });
-router.post('/:id/pay', auth_1.authenticate, async (req, res) => {
+router.post('/:id/pay', auth_1.authenticate, paymentLimiter, validateParams(idParamSchema), validateBody(servicePaymentSchema), async (req, res) => {
     const { amountPaise, mode, offlineReference, razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
-    if (!amountPaise || !mode)
-        return res.status(400).json({ message: 'amountPaise and mode required' });
     const payment = await svc.recordPayment(req.params.id, req.user.userId, Number(amountPaise), mode, offlineReference, {
         razorpayOrderId,
         razorpayPaymentId,

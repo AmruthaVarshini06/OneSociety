@@ -256,7 +256,7 @@ export default function ResidentRegisterScreen() {
                     {t('President Account Created')}
                   </Text>
                   <Text style={styles.successSub}>
-                    {t('Your Society President account for {{society}} is active. Sign in under Staff / Admin using your username and password.', {
+                    {t('Your Society President account for {{society}} is active. Sign in under Staff / Family using your username and password.', {
                         society: selectedSociety?.name || t('this society'),
                     })}
                   </Text>
@@ -409,6 +409,8 @@ export default function ResidentRegisterScreen() {
                       clearFieldError('fullName');
                   }}
                   placeholder={t('e.g. Ananya Sharma')}
+                  autoComplete="name"
+                  textContentType="name"
                   outlineColor={fieldErrors.fullName ? '#DC2626' : '#CBD5E1'}
                   activeOutlineColor="#1D4ED8"
                   style={styles.input}
@@ -429,6 +431,8 @@ export default function ResidentRegisterScreen() {
                     }}
                     autoCapitalize="none"
                     autoCorrect={false}
+                    autoComplete="off"
+                    textContentType="none"
                     placeholder={t('e.g. president.sunrise')}
                     outlineColor={fieldErrors.username ? '#DC2626' : '#CBD5E1'}
                     activeOutlineColor="#1D4ED8"
@@ -449,6 +453,8 @@ export default function ResidentRegisterScreen() {
                     }}
                     autoCapitalize="characters"
                     autoCorrect={false}
+                    autoComplete="off"
+                    textContentType="none"
                     placeholder={t('e.g. A-104')}
                     outlineColor={fieldErrors.flatNumber ? '#DC2626' : '#CBD5E1'}
                     activeOutlineColor="#1D4ED8"
@@ -471,6 +477,8 @@ export default function ResidentRegisterScreen() {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  autoComplete="email"
+                  textContentType="emailAddress"
                   placeholder={t('e.g. ananya@example.com')}
                   outlineColor={fieldErrors.email ? '#DC2626' : '#CBD5E1'}
                   activeOutlineColor="#1D4ED8"
@@ -490,6 +498,9 @@ export default function ResidentRegisterScreen() {
                       clearFieldError('phone');
                   }}
                   keyboardType="phone-pad"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  textContentType="telephoneNumber"
                   placeholder={t('e.g. 9876543210')}
                   outlineColor={fieldErrors.phone ? '#DC2626' : '#CBD5E1'}
                   activeOutlineColor="#1D4ED8"
@@ -509,6 +520,8 @@ export default function ResidentRegisterScreen() {
                       clearFieldError('password');
                   }}
                   secureTextEntry={!passwordVisible}
+                  autoComplete="new-password"
+                  textContentType="newPassword"
                   placeholder={t('Min 8 chars, upper, lower, digit & symbol')}
                   outlineColor={fieldErrors.password ? '#DC2626' : '#CBD5E1'}
                   activeOutlineColor="#1D4ED8"

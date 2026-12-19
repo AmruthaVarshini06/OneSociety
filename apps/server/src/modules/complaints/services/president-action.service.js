@@ -6,6 +6,7 @@ exports.startWorkInProgress = startWorkInProgress;
 exports.addProgressUpdate = addProgressUpdate;
 exports.markIssueSolved = markIssueSolved;
 exports.recordIssueCost = recordIssueCost;
+exports.createComplaintRazorpayOrder = createComplaintRazorpayOrder;
 exports.recordIssuePayment = recordIssuePayment;
 exports.markIssueOutOfScope = markIssueOutOfScope;
 exports.overrideIssuePriority = overrideIssuePriority;
@@ -18,6 +19,7 @@ const supabase_1 = require("../../../config/supabase");
 const audit_service_1 = require("../../../shared/audit/audit.service");
 const notification_service_1 = require("../../../shared/notifications/notification.service");
 const worker_routing_service_1 = require("./worker-routing.service");
+const razorpay_adapter_1 = require("../../group-buying/payment/razorpay.adapter");
 const { R3_CATEGORIES, CATEGORY_TO_ROLE, normalizeCategory } = require("../constants");
 
 class ConcurrencyConflictError extends Error {
@@ -233,13 +235,50 @@ async function recordIssueCost(clusterId, presidentId, societyId, dto) {
     };
 }
 
+async function createComplaintRazorpayOrder(clusterId, societyId, amountPaiseOverride) {
+    const cRes = await (0, supabase_1.query)(
+        `SELECT id, cost_breakdown FROM issue_clusters WHERE id = $1 AND society_id = $2`,
+        [clusterId, societyId]
+    );
+    if (cRes.rows.length === 0)
+        throw new Error('Issue not found');
+    const row = cRes.rows[0];
+    const items = Array.isArray(row.cost_breakdown) ? row.cost_breakdown : [];
+    const breakdownPaise = items.reduce((s, i) => s + (Number(i?.amountPaise) || 0), 0);
+    const amountPaise = Number(amountPaiseOverride || breakdownPaise || 0);
+    if (!Number.isFinite(amountPaise) || amountPaise <= 0) {
+        throw new Error('Payable amount must be greater than zero to create a Razorpay order.');
+    }
+    const order = await (0, razorpay_adapter_1.createRazorpayOrder)(amountPaise, `cmp-${String(clusterId).slice(0, 12)}`, 'INR');
+    return {
+        clusterId,
+        amountPaise,
+        orderId: order.id,
+        currency: order.currency || 'INR',
+        keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_sandbox',
+        sandbox: !process.env.RAZORPAY_KEY_ID,
+    };
+}
+
 async function recordIssuePayment(clusterId, presidentId, societyId, dto) {
+    const isRazorpay = String(dto.paymentMode || '').toUpperCase().startsWith('RAZORPAY');
+    if (isRazorpay) {
+        if (!dto.razorpayOrderId || !dto.razorpayPaymentId || !dto.razorpaySignature) {
+            throw new Error('Missing Razorpay order, payment, or signature details.');
+        }
+        const ok = (0, razorpay_adapter_1.verifyRazorpaySignature)(dto.razorpayOrderId, dto.razorpayPaymentId, dto.razorpaySignature);
+        if (!ok) {
+            throw new Error('Invalid Razorpay payment signature.');
+        }
+    }
     const paymentInfo = {
         isPaid: true,
         paidToVendor: dto.paidToVendor,
         amountPaise: dto.amountPaise ? Number(dto.amountPaise) : null,
         paymentMode: dto.paymentMode,
-        referenceNumber: dto.referenceNumber || '',
+        referenceNumber: dto.referenceNumber || dto.razorpayPaymentId || '',
+        razorpayOrderId: dto.razorpayOrderId || null,
+        razorpayPaymentId: dto.razorpayPaymentId || null,
         receiptPhotoUrl: dto.receiptPhotoUrl || null,
         paidAt: new Date().toISOString(),
         recordedBy: presidentId,

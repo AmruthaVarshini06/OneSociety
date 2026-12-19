@@ -38,6 +38,14 @@ const auth_1 = require("../../../middleware/auth");
 const supabase_1 = require("../../../config/supabase");
 const providerSvc = __importStar(require("../providers/provider.service"));
 const complaintSvc = __importStar(require("../complaints/service-complaint.service"));
+const { writeApiLimiter } = require("../../../middleware/rateLimiter");
+const { validateBody, validateParams, idParamSchema } = require("../../../middleware/validate");
+const {
+    createExternalProviderSchema,
+    updateExternalProviderSchema,
+    verifyExternalProviderSchema,
+    setProviderActiveSchema,
+} = require("../schemas/service-hub.schema");
 const router = (0, express_1.Router)();
 function presidentOnly(req, res, next) {
     if (req.user?.role !== 'president')
@@ -58,7 +66,7 @@ router.get('/providers', auth_1.authenticate, presidentOnly, async (req, res) =>
     const providers = await providerSvc.getExternalProvidersForAdmin(societyId);
     res.json(providers);
 });
-router.patch('/providers/:id', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+router.patch('/providers/:id', auth_1.authenticate, presidentOnly, writeApiLimiter, validateParams(idParamSchema), validateBody(updateExternalProviderSchema), async (req, res, next) => {
     try {
         const updated = await providerSvc.updateExternalProvider(req.params.id, req.user.societyId, req.body);
         res.json(updated);
@@ -69,7 +77,7 @@ router.patch('/providers/:id', auth_1.authenticate, presidentOnly, async (req, r
         next(err);
     }
 });
-router.patch('/providers/:id/verify', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+router.patch('/providers/:id/verify', auth_1.authenticate, presidentOnly, writeApiLimiter, validateParams(idParamSchema), validateBody(verifyExternalProviderSchema), async (req, res, next) => {
     try {
         const updated = await providerSvc.verifyExternalProvider(req.params.id, req.user.societyId, req.body?.status, req.body?.reason, req.user.userId);
         res.json(updated);
@@ -80,7 +88,7 @@ router.patch('/providers/:id/verify', auth_1.authenticate, presidentOnly, async 
         next(err);
     }
 });
-router.patch('/providers/:id/active', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+router.patch('/providers/:id/active', auth_1.authenticate, presidentOnly, writeApiLimiter, validateParams(idParamSchema), validateBody(setProviderActiveSchema), async (req, res, next) => {
     try {
         const updated = await providerSvc.setExternalProviderActive(req.params.id, req.user.societyId, req.body?.isActive);
         res.json(updated);
@@ -91,7 +99,7 @@ router.patch('/providers/:id/active', auth_1.authenticate, presidentOnly, async 
         next(err);
     }
 });
-router.delete('/providers/:id', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+router.delete('/providers/:id', auth_1.authenticate, presidentOnly, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         const result = await providerSvc.removeExternalProvider(req.params.id, req.user.societyId);
         res.json(result);
@@ -126,7 +134,7 @@ router.get('/reports', auth_1.authenticate, presidentOnly, async (req, res) => {
         byCategory: byCategory.rows,
     });
 });
-router.post('/external-accounts', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+router.post('/external-accounts', auth_1.authenticate, presidentOnly, writeApiLimiter, validateBody(createExternalProviderSchema), async (req, res, next) => {
     try {
         const result = await providerSvc.createExternalProviderAccount({
             societyId: req.user.societyId,
@@ -141,7 +149,7 @@ router.post('/external-accounts', auth_1.authenticate, presidentOnly, async (req
         next(err);
     }
 });
-router.patch('/external-accounts/:id/deactivate', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+router.patch('/external-accounts/:id/deactivate', auth_1.authenticate, presidentOnly, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         const updated = await providerSvc.setExternalProviderActive(req.params.id, req.user.societyId, false);
         res.json(updated);
@@ -152,7 +160,7 @@ router.patch('/external-accounts/:id/deactivate', auth_1.authenticate, president
         next(err);
     }
 });
-router.post('/external-accounts/:id/convert-permanent', auth_1.authenticate, presidentOnly, async (req, res, next) => {
+router.post('/external-accounts/:id/convert-permanent', auth_1.authenticate, presidentOnly, writeApiLimiter, validateParams(idParamSchema), async (req, res, next) => {
     try {
         const updated = await providerSvc.convertToPermanent(req.params.id, req.user.userId, req.user.societyId);
         res.json(updated);

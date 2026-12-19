@@ -8,6 +8,9 @@ export const authService = {
         if (providerCategory) {
             payload.providerCategory = providerCategory;
         }
+        if (options.expectedRole) {
+            payload.expectedRole = options.expectedRole;
+        }
         const response = await apiClient.post('/api/v1/auth/login', payload);
         return response.data;
     },

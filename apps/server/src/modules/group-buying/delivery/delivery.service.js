@@ -21,13 +21,18 @@ function httpError(status, msg) {
 }
 function mapPass(row) {
     const items = Array.isArray(row.items) ? row.items : typeof row.items === 'string' ? JSON.parse(row.items) : [];
+    const flatLabel = row.flat_number || String(row.flat_id || '');
+    const residentName = row.resident_name || row.user_username || 'Resident';
     return {
         id: row.id,
         _id: row.id,
         groupOrderId: row.group_order_id,
-        flatId: row.flat_number ? { id: row.flat_id, number: row.flat_number } : row.flat_id,
+        flatId: row.flat_id,
+        flatLabel,
+        flatObj: row.flat_number ? { id: row.flat_id, number: row.flat_number } : row.flat_id,
         societyId: row.society_id,
         residentUserId: row.user_username ? { id: row.resident_user_id, username: row.user_username } : row.resident_user_id,
+        residentName,
         commitmentId: row.commitment_id,
         deliveryType: row.delivery_type || 'GATE_PICKUP',
         qrToken: row.qr_token,
@@ -42,18 +47,19 @@ function mapPass(row) {
         createdAt: new Date(row.created_at),
     };
 }
-async function dispatchOrder(orderId, userId, societyId, data) {
-    const suppRes = await (0, supabase_1.query)('SELECT id FROM suppliers WHERE user_id = $1', [userId]);
-    const supplier = suppRes.rows[0];
-    if (!supplier)
-        throw httpError(404, 'Supplier profile not found');
+async function dispatchOrder(orderId, userId, societyId, data, callerRole) {
     const oRes = await (0, supabase_1.query)('SELECT * FROM group_orders WHERE id = $1 AND society_id = $2', [orderId, societyId]);
     const order = oRes.rows[0];
     if (!order)
         throw httpError(404, 'Group order not found');
-    if (order.selected_supplier_id && order.selected_supplier_id.toString() !== supplier.id.toString()) {
+    const suppRes = await (0, supabase_1.query)('SELECT id FROM suppliers WHERE user_id = $1', [userId]);
+    const supplier = suppRes.rows[0];
+    if (!supplier && callerRole !== 'president')
+        throw httpError(404, 'Supplier profile not found');
+    if (supplier && order.selected_supplier_id && order.selected_supplier_id.toString() !== supplier.id.toString() && callerRole !== 'president') {
         throw httpError(403, 'You are not the designated supplier for this group order');
     }
+    const effectiveSupplierId = supplier?.id || order.selected_supplier_id || null;
     (0, group_order_service_1.assertGroupOrderTransition)(order.status, 'DISPATCHED');
     const commRes = await (0, supabase_1.query)('SELECT * FROM commitments WHERE group_order_id = $1 AND status = \'PAID\'', [orderId]);
     const paidCommitments = commRes.rows;
@@ -61,9 +67,18 @@ async function dispatchOrder(orderId, userId, societyId, data) {
         throw httpError(400, 'Cannot dispatch order with zero paid commitments');
     }
     const mRes = await (0, supabase_1.query)(`INSERT INTO delivery_manifests (
-      group_order_id, society_id, supplier_id, total_items, delivered_items, status
-    ) VALUES ($1, $2, $3, $4, 0, 'DISPATCHED')
-    RETURNING *`, [orderId, societyId, supplier.id, data.totalPackagesDeclared]);
+      group_order_id, society_id, supplier_id, delivery_type, storage_location, promised_delivery_date,
+      total_items, delivered_items, status
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 'DISPATCHED')
+    RETURNING *`, [
+        orderId,
+        societyId,
+        effectiveSupplierId,
+        data.deliveryType || 'SOCIETY_GATE',
+        data.storageLocation || 'Society Gate Storage',
+        data.promisedDeliveryDate || null,
+        data.totalPackagesDeclared,
+    ]);
     const manifest = mRes.rows[0];
     const expiresAt = new Date(Date.now() + 7 * 86400_000);
     let createdCount = 0;
@@ -146,14 +161,24 @@ async function getDeliveryManifest(orderId, societyId) {
             groupOrderId: manifest.group_order_id,
             societyId: manifest.society_id,
             supplierId: manifest.supplier_id,
+            storageLocation: manifest.storage_location || 'Society Gate Storage',
+            deliveryType: manifest.delivery_type || 'SOCIETY_GATE',
             totalPackagesDeclared: Number(manifest.total_items || 0),
+            totalPackagesReceived: manifest.total_packages_received !== null && manifest.total_packages_received !== undefined
+                ? Number(manifest.total_packages_received)
+                : undefined,
         } : null,
         passes,
         stats: { total, delivered, pending },
     };
 }
 async function acceptGateManifest(orderId, guardId, societyId, data) {
-    await (0, supabase_1.query)(`UPDATE delivery_manifests SET status = 'GATE_ACCEPTED' WHERE group_order_id = $1`, [orderId]);
+    const received = data?.packagesReceived !== undefined ? Number(data.packagesReceived) : null;
+    await (0, supabase_1.query)(`UPDATE delivery_manifests
+         SET status = 'ACCEPTED_AT_GATE',
+             total_packages_received = COALESCE($2, total_packages_received),
+             updated_at = NOW()
+         WHERE group_order_id = $1`, [orderId, received]);
     await (0, supabase_1.query)(`UPDATE group_orders SET status = 'DELIVERING' WHERE id = $1`, [orderId]);
     (0, audit_service_1.log)(guardId, societyId, 'GATE_MANIFEST_ACCEPTED', orderId, 'GroupOrder', data);
     if (socket_1.io) {
@@ -169,13 +194,14 @@ async function acceptGateManifest(orderId, guardId, societyId, data) {
     return { order };
 }
 async function getGatePickups(orderId, societyId) {
-    const pRes = await (0, supabase_1.query)(`SELECT dp.*, f.number as flat_number, u.username as user_username
+    const pRes = await (0, supabase_1.query)(`SELECT dp.*, f.number as flat_number, u.username as user_username, COALESCE(u.full_name, u.username) as resident_name
      FROM delivery_passes dp
      LEFT JOIN flats f ON f.id = dp.flat_id
      LEFT JOIN users u ON u.id = dp.resident_user_id
      WHERE dp.group_order_id = $1
      ORDER BY dp.created_at ASC`, [orderId]);
-    return { passes: pRes.rows.map(mapPass) };
+    const passes = pRes.rows.map(mapPass);
+    return { passes, pickups: passes };
 }
 async function getMyDeliveryPass(orderId, userId) {
     const pRes = await (0, supabase_1.query)(`SELECT dp.*, f.number as flat_number, u.username as user_username
@@ -220,14 +246,18 @@ async function verifyDeliveryQr(orderId, qrToken, guardId, societyId) {
     });
     return { pass: updatedPass, allDelivered };
 }
-async function requestOtpFallback(orderId, userId, societyId) {
+async function requestOtpFallback(orderId, flatIdOrUserId, societyId) {
     const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    await (0, supabase_1.query)(`UPDATE delivery_passes
+    const updRes = await (0, supabase_1.query)(`UPDATE delivery_passes
      SET otp_code = $1, otp_expires_at = $2
-     WHERE group_order_id = $3 AND resident_user_id = $4`, [otpCode, otpExpiresAt.toISOString(), orderId, userId]);
-    await (0, notification_service_1.sendNotification)(userId, 'Delivery Pickup OTP', `Your delivery OTP is ${otpCode}. It is valid for 10 minutes.`, 'DELIVERY_OTP', orderId);
-    return { message: 'OTP sent to resident' };
+     WHERE group_order_id = $3 AND (flat_id = $4 OR resident_user_id = $4)
+     RETURNING resident_user_id`, [otpCode, otpExpiresAt.toISOString(), orderId, flatIdOrUserId]);
+    const targetUserId = updRes.rows[0]?.resident_user_id;
+    if (targetUserId) {
+        await (0, notification_service_1.sendNotification)(targetUserId, 'Delivery Pickup OTP', `Your delivery OTP is ${otpCode}. It is valid for 10 minutes.`, 'DELIVERY_OTP', orderId);
+    }
+    return { message: 'OTP sent to resident', demoOtp: otpCode };
 }
 async function verifyOtpFallback(orderId, flatId, otp, guardId, societyId) {
     const pRes = await (0, supabase_1.query)(`SELECT * FROM delivery_passes WHERE group_order_id = $1 AND flat_id = $2`, [orderId, flatId]);
