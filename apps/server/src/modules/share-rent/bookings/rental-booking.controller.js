@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.previewBooking = previewBooking;
 exports.createBooking = createBooking;
 exports.respondToBooking = respondToBooking;
+exports.createBookingOrder = createBookingOrder;
 exports.payBooking = payBooking;
 exports.cancelBooking = cancelBooking;
 exports.listBookings = listBookings;
@@ -72,9 +73,13 @@ async function respondToBooking(req, res) {
     const booking = await bookingService.respondToBooking(req.params.id, req.user.userId, validated);
     res.json({ success: true, data: booking });
 }
+async function createBookingOrder(req, res) {
+    const order = await bookingService.createBookingPaymentOrder(req.params.id, req.user.userId);
+    res.json({ success: true, data: order });
+}
 async function payBooking(req, res) {
-    const validated = rental_booking_schema_1.payBookingSchema.parse(req.body);
-    const booking = await bookingService.payBooking(req.params.id, req.user.userId, validated);
+    const raw = req.body || {};
+    const booking = await bookingService.payBooking(req.params.id, req.user.userId, raw);
     res.json({ success: true, data: booking });
 }
 async function cancelBooking(req, res) {

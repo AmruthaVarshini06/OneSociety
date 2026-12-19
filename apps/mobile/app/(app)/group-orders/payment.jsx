@@ -16,6 +16,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { getMyCommitment, initiatePayment, confirmPayment } from '../../../src/services/commitments';
+import { openRazorpayCheckout } from '../../../src/utils/razorpayCheckout';
 import { formatLocaleDateTime, formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 
 function formatPaise(paise) {
@@ -55,6 +56,27 @@ export default function GroupOrderPaymentScreen() {
             setIsProcessing(true);
             setFeedback({ type: '', text: '' });
             const initResult = await initiatePayment(id);
+            const keyId = initResult.razorpayKeyId || initResult.keyId;
+            if (
+                Platform.OS === 'web' &&
+                keyId &&
+                !String(initResult.razorpayOrderId).startsWith('mock_') &&
+                keyId !== 'rzp_test_mock'
+            ) {
+                const rzpRes = await openRazorpayCheckout({
+                    keyId,
+                    orderId: initResult.razorpayOrderId,
+                    amountPaise: initResult.amountPaise || commitment?.totalAmountPaise || 0,
+                    currency: initResult.currency || 'INR',
+                    name: 'OneSociety Group Buying',
+                    description: order?.productName || 'Group Buy Commitment',
+                });
+                return confirmPayment(id, {
+                    razorpayOrderId: rzpRes.razorpayOrderId,
+                    razorpayPaymentId: rzpRes.razorpayPaymentId,
+                    signature: rzpRes.razorpaySignature,
+                });
+            }
             const mockPaymentId = `pay_mock_${Date.now()}`;
             const mockSignature = `MOCK_SIG_${initResult.razorpayOrderId}`;
             return confirmPayment(id, {

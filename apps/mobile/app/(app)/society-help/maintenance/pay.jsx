@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Modal, } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, Modal, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { getMaintenanceDues, payMaintenanceDue, } from '../../../../src/services/society-help';
+import {
+    getMaintenanceDues,
+    createMaintenanceRazorpayOrder,
+    verifyMaintenanceRazorpayPayment,
+    downloadDueReceiptPdf,
+} from '../../../../src/services/society-help';
+import { openRazorpayCheckout } from '../../../../src/utils/razorpayCheckout';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
@@ -30,16 +36,78 @@ export default function PayMaintenanceScreen() {
     const handlePayInApp = async (due) => {
         try {
             setPayingId(due._id);
-            const res = await payMaintenanceDue(due._id);
+            const orderRes = await createMaintenanceRazorpayOrder(due._id);
+            const order = orderRes.data;
+            let paymentPayload;
+            if (Platform.OS === 'web' && !order.sandbox && order.keyId && !String(order.orderId).startsWith('mock_')) {
+                const rzpRes = await openRazorpayCheckout({
+                    keyId: order.keyId,
+                    orderId: order.orderId,
+                    amountPaise: order.amountPaise || due.amountPaise,
+                    currency: order.currency || 'INR',
+                    name: 'OneSociety • Green Valley Apartments',
+                    description: `Maintenance Due (${due.billingMonth}) - Flat ${due.flatCode}`,
+                });
+                paymentPayload = {
+                    ...rzpRes,
+                    amountPaise: order.amountPaise || due.amountPaise,
+                };
+            } else {
+                paymentPayload = {
+                    razorpayOrderId: order.orderId,
+                    razorpayPaymentId: `pay_sandbox_${Date.now()}`,
+                    razorpaySignature: `MOCK_SIG_${Date.now()}`,
+                    amountPaise: order.amountPaise || due.amountPaise,
+                };
+            }
+            const res = await verifyMaintenanceRazorpayPayment(due._id, paymentPayload);
             const receipt = res.data.receiptNumber;
-            Alert.alert(t('Payment Successful! 🎉'), t('Maintenance fee of ₹{{amount}} for {{month}} paid successfully!\n\nReceipt #{{receipt}}', { amount: due.amountPaise / 100, month: due.billingMonth, receipt }));
+            setReceiptDue({
+                ...due,
+                status: 'PAID',
+                paidAmountPaise: paymentPayload.amountPaise,
+                paidAt: new Date().toISOString(),
+                paymentMode: res.data.paymentMode || 'RAZORPAY_SANDBOX',
+                receiptNumber: receipt,
+                razorpayPaymentId: paymentPayload.razorpayPaymentId,
+            });
+            if (Platform.OS !== 'web') {
+                Alert.alert(t('Payment Successful! 🎉'), `Maintenance fee of ₹${due.amountPaise / 100} for ${due.billingMonth} paid via Razorpay!\n\nReceipt #${receipt}`);
+            }
             loadDues();
         }
         catch (err) {
-            Alert.alert(t('Payment Failed'), err.response?.data?.error || t('Payment gateway error.'));
+            const msg = err.response?.data?.error || err.message || t('Payment gateway error.');
+            if (Platform.OS !== 'web') {
+                Alert.alert(t('Payment Failed'), msg);
+            } else {
+                window.alert(msg);
+            }
         }
         finally {
             setPayingId(null);
+        }
+    };
+
+    const handleDownloadReceipt = async (due) => {
+        try {
+            if (Platform.OS === 'web') {
+                const res = await downloadDueReceiptPdf(due._id);
+                const blob = new Blob([res.data], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `receipt-${due.flatCode}-${due.billingMonth}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                return;
+            }
+            setReceiptDue(due);
+        }
+        catch (err) {
+            Alert.alert(t('Download Error'), err.response?.data?.error || t('Failed to download receipt PDF.'));
         }
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -80,15 +148,21 @@ export default function PayMaintenanceScreen() {
                       {due.paidAt ? formatLocaleDate(due.paidAt) : t('Paid')} ({translateIfKnown(`paymentMode.${due.paymentMode}`, due.paymentMode)})
                     </Text>
                   </View>
-                  <TouchableOpacity style={styles.downloadReceiptBtn} onPress={() => setReceiptDue(due)}>
-                    <MaterialCommunityIcons name="receipt" size={16} color="#1E3A8A"/>
-                    <Text style={styles.downloadReceiptText}>{t('View Official Receipt')}</Text>
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    <TouchableOpacity style={[styles.downloadReceiptBtn, { flex: 1, marginTop: 0 }]} onPress={() => setReceiptDue(due)}>
+                      <MaterialCommunityIcons name="receipt" size={16} color="#1E3A8A"/>
+                      <Text style={styles.downloadReceiptText}>{t('View Receipt')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.downloadReceiptBtn, { flex: 1, marginTop: 0, backgroundColor: '#DCFCE7', borderColor: '#BBF7D0', borderWidth: 1 }]} onPress={() => handleDownloadReceipt(due)}>
+                      <MaterialCommunityIcons name="file-pdf-box" size={16} color="#15803D"/>
+                      <Text style={[styles.downloadReceiptText, { color: '#15803D' }]}>{t('Download PDF')}</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>) : (<TouchableOpacity style={styles.payBtn} onPress={() => handlePayInApp(due)} disabled={isPaying}>
                   {isPaying ? (<ActivityIndicator color="#FFFFFF"/>) : (<>
                       <MaterialCommunityIcons name="shield-check" size={18} color="#FFFFFF"/>
                       <Text style={styles.payBtnText}>
-                        {t('Pay ₹{{amount}} (UPI / Cards)', { amount: formatLocaleNumber(due.amountPaise / 100) })}
+                        {`${t('Pay')} ₹${formatLocaleNumber(due.amountPaise / 100)} (${t('Razorpay Sandbox')})`}
                       </Text>
                     </>)}
                 </TouchableOpacity>)}
@@ -131,9 +205,22 @@ export default function PayMaintenanceScreen() {
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>{t('Paid At:')}</Text>
                   <Text style={styles.receiptVal}>
-                    {receiptDue.paidAt ? formatLocaleDate(receiptDue.paidAt) : t('Paid')} ({translateIfKnown(`paymentMode.${receiptDue.paymentMode || 'IN_APP'}`, receiptDue.paymentMode || 'IN_APP')})
+                    {receiptDue.paidAt ? formatLocaleDate(receiptDue.paidAt) : t('Paid')} ({translateIfKnown(`paymentMode.${receiptDue.paymentMode || 'IN_APP'}`, receiptDue.paymentMode || 'Online (Razorpay)')})
                   </Text>
                 </View>
+                {receiptDue.razorpayPaymentId ? (
+                  <View style={styles.receiptRow}>
+                    <Text style={styles.receiptLabel}>{t('Payment ID')}</Text>
+                    <Text style={styles.receiptVal}>{receiptDue.razorpayPaymentId}</Text>
+                  </View>
+                ) : null}
+                <TouchableOpacity
+                  style={[styles.downloadReceiptBtn, { marginTop: 14, backgroundColor: '#15803D' }]}
+                  onPress={() => handleDownloadReceipt(receiptDue)}
+                >
+                  <MaterialCommunityIcons name="file-pdf-box" size={18} color="#FFFFFF"/>
+                  <Text style={[styles.downloadReceiptText, { color: '#FFFFFF' }]}>{t('Download Official PDF Receipt')}</Text>
+                </TouchableOpacity>
               </View>) : null}
           </View>
         </View>

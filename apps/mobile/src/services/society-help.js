@@ -34,6 +34,15 @@ export const getMaintenanceDues = (month) => apiClient.get('/api/v1/society-help
 export const payMaintenanceDue = (dueId, amountPaise) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/pay`, {
     amountPaise,
 });
+export const createMaintenanceRazorpayOrder = (dueId) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/create-order`);
+export const verifyMaintenanceRazorpayPayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/verify-payment`, data);
+export const downloadDueReceiptPdf = (dueId) => apiClient.get(`/api/v1/society-help/maintenance/dues/${dueId}/receipt`, {
+    responseType: 'blob',
+});
+export const downloadMonthlyStatementPdf = (month) => apiClient.get('/api/v1/society-help/maintenance/statement', {
+    params: month ? { month } : undefined,
+    responseType: 'blob',
+});
 export const recordOfflineMaintenancePayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/offline`, data);
 export const recordExpense = (data) => apiClient.post('/api/v1/society-help/maintenance/expenses', data);
 export const recordOtherIncome = (data) => apiClient.post('/api/v1/society-help/maintenance/incomes', data);

@@ -11,6 +11,10 @@ exports.getAccountsDashboardHandler = getAccountsDashboardHandler;
 exports.raiseExpenseQueryHandler = raiseExpenseQueryHandler;
 exports.replyExpenseQueryHandler = replyExpenseQueryHandler;
 exports.getQueriesForEntryHandler = getQueriesForEntryHandler;
+exports.createDueOrderHandler = createDueOrderHandler;
+exports.verifyDuePaymentHandler = verifyDuePaymentHandler;
+exports.downloadDueReceiptHandler = downloadDueReceiptHandler;
+exports.downloadMonthlyStatementHandler = downloadMonthlyStatementHandler;
 const supabase_1 = require("../../../config/supabase");
 const maintenance_service_1 = require("../services/maintenance.service");
 async function getPlanHandler(req, res) {
@@ -234,5 +238,57 @@ async function getQueriesForEntryHandler(req, res) {
     }
     catch (err) {
         res.status(500).json({ error: err.message || 'Failed to fetch queries.' });
+    }
+}
+
+async function createDueOrderHandler(req, res) {
+    try {
+        const user = req.user;
+        const { dueId } = req.params;
+        const order = await (0, maintenance_service_1.createMaintenanceRazorpayOrder)(dueId, user.userId, user.societyId);
+        res.json(order);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to create Razorpay order.' });
+    }
+}
+
+async function verifyDuePaymentHandler(req, res) {
+    try {
+        const user = req.user;
+        const { dueId } = req.params;
+        const result = await (0, maintenance_service_1.verifyMaintenanceRazorpayPayment)(dueId, user.userId, user.societyId, req.body || {});
+        res.json(result);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to verify payment.' });
+    }
+}
+
+async function downloadDueReceiptHandler(req, res) {
+    try {
+        const user = req.user;
+        const { dueId } = req.params;
+        const { filename, pdfBuffer } = await (0, maintenance_service_1.getDueReceiptPdf)(dueId, user.societyId, user);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.send(pdfBuffer);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to generate receipt PDF.' });
+    }
+}
+
+async function downloadMonthlyStatementHandler(req, res) {
+    try {
+        const user = req.user;
+        const { month } = req.query;
+        const { filename, pdfBuffer } = await (0, maintenance_service_1.getMonthlyStatementPdf)(user.societyId, month);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.send(pdfBuffer);
+    }
+    catch (err) {
+        res.status(500).json({ error: err.message || 'Failed to generate monthly statement PDF.' });
     }
 }

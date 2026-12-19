@@ -53,10 +53,12 @@ exports.confirmReturn = confirmReturn;
 exports.payOvertime = payOvertime;
 exports.renterConfirmReturn = renterConfirmReturn;
 exports.settleBooking = settleBooking;
+exports.createBookingPaymentOrder = createBookingPaymentOrder;
 const supabase_1 = require("../../../config/supabase");
 const escrowService = __importStar(require("../../../shared/escrow/escrow.service"));
 const auditService = __importStar(require("../../../shared/audit/audit.service"));
 const notification_service_1 = require("../../../shared/notifications/notification.service");
+const razorpay_adapter_1 = require("../../group-buying/payment/razorpay.adapter");
 const OWNER_RESPONSE_HOURS = 12;
 const MS_PER_HOUR = 60 * 60 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
@@ -247,11 +249,32 @@ async function respondToBooking(bookingId, ownerId, data) {
     auditService.log(ownerId, booking.society_id, `BOOKING_${data.action}D`, bookingId, 'RentalBooking');
     return updated;
 }
-async function payBooking(bookingId, renterId, _data) {
+async function createBookingPaymentOrder(bookingId, renterId) {
     const bRes = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1 AND renter_id = $2 AND status = 'ACCEPTED'`, [bookingId, renterId]);
     const booking = bRes.rows[0];
     if (!booking)
         throw new Error('Booking not found or not in ACCEPTED state');
+    const totalPaise = Number(booking.total_escrow_paise || 0);
+    const order = await (0, razorpay_adapter_1.createRazorpayOrder)(totalPaise, `rent-${booking.id.slice(0, 12)}`, 'INR');
+    return {
+        bookingId: booking.id,
+        amountPaise: totalPaise,
+        orderId: order.id,
+        currency: order.currency || 'INR',
+        keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_mock',
+        sandbox: !process.env.RAZORPAY_KEY_ID,
+    };
+}
+async function payBooking(bookingId, renterId, data) {
+    const bRes = await (0, supabase_1.query)(`SELECT * FROM rental_bookings WHERE id = $1 AND renter_id = $2 AND status = 'ACCEPTED'`, [bookingId, renterId]);
+    const booking = bRes.rows[0];
+    if (!booking)
+        throw new Error('Booking not found or not in ACCEPTED state');
+    if (data && data.razorpayOrderId && data.razorpayPaymentId && data.razorpaySignature) {
+        const valid = (0, razorpay_adapter_1.verifyRazorpaySignature)(data.razorpayOrderId, data.razorpayPaymentId, data.razorpaySignature);
+        if (!valid)
+            throw new Error('Invalid Razorpay payment signature');
+    }
     const escrowKey = `rental-booking-hold-${booking.id}`;
     const totalPaise = Number(booking.total_escrow_paise || 0);
     await escrowService.hold({

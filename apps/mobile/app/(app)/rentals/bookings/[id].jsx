@@ -7,8 +7,9 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
-import { getBookingById, respondToBooking, payForBooking, cancelBooking, uploadPickupPhotos, confirmHandover, requestExtension, respondExtension, payExtension, uploadReturnPhotos, confirmReturn, payOvertime, renterConfirmReturn, settleBooking, } from '../../../../src/services/rental-bookings';
+import { getBookingById, respondToBooking, createBookingPaymentOrder, payForBooking, cancelBooking, uploadPickupPhotos, confirmHandover, requestExtension, respondExtension, payExtension, uploadReturnPhotos, confirmReturn, payOvertime, renterConfirmReturn, settleBooking, } from '../../../../src/services/rental-bookings';
 import { getRatingsForBooking, submitRating, } from '../../../../src/services/rental-ratings';
+import { openRazorpayCheckout } from '../../../../src/utils/razorpayCheckout';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#E3F2FD', text: '#1565C0' },
     ACCEPTED: { bg: '#E8EAF6', text: '#283593' },
@@ -111,7 +112,29 @@ export default function BookingDetailScreen() {
         },
     });
     const payMutation = useMutation({
-        mutationFn: () => payForBooking(id),
+        mutationFn: async () => {
+            const order = await createBookingPaymentOrder(id);
+            if (
+                Platform.OS === 'web' &&
+                !order.sandbox &&
+                order.keyId &&
+                !String(order.orderId).startsWith('mock_')
+            ) {
+                const rzpRes = await openRazorpayCheckout({
+                    keyId: order.keyId,
+                    orderId: order.orderId,
+                    amountPaise: order.amountPaise,
+                    currency: order.currency || 'INR',
+                    name: 'OneSociety Share & Rent',
+                    description: `Escrow Hold for Booking`,
+                });
+                return payForBooking(id, {
+                    paymentId: rzpRes.razorpayPaymentId,
+                    ...rzpRes,
+                });
+            }
+            return payForBooking(id, { paymentId: `mock_payment_${Date.now()}` });
+        },
         onSuccess: () => {
             invalidate();
             showNotice('success', t('Payment Complete!'), t('Escrow hold confirmed. Your booking slot is locked. Coordinate with the owner for pickup.'));

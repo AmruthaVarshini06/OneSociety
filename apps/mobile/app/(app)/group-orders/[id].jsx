@@ -296,6 +296,15 @@ export default function GroupOrderDetailScreen() {
                             {t('{{pct}}% of minimum reached', { pct })}
                         </Text>
 
+                        {(order.savingsPerUnitPaise || 0) > 0 ? (
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#DCFCE7', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 }}>
+                                <MaterialCommunityIcons name="tag-heart-outline" size={16} color="#15803D" />
+                                <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#166534', flex: 1 }}>
+                                    {`${t('Per-Flat Savings:')} ${formatPaise(order.savingsPerUnitPaise)} / ${unitLabel} (${order.savingsPercent || 0}% ${t('off individual price')} ${formatPaise(order.individualPricePaise)})`}
+                                </Text>
+                            </View>
+                        ) : null}
+
                         {order.tiers && order.tiers.length > 0 ? (
                             <View style={styles.tierSection}>
                                 <Text style={styles.tierTitle}>{t('Price Tiers')}</Text>

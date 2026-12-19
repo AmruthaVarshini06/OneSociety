@@ -130,7 +130,7 @@ export default function GroupOrderCommitmentsScreen() {
         );
     }
 
-    const { counts, totalPaidPaise, totalPaidUnits } = summary;
+    const { counts, totalPaidPaise, totalPaidUnits, totalSocietySavingsPaise = 0 } = summary;
     const minReq = Math.max(1, Number(order.minimumQuantity || 1));
     const progressPct = Math.min(100, Math.round((Number(totalPaidUnits || 0) / minReq) * 100));
     const unitLabel = translateIfKnown(`unit.${order.unit}`, order.unit);
@@ -178,6 +178,10 @@ export default function GroupOrderCommitmentsScreen() {
                             <View style={styles.kpiTile}>
                                 <Text style={styles.kpiVal}>{formatPaise(totalPaidPaise)}</Text>
                                 <Text style={styles.kpiLbl}>{t('Escrow Collected')}</Text>
+                            </View>
+                            <View style={styles.kpiTile}>
+                                <Text style={[styles.kpiVal, { color: '#86EFAC' }]}>{formatPaise(totalSocietySavingsPaise)}</Text>
+                                <Text style={styles.kpiLbl}>{t('Society Savings')}</Text>
                             </View>
                         </View>
                     </View>
@@ -394,6 +398,14 @@ export default function GroupOrderCommitmentsScreen() {
                                                 {formatPaise(c.totalAmountPaise)}
                                             </Text>
                                         </View>
+                                        {(c.flatSavingsPaise || 0) > 0 ? (
+                                            <View style={styles.savingsRow}>
+                                                <MaterialCommunityIcons name="tag-heart-outline" size={14} color="#15803D" />
+                                                <Text style={styles.savingsText}>
+                                                    {`${t('Flat Saved')} ${formatPaise(c.flatSavingsPaise)} (${c.savingsPercent || 0}% ${t('vs individual')} ${formatPaise(c.individualUnitPaise)})`}
+                                                </Text>
+                                            </View>
+                                        ) : null}
                                     </View>
                                 );
                             })}
@@ -589,6 +601,16 @@ const styles = StyleSheet.create({
     },
     qtyPriceText: { fontSize: 12.5, color: '#475569', fontWeight: '600' },
     totalAmountText: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
+    savingsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: '#DCFCE7',
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
+    savingsText: { fontSize: 12, fontWeight: '700', color: '#15803D', flex: 1 },
     modalContent: {
         backgroundColor: '#FFFFFF',
         padding: 24,

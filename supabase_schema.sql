@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS group_orders (
     pricing_tiers JSONB DEFAULT '[]'::jsonb,
     selected_supplier_id UUID,
     selected_tier_price_paise BIGINT DEFAULT 0,
+    individual_price_paise BIGINT DEFAULT 0,
     total_demanded_quantity NUMERIC DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );

@@ -11,8 +11,12 @@ export async function respondToBooking(id, action, declineReason) {
     const res = await apiClient.post(`/api/v1/rentals/bookings/${id}/respond`, { action, declineReason });
     return res.data.data;
 }
-export async function payForBooking(id) {
-    const res = await apiClient.post(`/api/v1/rentals/bookings/${id}/pay`, { paymentId: 'mock_payment' });
+export async function createBookingPaymentOrder(id) {
+    const res = await apiClient.post(`/api/v1/rentals/bookings/${id}/create-order`);
+    return res.data.data;
+}
+export async function payForBooking(id, payload) {
+    const res = await apiClient.post(`/api/v1/rentals/bookings/${id}/pay`, payload || { paymentId: 'mock_payment' });
     return res.data.data;
 }
 export async function cancelBooking(id) {

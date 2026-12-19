@@ -54,6 +54,21 @@ function mapOrder(row) {
         minQuantity: Number(t.minQuantity ?? t.minQty ?? 0),
         pricePerUnit: Number(t.pricePerUnit ?? t.pricePaise ?? 0),
     }));
+    const bulkPricePaise = row.selected_tier_price_paise
+        ? Number(row.selected_tier_price_paise)
+        : (tiers[0]?.pricePerUnit || 0);
+    const storedIndividual = Number(row.individual_price_paise || 0);
+    const individualPricePaise =
+        storedIndividual > 0
+            ? storedIndividual
+            : (bulkPricePaise > 0 ? Math.round(bulkPricePaise * 1.25) : 0);
+    const savingsPerUnitPaise =
+        bulkPricePaise > 0 ? Math.max(0, individualPricePaise - bulkPricePaise) : 0;
+    const savingsPercent =
+        individualPricePaise > 0 && savingsPerUnitPaise > 0
+            ? Math.round((savingsPerUnitPaise / individualPricePaise) * 100)
+            : 0;
+
     return {
         id: row.id,
         _id: row.id,
@@ -71,6 +86,9 @@ function mapOrder(row) {
         totalDemandedQuantity: Number(row.total_demanded_quantity || 0),
         tiers,
         selectedTierPricePaise: row.selected_tier_price_paise ? Number(row.selected_tier_price_paise) : null,
+        individualPricePaise,
+        savingsPerUnitPaise,
+        savingsPercent,
         supplierId: row.selected_supplier_id,
         createdAt: new Date(row.created_at),
         updatedAt: new Date(row.created_at),
@@ -79,8 +97,8 @@ function mapOrder(row) {
 async function createGroupOrder(data, presidentId, societyId) {
     const res = await (0, supabase_1.query)(`INSERT INTO group_orders (
       society_id, title, category, description, unit_name,
-      status, demand_close_at, total_demanded_quantity
-    ) VALUES ($1, $2, $3, $4, $5, 'DEMAND_OPEN', $6, 0)
+      status, demand_close_at, total_demanded_quantity, individual_price_paise
+    ) VALUES ($1, $2, $3, $4, $5, 'DEMAND_OPEN', $6, 0, $7)
     RETURNING *`, [
         societyId,
         data.productName,
@@ -88,6 +106,7 @@ async function createGroupOrder(data, presidentId, societyId) {
         data.description || null,
         data.unit,
         new Date(data.demandCloseAt).toISOString(),
+        data.individualPricePaise ? Number(data.individualPricePaise) : 0,
     ]);
     const order = mapOrder(res.rows[0]);
     await (0, agenda_1.scheduleJob)('group-buy-demand-close', new Date(data.demandCloseAt), {
