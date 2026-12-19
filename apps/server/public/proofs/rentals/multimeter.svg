@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" width="400" height="260">
+  <rect width="400" height="260" rx="18" fill="#FEFCE8"/>
+  <rect x="145" y="65" width="110" height="160" rx="14" fill="#EAB308" stroke="#A16207" stroke-width="4"/>
+          <rect x="162" y="80" width="76" height="44" rx="6" fill="#D1FAE5" stroke="#065F46" stroke-width="2"/>
+          <text x="200" y="108" font-family="monospace" font-size="18" font-weight="bold" fill="#065F46" text-anchor="middle">230V</text>
+          <circle cx="200" cy="162" r="26" fill="#1E293B"/>
+          <line x1="200" y1="162" x2="215" y2="145" stroke="#F8FAFC" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="172" cy="204" r="7" fill="#DC2626"/>
+          <circle cx="228" cy="204" r="7" fill="#0F172A"/>
+  <text x="200" y="246" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#CA8A04" text-anchor="middle">TOOLS • TESTER</text>
+</svg>

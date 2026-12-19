@@ -6,14 +6,96 @@ exports.payMaintenanceInApp = payMaintenanceInApp;
 exports.recordOfflineMaintenancePayment = recordOfflineMaintenancePayment;
 exports.recordExpense = recordExpense;
 exports.recordOtherIncome = recordOtherIncome;
-exports.recordWatchmanSalaryPayment = recordWatchmanSalaryPayment;
-exports.getGuardSalaryRecords = getGuardSalaryRecords;
 exports.linkComplaintExpense = linkComplaintExpense;
 exports.getMaintenanceAccounts = getMaintenanceAccounts;
 exports.raiseExpenseQuery = raiseExpenseQuery;
 exports.replyExpenseQuery = replyExpenseQuery;
+exports.computeCategoryAnomalies = computeCategoryAnomalies;
+exports.createMaintenanceRazorpayOrder = createMaintenanceRazorpayOrder;
+exports.verifyMaintenanceRazorpayPayment = verifyMaintenanceRazorpayPayment;
+exports.getDueReceiptPdf = getDueReceiptPdf;
+exports.getMonthlyStatementPdf = getMonthlyStatementPdf;
+const fs = require("fs");
+const path = require("path");
 const supabase_1 = require("../../../config/supabase");
 const audit_service_1 = require("../../../shared/audit/audit.service");
+const razorpay_adapter_1 = require("../../group-buying/payment/razorpay.adapter");
+const maintenance_pdf_service_1 = require("./maintenance-pdf.service");
+
+function toYearMonth(d) {
+    const dt = new Date(d);
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function addMonths(ym, delta) {
+    const [y, m] = ym.split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function computeCategoryAnomalies(entries) {
+    const monthlyCategoryTotals = {};
+    for (const e of entries) {
+        if (e.entryType !== 'EXPENSE') continue;
+        const ym = toYearMonth(e.date);
+        const cat = String(e.category || 'Other');
+        if (!monthlyCategoryTotals[cat]) monthlyCategoryTotals[cat] = {};
+        monthlyCategoryTotals[cat][ym] = (monthlyCategoryTotals[cat][ym] || 0) + Number(e.amountPaise || 0);
+    }
+
+    const anomalies = [];
+    const enriched = entries.map((e) => {
+        if (e.entryType !== 'EXPENSE') {
+            return { ...e, isAnomaly: false, sixMonthAvgPaise: 0, percentAboveAvg: 0, anomalyReason: null };
+        }
+        const ym = toYearMonth(e.date);
+        const cat = String(e.category || 'Other');
+        const catMonths = monthlyCategoryTotals[cat] || {};
+        const priorTotals = [];
+        for (let i = 1; i <= 6; i++) {
+            const prevYm = addMonths(ym, -i);
+            if (catMonths[prevYm] && catMonths[prevYm] > 0) {
+                priorTotals.push(catMonths[prevYm]);
+            }
+        }
+        const sixMonthAvgPaise =
+            priorTotals.length > 0
+                ? Math.round(priorTotals.reduce((a, b) => a + b, 0) / priorTotals.length)
+                : 0;
+        const amt = Number(e.amountPaise || 0);
+        const isAnomaly = sixMonthAvgPaise > 0 && amt > sixMonthAvgPaise * 1.3;
+        const percentAboveAvg =
+            sixMonthAvgPaise > 0 ? Math.round(((amt - sixMonthAvgPaise) / sixMonthAvgPaise) * 100) : 0;
+        const anomalyReason = isAnomaly
+            ? `Exceeds 6-month category average by ${percentAboveAvg}%`
+            : null;
+        const out = {
+            ...e,
+            isAnomaly,
+            sixMonthAvgPaise,
+            percentAboveAvg,
+            anomalyReason,
+        };
+        if (isAnomaly) anomalies.push(out);
+        return out;
+    });
+
+    return { entries: enriched, anomalies };
+}
+
+async function autoGenerateMonthlyStatement(societyId, dateObj) {
+    try {
+        const ym = toYearMonth(dateObj || new Date());
+        const accounts = await getMaintenanceAccounts(societyId);
+        const socRes = await (0, supabase_1.query)('SELECT name FROM societies WHERE id = $1', [societyId]);
+        const societyName = socRes.rows[0]?.name || 'Green Valley Apartments';
+        const pdfBuf = await (0, maintenance_pdf_service_1.generateMonthlyStatementPdf)(accounts, ym, societyName);
+        const dir = path.join(process.cwd(), 'generated-statements');
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `${societyId}-${ym}.pdf`), pdfBuf);
+    } catch {
+    }
+}
 async function getOrCreateMaintenancePlan(societyId) {
     return {
         societyId,
@@ -188,6 +270,9 @@ async function recordExpense(societyId, presidentUserId, dto) {
         amountPaise: dto.amountPaise,
         category: dto.category,
     });
+    const accounts = await getMaintenanceAccounts(societyId);
+    const flaggedEntry = accounts.entries.find((item) => item.id === row.id);
+    autoGenerateMonthlyStatement(societyId, row.transaction_date);
     return {
         _id: row.id,
         id: row.id,
@@ -201,6 +286,10 @@ async function recordExpense(societyId, presidentUserId, dto) {
         description: row.description,
         proofPhotos: row.proof_photos,
         balanceAfterPaise: Number(row.balance_after_paise),
+        isAnomaly: flaggedEntry?.isAnomaly || false,
+        sixMonthAvgPaise: flaggedEntry?.sixMonthAvgPaise || 0,
+        percentAboveAvg: flaggedEntry?.percentAboveAvg || 0,
+        anomalyReason: flaggedEntry?.anomalyReason || null,
     };
 }
 async function recordOtherIncome(societyId, presidentUserId, dto) {
@@ -234,34 +323,6 @@ async function recordOtherIncome(societyId, presidentUserId, dto) {
         payeeOrPayer: row.payee_or_payer,
         balanceAfterPaise: Number(row.balance_after_paise),
     };
-}
-async function recordWatchmanSalaryPayment(societyId, presidentUserId, guardUserId, dto) {
-    const guardRes = await (0, supabase_1.query)('SELECT username, full_name FROM users WHERE id = $1', [guardUserId]);
-    const guard = guardRes.rows[0];
-    const guardName = guard?.full_name || guard?.username || 'Security Guard';
-    return recordExpense(societyId, presidentUserId, {
-        category: 'Security staff salary',
-        amountPaise: dto.amountPaise,
-        payee: `${guardName} (Watchman Salary)`,
-        paymentMode: 'BANK_TRANSFER',
-        description: `Watchman salary for ${dto.month} (Ref: ${dto.reference})`,
-        proofPhotos: [dto.proofPhoto],
-    });
-}
-async function getGuardSalaryRecords(societyId, guardUserId) {
-    const res = await (0, supabase_1.query)(`SELECT * FROM maintenance_ledgers 
-     WHERE society_id = $1 AND category = 'Security staff salary'
-     ORDER BY transaction_date DESC`, [societyId]);
-    return res.rows.map(r => ({
-        _id: r.id,
-        id: r.id,
-        entryNumber: r.entry_number,
-        date: r.transaction_date,
-        amountPaise: Number(r.amount_paise),
-        payeeOrPayer: r.payee_or_payer,
-        description: r.description,
-        proofPhotos: r.proof_photos,
-    }));
 }
 async function linkComplaintExpense(societyId, presidentUserId, clusterId) {
     const clusterRes = await (0, supabase_1.query)('SELECT * FROM issue_clusters WHERE id = $1 AND society_id = $2', [clusterId, societyId]);
@@ -332,6 +393,12 @@ async function getMaintenanceAccounts(societyId) {
     const totalDuePaise = allDuesRes.rows.reduce((sum, d) => sum + Number(d.amount_paise), 0);
     const totalPaidDuesPaise = allDuesRes.rows.reduce((sum, d) => sum + (d.status === 'PAID' ? Number(d.amount_paise) : Number(d.paid_amount_paise || 0)), 0);
     const collectionRatePercent = totalDuePaise > 0 ? Math.round((totalPaidDuesPaise / totalDuePaise) * 100) : 100;
+    const anomalyResult = computeCategoryAnomalies(entries);
+    const enrichedEntries = anomalyResult.entries;
+    const availableStatementMonths = Array.from(
+        new Set(enrichedEntries.map((e) => toYearMonth(e.date)))
+    ).sort((a, b) => (a < b ? 1 : -1));
+
     return {
         currentBalancePaise,
         openingBalancePaise: plan.openingBalancePaise,
@@ -356,22 +423,108 @@ async function getMaintenanceAccounts(societyId) {
             monthsBalanceRemaining,
             collectionRatePercent,
         },
-        entries: entries.slice(0, 50),
+        anomalyCount: anomalyResult.anomalies.length,
+        anomalies: anomalyResult.anomalies,
+        availableStatementMonths,
+        entries: enrichedEntries.slice(0, 80),
     };
 }
 async function raiseExpenseQuery(societyId, residentUserId, dto) {
     const res = await (0, supabase_1.query)(`INSERT INTO expense_queries (
-      society_id, resident_id, ledger_entry_id, query_text, status
-    ) VALUES ($1, $2, $3, $4, 'OPEN')
-    RETURNING *`, [societyId, residentUserId, dto.ledgerEntryId, dto.question.trim()]);
+      society_id, resident_user_id, resident_flat_code, ledger_entry_id, question
+    ) VALUES ($1, $2, $3, $4, $5)
+    RETURNING *`, [societyId, residentUserId, dto.flatCode || 'A-102', dto.ledgerEntryId, dto.question.trim()]);
     return res.rows[0];
 }
-async function replyExpenseQuery(queryId, presidentUserId, reply) {
-    const res = await (0, supabase_1.query)(`UPDATE expense_queries
-     SET response_text = $1, status = 'ANSWERED', responded_at = NOW()
+async function replyExpenseQuery(queryId, presidentUserId, reply, societyId) {
+    const res = societyId
+        ? await (0, supabase_1.query)(`UPDATE expense_queries
+     SET president_reply = $1, replied_at = NOW()
+     WHERE id = $2 AND society_id = $3
+     RETURNING *`, [reply.trim(), queryId, societyId])
+        : await (0, supabase_1.query)(`UPDATE expense_queries
+     SET president_reply = $1, replied_at = NOW()
      WHERE id = $2
      RETURNING *`, [reply.trim(), queryId]);
     if (res.rows.length === 0)
         throw new Error('Query not found');
     return res.rows[0];
+}
+
+async function createMaintenanceRazorpayOrder(dueId, residentUserId, societyId) {
+    const dueRes = await (0, supabase_1.query)('SELECT * FROM maintenance_dues WHERE id = $1 AND society_id = $2', [dueId, societyId]);
+    if (dueRes.rows.length === 0)
+        throw new Error('Maintenance due record not found');
+    const due = dueRes.rows[0];
+    if (due.status === 'PAID')
+        throw new Error('This maintenance due has already been paid.');
+    const amountPaise = Number(due.amount_paise);
+    const order = await (0, razorpay_adapter_1.createRazorpayOrder)(amountPaise, `maint-${dueId.slice(0, 12)}`, 'INR');
+    return {
+        dueId,
+        amountPaise,
+        orderId: order.id,
+        currency: order.currency || 'INR',
+        keyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_sandbox',
+        sandbox: !process.env.RAZORPAY_KEY_ID,
+    };
+}
+
+async function verifyMaintenanceRazorpayPayment(dueId, residentUserId, societyId, dto) {
+    const ok = (0, razorpay_adapter_1.verifyRazorpaySignature)(dto.razorpayOrderId, dto.razorpayPaymentId, dto.razorpaySignature);
+    if (!ok) {
+        throw new Error('Invalid Razorpay sandbox payment signature.');
+    }
+    const result = await payMaintenanceInApp(dueId, residentUserId, societyId, dto.amountPaise);
+    autoGenerateMonthlyStatement(societyId, new Date());
+    return {
+        ...result,
+        paymentMode: 'RAZORPAY_SANDBOX',
+        razorpayPaymentId: dto.razorpayPaymentId,
+    };
+}
+
+async function getDueReceiptPdf(dueId, societyId, user) {
+    const dueRes = await (0, supabase_1.query)(
+        `SELECT md.*, u.full_name as resident_full_name, u.username as resident_username
+         FROM maintenance_dues md
+         LEFT JOIN users u ON u.id = md.resident_user_id
+         WHERE md.id = $1 AND md.society_id = $2`,
+        [dueId, societyId]
+    );
+    if (dueRes.rows.length === 0)
+        throw new Error('Maintenance due record not found');
+    const d = dueRes.rows[0];
+    if (d.status !== 'PAID')
+        throw new Error('Receipt is only available for paid maintenance dues.');
+    const socRes = await (0, supabase_1.query)('SELECT name FROM societies WHERE id = $1', [societyId]);
+    const societyName = socRes.rows[0]?.name || 'Green Valley Apartments';
+    const residentName = d.resident_full_name || d.resident_username || user?.fullName || user?.username || `Flat ${d.flat_code} Resident`;
+    const pdfBuffer = await (0, maintenance_pdf_service_1.generateDueReceiptPdf)({
+        receiptNumber: d.receipt_number || `REC-${d.billing_month.replace('-', '')}-${d.flat_code}`,
+        residentName,
+        flatCode: d.flat_code,
+        billingMonth: d.billing_month,
+        amountPaise: Number(d.amount_paise),
+        paidAmountPaise: Number(d.paid_amount_paise || d.amount_paise),
+        paymentMode: d.payment_mode || 'RAZORPAY_SANDBOX',
+        status: d.status,
+        paidAt: d.paid_at,
+    }, societyName);
+    return {
+        filename: `receipt-${d.flat_code}-${d.billing_month}.pdf`,
+        pdfBuffer,
+    };
+}
+
+async function getMonthlyStatementPdf(societyId, month) {
+    const accounts = await getMaintenanceAccounts(societyId);
+    const socRes = await (0, supabase_1.query)('SELECT name FROM societies WHERE id = $1', [societyId]);
+    const societyName = socRes.rows[0]?.name || 'Green Valley Apartments';
+    const targetMonth = month || accounts.availableStatementMonths?.[0] || toYearMonth(new Date());
+    const pdfBuffer = await (0, maintenance_pdf_service_1.generateMonthlyStatementPdf)(accounts, targetMonth, societyName);
+    return {
+        filename: `maintenance-statement-${targetMonth}.pdf`,
+        pdfBuffer,
+    };
 }

@@ -6,13 +6,15 @@ exports.payDueInAppHandler = payDueInAppHandler;
 exports.recordOfflineDuePaymentHandler = recordOfflineDuePaymentHandler;
 exports.recordExpenseHandler = recordExpenseHandler;
 exports.recordOtherIncomeHandler = recordOtherIncomeHandler;
-exports.recordWatchmanSalaryHandler = recordWatchmanSalaryHandler;
-exports.getGuardSalaryRecordsHandler = getGuardSalaryRecordsHandler;
 exports.linkComplaintExpenseHandler = linkComplaintExpenseHandler;
 exports.getAccountsDashboardHandler = getAccountsDashboardHandler;
 exports.raiseExpenseQueryHandler = raiseExpenseQueryHandler;
 exports.replyExpenseQueryHandler = replyExpenseQueryHandler;
 exports.getQueriesForEntryHandler = getQueriesForEntryHandler;
+exports.createDueOrderHandler = createDueOrderHandler;
+exports.verifyDuePaymentHandler = verifyDuePaymentHandler;
+exports.downloadDueReceiptHandler = downloadDueReceiptHandler;
+exports.downloadMonthlyStatementHandler = downloadMonthlyStatementHandler;
 const supabase_1 = require("../../../config/supabase");
 const maintenance_service_1 = require("../services/maintenance.service");
 async function getPlanHandler(req, res) {
@@ -44,7 +46,7 @@ async function payDueInAppHandler(req, res) {
         const user = req.user;
         const { dueId } = req.params;
         const { amountPaise } = req.body;
-        const dueRecordRes = await (0, supabase_1.query)('SELECT amount_paise FROM maintenance_dues WHERE id = $1', [dueId]);
+        const dueRecordRes = await (0, supabase_1.query)('SELECT amount_paise FROM maintenance_dues WHERE id = $1 AND society_id = $2', [dueId, user.societyId]);
         if (dueRecordRes.rows.length === 0) {
             res.status(404).json({ error: 'Due not found.' });
             return;
@@ -65,7 +67,7 @@ async function recordOfflineDuePaymentHandler(req, res) {
         }
         const { dueId } = req.params;
         const { amountPaise, paymentMode, receiptNumber } = req.body;
-        const dueRecordRes = await (0, supabase_1.query)('SELECT amount_paise FROM maintenance_dues WHERE id = $1', [dueId]);
+        const dueRecordRes = await (0, supabase_1.query)('SELECT amount_paise FROM maintenance_dues WHERE id = $1 AND society_id = $2', [dueId, user.societyId]);
         if (dueRecordRes.rows.length === 0) {
             res.status(404).json({ error: 'Due not found.' });
             return;
@@ -135,40 +137,6 @@ async function recordOtherIncomeHandler(req, res) {
         res.status(400).json({ error: err.message || 'Failed to record income.' });
     }
 }
-async function recordWatchmanSalaryHandler(req, res) {
-    try {
-        const user = req.user;
-        if (user.role !== 'president') {
-            res.status(403).json({ error: 'Only the president can disburse security salaries.' });
-            return;
-        }
-        const { guardUserId, month, amountPaise, reference, proofPhoto } = req.body;
-        if (!guardUserId || !month || !amountPaise) {
-            res.status(400).json({ error: 'guardUserId, month, and amountPaise are required.' });
-            return;
-        }
-        const entry = await (0, maintenance_service_1.recordWatchmanSalaryPayment)(user.societyId, user.userId, guardUserId, {
-            month,
-            amountPaise: Number(amountPaise),
-            reference: reference || 'NEFT-SALARY',
-            proofPhoto: proofPhoto || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400',
-        });
-        res.status(201).json(entry);
-    }
-    catch (err) {
-        res.status(400).json({ error: err.message || 'Failed to record watchman salary.' });
-    }
-}
-async function getGuardSalaryRecordsHandler(req, res) {
-    try {
-        const user = req.user;
-        const records = await (0, maintenance_service_1.getGuardSalaryRecords)(user.societyId, user.userId);
-        res.json(records);
-    }
-    catch (err) {
-        res.status(500).json({ error: err.message || 'Failed to fetch guard salary records.' });
-    }
-}
 async function linkComplaintExpenseHandler(req, res) {
     try {
         const user = req.user;
@@ -207,11 +175,11 @@ async function raiseExpenseQueryHandler(req, res) {
             res.status(400).json({ error: 'question text is required.' });
             return;
         }
-        const uRes = await (0, supabase_1.query)(`SELECT f.flat_number, b.name as block_name 
+        const uRes = await (0, supabase_1.query)(`SELECT COALESCE(f.flat_number, f.number) AS flat_number, b.name as block_name 
        FROM users u
        LEFT JOIN flats f ON u.flat_id = f.id
        LEFT JOIN blocks b ON f.block_id = b.id
-       WHERE u.id = $1`, [user.userId]);
+       WHERE u.id = $1 AND u.society_id = $2`, [user.userId, user.societyId]);
         const dbUser = uRes.rows[0];
         const flatCode = dbUser?.flat_number ? `${dbUser.block_name}-${dbUser.flat_number}` : 'Resident';
         const q = await (0, maintenance_service_1.raiseExpenseQuery)(user.societyId, user.userId, {
@@ -238,7 +206,7 @@ async function replyExpenseQueryHandler(req, res) {
             res.status(400).json({ error: 'answer text is required.' });
             return;
         }
-        const q = await (0, maintenance_service_1.replyExpenseQuery)(queryId, user.userId, answer);
+        const q = await (0, maintenance_service_1.replyExpenseQuery)(queryId, user.userId, answer, user.societyId);
         res.json(q);
     }
     catch (err) {
@@ -248,25 +216,80 @@ async function replyExpenseQueryHandler(req, res) {
 async function getQueriesForEntryHandler(req, res) {
     try {
         const { ledgerEntryId } = req.params;
-        const qRes = await (0, supabase_1.query)(`SELECT eq.*, u.full_name as resident_name 
+        const user = req.user;
+        const qRes = await (0, supabase_1.query)(`SELECT eq.*, u.full_name as resident_name, u.username as resident_username
        FROM expense_queries eq
-       LEFT JOIN users u ON eq.resident_id = u.id
-       WHERE eq.ledger_entry_id = $1 
-       ORDER BY eq.created_at ASC`, [ledgerEntryId]);
+       LEFT JOIN users u ON eq.resident_user_id = u.id
+       WHERE eq.ledger_entry_id = $1 AND eq.society_id = $2
+       ORDER BY eq.created_at ASC`, [ledgerEntryId, user.societyId]);
         res.json(qRes.rows.map(r => ({
             _id: r.id,
             id: r.id,
             ledgerEntryId: r.ledger_entry_id,
-            residentUserId: r.resident_id,
-            residentName: r.resident_name,
-            question: r.query_text,
-            presidentReply: r.response_text,
-            status: r.status,
+            residentUserId: r.resident_user_id,
+            residentFlatCode: r.resident_flat_code,
+            residentName: r.resident_name || r.resident_username,
+            question: r.question,
+            answer: r.president_reply,
+            presidentReply: r.president_reply,
+            status: r.president_reply ? 'ANSWERED' : 'OPEN',
             createdAt: r.created_at,
-            repliedAt: r.responded_at,
+            repliedAt: r.replied_at,
         })));
     }
     catch (err) {
         res.status(500).json({ error: err.message || 'Failed to fetch queries.' });
+    }
+}
+
+async function createDueOrderHandler(req, res) {
+    try {
+        const user = req.user;
+        const { dueId } = req.params;
+        const order = await (0, maintenance_service_1.createMaintenanceRazorpayOrder)(dueId, user.userId, user.societyId);
+        res.json(order);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to create Razorpay order.' });
+    }
+}
+
+async function verifyDuePaymentHandler(req, res) {
+    try {
+        const user = req.user;
+        const { dueId } = req.params;
+        const result = await (0, maintenance_service_1.verifyMaintenanceRazorpayPayment)(dueId, user.userId, user.societyId, req.body || {});
+        res.json(result);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to verify payment.' });
+    }
+}
+
+async function downloadDueReceiptHandler(req, res) {
+    try {
+        const user = req.user;
+        const { dueId } = req.params;
+        const { filename, pdfBuffer } = await (0, maintenance_service_1.getDueReceiptPdf)(dueId, user.societyId, user);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.send(pdfBuffer);
+    }
+    catch (err) {
+        res.status(400).json({ error: err.message || 'Failed to generate receipt PDF.' });
+    }
+}
+
+async function downloadMonthlyStatementHandler(req, res) {
+    try {
+        const user = req.user;
+        const { month } = req.query;
+        const { filename, pdfBuffer } = await (0, maintenance_service_1.getMonthlyStatementPdf)(user.societyId, month);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.send(pdfBuffer);
+    }
+    catch (err) {
+        res.status(500).json({ error: err.message || 'Failed to generate monthly statement PDF.' });
     }
 }

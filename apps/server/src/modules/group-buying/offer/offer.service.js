@@ -71,7 +71,7 @@ async function submitOffer(orderId, societyId, userId, data) {
         tiersCount: data.tiers.length,
     });
     const productName = order.product_name || order.title || 'Product';
-    await (0, notification_service_1.sendSocietyNotification)(societyId, `New Offer: ${productName}`, `A supplier submitted an offer. Delivery in ${data.deliveryDays} day(s).`, 'offer.submitted');
+    await (0, notification_service_1.sendSocietyNotification)(societyId, `New Offer: ${productName}`, `A supplier submitted an offer. Delivery in ${data.deliveryDays} day(s).`, 'offer.submitted', orderId, null, { roles: ['president'] });
     return offer;
 }
 async function listOffers(orderId, societyId) {
@@ -108,19 +108,25 @@ async function selectOffer(orderId, offerId, societyId, presidentId, data) {
     if (winningOffer.status !== 'PENDING') {
         throw httpError(409, `Offer is already ${winningOffer.status}`);
     }
+    const tiersJson = typeof winningOffer.tiers === 'string'
+        ? winningOffer.tiers
+        : JSON.stringify(winningOffer.tiers || []);
     await (0, supabase_1.query)(`UPDATE group_orders
-     SET status = 'SUPPLIER_SELECTED', selected_supplier_id = $1, pricing_tiers = $2
-     WHERE id = $3`, [winningOffer.supplier_id, winningOffer.tiers, orderId]);
+     SET status = 'SUPPLIER_SELECTED', selected_supplier_id = $1, pricing_tiers = $2::jsonb
+     WHERE id = $3`, [winningOffer.supplier_id, tiersJson, orderId]);
     await (0, supabase_1.query)(`UPDATE supplier_offers SET status = 'ACCEPTED' WHERE id = $1`, [offerId]);
     await (0, supabase_1.query)(`UPDATE supplier_offers SET status = 'REJECTED' WHERE group_order_id = $1 AND id != $2`, [orderId, offerId]);
     (0, audit_service_1.log)(presidentId, societyId, 'offer.select', offerId, 'SupplierOffer', {
         orderId,
         supplierId: winningOffer.supplier_id.toString(),
     });
-    const suppRes = await (0, supabase_1.query)('SELECT business_name FROM suppliers WHERE id = $1', [winningOffer.supplier_id]);
+    const suppRes = await (0, supabase_1.query)('SELECT business_name, user_id FROM suppliers WHERE id = $1', [winningOffer.supplier_id]);
     const supplierDoc = suppRes.rows[0];
     const productName = order.product_name || order.title || 'Product';
-    await (0, notification_service_1.sendSocietyNotification)(societyId, `Supplier Selected: ${productName}`, `${supplierDoc?.business_name ?? 'A supplier'} was chosen. Delivery in ${winningOffer.delivery_days} day(s). Payment window opening soon.`, 'offer.selected');
+    await (0, notification_service_1.sendSocietyNotification)(societyId, `Supplier Selected: ${productName}`, `${supplierDoc?.business_name ?? 'A supplier'} was chosen. Delivery in ${winningOffer.delivery_days} day(s). Payment window opening soon.`, 'offer.selected', orderId, null, { roles: ['resident', 'president'] });
+    if (supplierDoc?.user_id) {
+        await (0, notification_service_1.sendNotification)(supplierDoc.user_id, `Offer Accepted: ${productName}`, `Your offer for ${productName} was selected by the Society President.`, 'offer.selected', orderId);
+    }
     socket_1.io?.to(`society:${societyId}`).emit('grouporder:status_changed', {
         groupOrderId: orderId,
         newStatus: 'SUPPLIER_SELECTED',

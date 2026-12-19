@@ -6,8 +6,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listIssues, supplierRespondIssue } from '../../../src/services/disputes';
+import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 function formatPaise(paise) {
-    return `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 export default function SupplierIssuesScreen() {
     const { t } = useTranslation();
@@ -79,12 +80,12 @@ export default function SupplierIssuesScreen() {
                             : '#FFF9C4',
                     height: 28,
                 }} textStyle={{ fontSize: 11, fontWeight: 'bold' }}>
-                      {iss.status}
+                      {translateIfKnown(`groupOrders.status.${iss.status}`, iss.status)}
                     </Chip>
                   </View>
 
                   <Text style={[styles.subtext, { marginTop: 4 }]}>
-                    {t('Type:')} <Text style={{ fontWeight: 'bold' }}>{iss.issueType.replace('_', ' ')}</Text>
+                    {t('Type:')} <Text style={{ fontWeight: 'bold' }}>{translateIfKnown(`groupOrders.issueType.${iss.issueType}`, iss.issueType.replace('_', ' '))}</Text>
                   </Text>
                   <Text style={styles.subtext}>
                     {t('Quantity: {{qty}} | Potential Refund: {{amount}}', { qty: iss.item.quantity, amount: formatPaise(iss.refundAmountPaise) })}
@@ -151,7 +152,7 @@ export default function SupplierIssuesScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F5F5F5' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     scroll: { padding: 16 },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
     headerTitle: { fontWeight: 'bold', marginBottom: 12, color: '#333333' },

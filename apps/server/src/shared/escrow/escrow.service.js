@@ -31,6 +31,7 @@ async function createEntry(type, params) {
     const res = await (0, supabase_1.query)(`INSERT INTO escrow_entries (
       type, owner_id, society_id, amount_paise, purpose, reference_id, idempotency_key, status
     ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'CONFIRMED')
+    ON CONFLICT (idempotency_key) DO NOTHING
     RETURNING *`, [
         type,
         ownerId ? ownerId.toString() : null,
@@ -40,7 +41,11 @@ async function createEntry(type, params) {
         referenceId ? referenceId.toString() : null,
         idempotencyKey,
     ]);
-    const row = res.rows[0];
+    let row = res.rows[0];
+    if (!row) {
+        const retry = await (0, supabase_1.query)('SELECT * FROM escrow_entries WHERE idempotency_key = $1', [idempotencyKey]);
+        row = retry.rows[0];
+    }
     return {
         id: row.id,
         _id: row.id,

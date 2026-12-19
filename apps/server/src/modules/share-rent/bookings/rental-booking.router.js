@@ -44,6 +44,7 @@ router.post('/preview', ...residentOnly, bookingController.previewBooking);
 router.get('/', ...auth, bookingController.listBookings);
 router.get('/:id', ...auth, bookingController.getBookingById);
 router.post('/', ...residentOnly, bookingController.createBooking);
+router.post('/:id/create-order', ...residentOnly, bookingController.createBookingOrder);
 router.post('/:id/pay', ...residentOnly, bookingController.payBooking);
 router.post('/:id/cancel', ...residentOnly, bookingController.cancelBooking);
 router.post('/:id/pickup-photos', ...residentOnly, bookingController.uploadPickupPhotos);

@@ -7,6 +7,7 @@ import { getVisits, confirmVisitByProvider } from '../../../../src/services/serv
 import { getProviderRequests } from '../../../../src/services/service-hub-requests';
 import { getProviderEarnings } from '../../../../src/services/service-hub-payments';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate } from '../../../../src/i18n';
 export default function ProviderPortalHomeScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -41,8 +42,8 @@ export default function ProviderPortalHomeScreen() {
             Alert.alert(t('Visit Confirmed'), t('You marked this visit as done. The resident has been notified to confirm.'));
         },
     });
-    const pendingRequestsCount = requests.filter((r) => r.status === 'REQUESTED').length;
-    const todayDateStr = new Date().toLocaleDateString(undefined, {
+    const pendingRequestsCount = requests.filter((r) => ['PENDING', 'REQUESTED'].includes(r.status)).length;
+    const todayDateStr = formatLocaleDate(new Date(), {
         weekday: 'long',
         month: 'short',
         day: 'numeric',
@@ -76,6 +77,24 @@ export default function ProviderPortalHomeScreen() {
           </Card.Content>
         </Card>
       </View>
+
+      {pendingRequestsCount > 0 && (
+        <Card style={{ borderRadius: 12, backgroundColor: '#FFF8E1', borderWidth: 1, borderColor: '#F59E0B' }} mode="contained" onPress={() => router.push('/(app)/services/provider-portal/inbox')}>
+          <Card.Content style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Text variant="titleSmall" style={{ color: '#B45309', fontWeight: '700' }}>
+                {t('New Service Request Notification')}
+              </Text>
+              <Text variant="bodySmall" style={{ color: '#92400E', marginTop: 2 }}>
+                {t('You have {{count}} pending request(s). Tap to Accept, Decline, or Chat.', { count: pendingRequestsCount })}
+              </Text>
+            </View>
+            <Button mode="contained" buttonColor="#D97706" compact onPress={() => router.push('/(app)/services/provider-portal/inbox')}>
+              {t('View')}
+            </Button>
+          </Card.Content>
+        </Card>
+      )}
 
       
       <Card style={styles.card} mode="elevated">
@@ -139,7 +158,7 @@ export default function ProviderPortalHomeScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, gap: 12 },
     header: { marginBottom: 4 },
     title: { fontWeight: '700', color: '#1A237E' },

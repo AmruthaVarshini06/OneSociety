@@ -6,16 +6,18 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getClusterDetails, reopenIssue, confirmIssueFixed } from '../../../src/services/complaints';
 import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleDateTime, formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 
-function safeDateStr(val, withTime = false) {
+function safeDateStr(val, withTime = false, t) {
     if (!val)
-        return 'Recently';
+        return t ? t('Recently') : 'Recently';
     const d = new Date(val);
     if (isNaN(d.getTime()))
-        return 'Recently';
+        return t ? t('Recently') : 'Recently';
     return withTime
-        ? d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-        : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        ? formatLocaleDateTime(d, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : formatLocaleDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export default function IssueDetailsScreen() {
@@ -46,7 +48,7 @@ export default function IssueDetailsScreen() {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [id]);
+    }, [id, t]);
 
     useEffect(() => {
         fetchDetails();
@@ -165,12 +167,16 @@ export default function IssueDetailsScreen() {
                 </View>
               </View>
 
-              <Text style={styles.title}>{issue.title}</Text>
+              <TranslatedText style={styles.title}>{issue.title}</TranslatedText>
 
               <View style={styles.locationRow}>
                 <MaterialCommunityIcons name="map-marker-outline" size={16} color="#64748B"/>
                 <Text style={styles.location}>
-                  {issue.location?.specificArea || t('Common Area')}
+                  {issue.location?.specificArea ? (
+                    <TranslatedText style={styles.location}>{issue.location.specificArea}</TranslatedText>
+                  ) : (
+                    t('Common Area')
+                  )}
                   {issue.location?.block ? ` • ${t('Block {{block}}', { block: issue.location.block })}` : ''}
                   {issue.location?.floor ? ` • ${t('Floor {{floor}}', { floor: issue.location.floor })}` : ''}
                 </Text>
@@ -192,7 +198,7 @@ export default function IssueDetailsScreen() {
                 </View>
                 <View style={styles.metaPill}>
                   <MaterialCommunityIcons name="clock-outline" size={15} color="#475569"/>
-                  <Text style={styles.metaPillText}>{t('Reported')} {safeDateStr(firstDate)}</Text>
+                  <Text style={styles.metaPillText}>{t('Reported')} {safeDateStr(firstDate, false, t)}</Text>
                 </View>
               </View>
 
@@ -201,7 +207,7 @@ export default function IssueDetailsScreen() {
                   <MaterialCommunityIcons name="robot-outline" size={16} color="#4338CA"/>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.reasonLabel}>{t('AI Priority Engine')}</Text>
-                    <Text style={styles.reasonContent}>{issue.priorityReason}</Text>
+                    <TranslatedText style={styles.reasonContent}>{issue.priorityReason}</TranslatedText>
                   </View>
                 </View>
               ) : null}
@@ -237,10 +243,10 @@ export default function IssueDetailsScreen() {
                 {issue.complaintIds.map((c, idx) => (
                   <View key={c._id || idx} style={styles.reportItem}>
                     <View style={styles.reportTop}>
-                      <Text style={styles.reportFlat}>{t('Flat')} {c.flatCode || 'Resident'}</Text>
-                      <Text style={styles.reportDate}>{safeDateStr(c.createdAt, true)}</Text>
+                      <Text style={styles.reportFlat}>{t('Flat')} {c.flatCode || t('Resident')}</Text>
+                      <Text style={styles.reportDate}>{safeDateStr(c.createdAt, true, t)}</Text>
                     </View>
-                    <Text style={styles.reportDesc}>{c.description}</Text>
+                    <TranslatedText style={styles.reportDesc}>{c.description}</TranslatedText>
                   </View>
                 ))}
               </Card.Content>
@@ -283,13 +289,13 @@ export default function IssueDetailsScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.vendorName}>{v.vendorName}</Text>
                       <Text style={styles.vendorTrade}>
-                        {v.trade} • {v.vendorType === 'SERVICE_HUB' ? t('ServiceHub Pro') : t('Local Vendor')}
+                        {translateIfKnown(`vendor.trade.${v.trade}`, v.trade)} • {v.vendorType === 'SERVICE_HUB' ? t('ServiceHub Pro') : t('Local Vendor')}
                       </Text>
                       {isPresident && v.vendorPhone ? (
                         <Text style={styles.vendorPhone}>{v.vendorPhone}</Text>
                       ) : null}
                       {v.visitDate ? (
-                        <Text style={styles.vendorVisit}>{t('Visit')}: {safeDateStr(v.visitDate)}</Text>
+                        <Text style={styles.vendorVisit}>{t('Visit')}: {safeDateStr(v.visitDate, false, t)}</Text>
                       ) : null}
                     </View>
                     <View style={[styles.badge, { backgroundColor: '#E0F2FE' }]}>
@@ -312,7 +318,7 @@ export default function IssueDetailsScreen() {
                 <View style={[styles.timelineDot, { backgroundColor: '#16A34A' }]}/>
                 <View style={styles.timelineBody}>
                   <Text style={styles.timelineStep}>{t('Issue Reported')}</Text>
-                  <Text style={styles.timelineDate}>{safeDateStr(firstDate, true)}</Text>
+                  <Text style={styles.timelineDate}>{safeDateStr(firstDate, true, t)}</Text>
                   <Text style={styles.timelineText}>{t('Logged with priority score {{score}}.', { score: priorityScore })}</Text>
                 </View>
               </View>
@@ -322,9 +328,9 @@ export default function IssueDetailsScreen() {
                   <View style={[styles.timelineDot, { backgroundColor: '#0284C7' }]}/>
                   <View style={styles.timelineBody}>
                     <Text style={styles.timelineStep}>{t('Vendor Assigned')}</Text>
-                    <Text style={styles.timelineDate}>{safeDateStr(issue.assignedVendors[0].contactedAt, true)}</Text>
+                    <Text style={styles.timelineDate}>{safeDateStr(issue.assignedVendors[0].contactedAt, true, t)}</Text>
                     <Text style={styles.timelineText}>
-                      {t('President assigned {{name}} ({{trade}}).', { name: issue.assignedVendors[0].vendorName, trade: issue.assignedVendors[0].trade })}
+                      {t('President assigned {{name}} ({{trade}}).', { name: issue.assignedVendors[0].vendorName, trade: translateIfKnown(`vendor.trade.${issue.assignedVendors[0].trade}`, issue.assignedVendors[0].trade) })}
                     </Text>
                   </View>
                 </View>
@@ -335,7 +341,7 @@ export default function IssueDetailsScreen() {
                   <View style={[styles.timelineDot, { backgroundColor: '#D97706' }]}/>
                   <View style={styles.timelineBody}>
                     <Text style={styles.timelineStep}>{t('Work In Progress')}</Text>
-                    <Text style={styles.timelineDate}>{safeDateStr(u.updatedAt, true)}</Text>
+                    <Text style={styles.timelineDate}>{safeDateStr(u.updatedAt, true, t)}</Text>
                     <Text style={styles.timelineText}>{u.note}</Text>
                   </View>
                 </View>
@@ -346,7 +352,7 @@ export default function IssueDetailsScreen() {
                   <View style={[styles.timelineDot, { backgroundColor: '#15803D' }]}/>
                   <View style={styles.timelineBody}>
                     <Text style={styles.timelineStep}>{t('Issue Marked Solved')}</Text>
-                    <Text style={styles.timelineDate}>{safeDateStr(issue.solvedAt, true)}</Text>
+                    <Text style={styles.timelineDate}>{safeDateStr(issue.solvedAt, true, t)}</Text>
                     <Text style={styles.timelineText}>{t('After photo uploaded by president. 7-day review window started.')}</Text>
                   </View>
                 </View>
@@ -357,7 +363,7 @@ export default function IssueDetailsScreen() {
                   <View style={[styles.timelineDot, { backgroundColor: '#DC2626' }]}/>
                   <View style={styles.timelineBody}>
                     <Text style={styles.timelineStep}>{t('Issue Reopened (Flat {{flat}})', { flat: r.residentFlatCode })}</Text>
-                    <Text style={styles.timelineDate}>{safeDateStr(r.reopenedAt, true)}</Text>
+                    <Text style={styles.timelineDate}>{safeDateStr(r.reopenedAt, true, t)}</Text>
                     <Text style={styles.timelineText}>{t('Reason: {{reason}}', { reason: r.reason })}</Text>
                   </View>
                 </View>
@@ -373,12 +379,12 @@ export default function IssueDetailsScreen() {
                   <Text style={styles.costHeader}>{t('Transparent Cost & Payment')}</Text>
                 </View>
                 <Text style={styles.totalAmount}>
-                  {t('Total Cost')}: ₹{(issue.costs.totalAmountPaise / 100).toLocaleString('en-IN')}
+                  {t('Total Cost')}: ₹{formatLocaleNumber(issue.costs.totalAmountPaise / 100)}
                 </Text>
                 {issue.costs.breakdown?.map((b, idx) => (
                   <View key={idx} style={styles.costLine}>
-                    <Text style={styles.costItemDesc}>{b.description} ({b.itemType.replace('_', ' ')})</Text>
-                    <Text style={styles.costItemAmount}>₹{(b.amountPaise / 100).toLocaleString('en-IN')}</Text>
+                    <Text style={styles.costItemDesc}>{translateIfKnown(`costBreakdown.${b.description}`, b.description)} ({translateIfKnown(`costItemType.${b.itemType}`, b.itemType.replace('_', ' '))})</Text>
+                    <Text style={styles.costItemAmount}>₹{formatLocaleNumber(b.amountPaise / 100)}</Text>
                   </View>
                 ))}
                 {issue.payment?.isPaid && (
@@ -386,8 +392,8 @@ export default function IssueDetailsScreen() {
                     <Text style={styles.paymentStatusText}>
                       {t('Paid to {{vendor}} via {{mode}} on {{date}}', {
                           vendor: issue.payment.paidToVendor,
-                          mode: issue.payment.paymentMode,
-                          date: safeDateStr(issue.payment.paidAt),
+                          mode: translateIfKnown(`paymentMode.${issue.payment.paymentMode}`, issue.payment.paymentMode),
+                          date: safeDateStr(issue.payment.paidAt, false, t),
                       })}
                     </Text>
                     {issue.payment.referenceNumber && (
@@ -455,8 +461,8 @@ export default function IssueDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
-    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
+    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 44 },
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
     headerCard: {

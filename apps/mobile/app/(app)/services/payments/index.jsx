@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
-import { StyleSheet, ScrollView, View, Alert, RefreshControl } from 'react-native';
+import { StyleSheet, ScrollView, View, Alert, RefreshControl, Platform } from 'react-native';
 import { Card, Text, Button, Chip, SegmentedButtons, Dialog, Portal, TextInput, ActivityIndicator } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getSeekerPayments, recordPayment } from '../../../../src/services/service-hub-payments';
+import { getSeekerPayments, recordPayment, createServicePaymentOrder } from '../../../../src/services/service-hub-payments';
+import { openRazorpayCheckout } from '../../../../src/utils/razorpayCheckout';
+import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleDateTime, translateIfKnown, translateServiceOption } from '../../../../src/i18n';
 export default function SeekerPaymentsScreen() {
     const { t } = useTranslation();
+    const { user } = useAuthStore();
     const queryClient = useQueryClient();
     const [filter, setFilter] = useState('ALL');
     const [payDialogVisible, setPayDialogVisible] = useState(false);
@@ -23,6 +27,28 @@ export default function SeekerPaymentsScreen() {
         mutationFn: async () => {
             if (!selectedPayment)
                 return;
+            if (paymentMode === 'IN_APP') {
+                const orderRes = await createServicePaymentOrder(selectedPayment._id);
+                const order = orderRes.data;
+                if (Platform.OS === 'web' && order && !order.sandbox && order.keyId && !String(order.orderId).startsWith('mock_')) {
+                    setPayDialogVisible(false);
+                    const rzpRes = await openRazorpayCheckout({
+                        keyId: order.keyId,
+                        orderId: order.orderId,
+                        amountPaise: order.amountPaise,
+                        name: 'OneSociety • Service Hub',
+                        description: selectedPayment.cycleMonth
+                            ? `Service Payment (${selectedPayment.cycleMonth})`
+                            : 'Service Provider Payment',
+                        prefill: {
+                            name: user?.fullName || user?.username || 'Resident',
+                            email: user?.email || '',
+                            contact: user?.phone || '',
+                        },
+                    });
+                    return recordPayment(selectedPayment._id, selectedPayment.amountPaise, 'IN_APP', undefined, rzpRes);
+                }
+            }
             return recordPayment(selectedPayment._id, selectedPayment.amountPaise, paymentMode, offlineRef);
         },
         onSuccess: () => {
@@ -96,9 +122,9 @@ export default function SeekerPaymentsScreen() {
               <View style={styles.windowBox}>
                 <Text variant="labelSmall" style={styles.windowLabel}>{t('Expected Payment Window:')}</Text>
                 <Text variant="bodySmall" style={styles.windowValue}>
-                  {new Date(p.windowStart).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  {formatLocaleDateTime(p.windowStart, { dateStyle: 'short', timeStyle: 'short' })}
                   {'  →  '}
-                  {new Date(p.windowEnd).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  {formatLocaleDateTime(p.windowEnd, { dateStyle: 'short', timeStyle: 'short' })}
                 </Text>
               </View>
 
@@ -107,11 +133,11 @@ export default function SeekerPaymentsScreen() {
                 </Text>)}
 
               {isWaitingConfirm && (<Text variant="labelSmall" style={{ color: '#0277BD' }}>
-                  {t('⏳ Paid via {{mode}}. Waiting for provider to confirm receipt on their device.', { mode: p.mode })}
+                  {t('⏳ Paid via {{mode}}. Waiting for provider to confirm receipt on their device.', { mode: translateIfKnown(`paymentMode.${p.mode}`, translateServiceOption(p.mode)) })}
                 </Text>)}
 
               {isConfirmed && p.paidAt && (<Text variant="labelSmall" style={{ color: '#2E7D32' }}>
-                  {t('✓ Paid & confirmed on {{date}}', { date: new Date(p.paidAt).toLocaleDateString() })}
+                  {t('✓ Paid & confirmed on {{date}}', { date: formatLocaleDate(p.paidAt) })}
                 </Text>)}
 
               {(isPending || isOverdue) && (<Button mode="contained" buttonColor={isOverdue ? '#D32F2F' : '#1565C0'} style={{ marginTop: 6 }} onPress={() => {
@@ -159,7 +185,7 @@ export default function SeekerPaymentsScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8f9fa' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, gap: 12 },
     header: { marginBottom: 2 },
     title: { fontWeight: '700', color: '#1A237E' },

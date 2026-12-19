@@ -5,7 +5,7 @@ export default function ProviderPortalLayout() {
     const user = useAuthStore((s) => s.user);
     const pathname = usePathname();
     const isProfileOnboarding = pathname?.endsWith('/provider-portal/profile');
-    if (user && !isProfileOnboarding && !['provider_internal', 'provider_external', 'president'].includes(user.role)) {
+    if (user && !isProfileOnboarding && !['provider_internal', 'provider_external', 'maid_external', 'tutor_external', 'president'].includes(user.role)) {
         return <Redirect href="/(app)/home"/>;
     }
     return <Stack screenOptions={{ headerShown: false }}/>;

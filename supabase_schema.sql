@@ -12,9 +12,12 @@ CREATE TABLE IF NOT EXISTS societies (
     name VARCHAR(255) NOT NULL,
     address TEXT,
     city VARCHAR(100),
+    state VARCHAR(100),
     pincode VARCHAR(20),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+ALTER TABLE societies ADD COLUMN IF NOT EXISTS state VARCHAR(100);
 
 -- 2. Blocks
 CREATE TABLE IF NOT EXISTS blocks (
@@ -42,17 +45,34 @@ CREATE TABLE IF NOT EXISTS flats (
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     username VARCHAR(100) UNIQUE NOT NULL,
+    full_name VARCHAR(255),
     email VARCHAR(255),
+    phone VARCHAR(50),
     password_hash TEXT NOT NULL,
-    role VARCHAR(50) NOT NULL, -- resident, president, guard, supplier, provider_internal, provider_external, delivery_partner
+    role VARCHAR(50) NOT NULL, -- resident, secondary_member, president, guard, supplier, provider_internal, provider_external, delivery_partner
     society_id UUID REFERENCES societies(id) ON DELETE SET NULL,
     flat_id UUID REFERENCES flats(id) ON DELETE SET NULL,
+    primary_resident_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    requested_flat_number VARCHAR(50),
+    approval_status VARCHAR(20) NOT NULL DEFAULT 'APPROVED', -- PENDING, APPROVED, REJECTED
+    rejection_reason TEXT,
+    reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMP WITH TIME ZONE,
     must_change_password BOOLEAN DEFAULT FALSE,
     preferred_language VARCHAR(10) DEFAULT 'en',
     push_token TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name VARCHAR(255);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(50);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS primary_resident_id UUID REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS requested_flat_number VARCHAR(50);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) NOT NULL DEFAULT 'APPROVED';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP WITH TIME ZONE;
 
 -- 5. Notifications
 CREATE TABLE IF NOT EXISTS notifications (
@@ -75,7 +95,7 @@ CREATE TABLE IF NOT EXISTS escrow_entries (
     owner_id UUID REFERENCES users(id) ON DELETE SET NULL,
     type VARCHAR(30) NOT NULL, -- HOLD, RELEASE, REFUND, DEDUCT
     amount_paise BIGINT NOT NULL,
-    purpose VARCHAR(50) NOT NULL,
+    purpose VARCHAR(255) NOT NULL,
     reference_id UUID,
     idempotency_key VARCHAR(255) UNIQUE NOT NULL,
     status VARCHAR(30) DEFAULT 'CONFIRMED',
@@ -97,6 +117,7 @@ CREATE TABLE IF NOT EXISTS group_orders (
     pricing_tiers JSONB DEFAULT '[]'::jsonb,
     selected_supplier_id UUID,
     selected_tier_price_paise BIGINT DEFAULT 0,
+    individual_price_paise BIGINT DEFAULT 0,
     total_demanded_quantity NUMERIC DEFAULT 0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -123,6 +144,10 @@ CREATE TABLE IF NOT EXISTS commitments (
     status VARCHAR(50) DEFAULT 'PENDING',
     payment_method VARCHAR(50),
     receipt_number VARCHAR(100),
+    escrow_entry_id UUID,
+    razorpay_order_id VARCHAR(100),
+    razorpay_payment_id VARCHAR(100),
+    paid_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     UNIQUE(group_order_id, flat_id)
 );
@@ -300,8 +325,21 @@ CREATE TABLE IF NOT EXISTS qr_passes (
     valid_until TIMESTAMP WITH TIME ZONE,
     status VARCHAR(50) DEFAULT 'ACTIVE',
     service_category VARCHAR(100),
+    created_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    visit_date DATE,
+    entry_time_start VARCHAR(20),
+    exit_time_end VARCHAR(20),
+    single_use BOOLEAN DEFAULT TRUE,
+    qr_signature TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS created_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS visit_date DATE;
+ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS entry_time_start VARCHAR(20);
+ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS exit_time_end VARCHAR(20);
+ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS single_use BOOLEAN DEFAULT TRUE;
+ALTER TABLE qr_passes ADD COLUMN IF NOT EXISTS qr_signature TEXT;
 
 CREATE TABLE IF NOT EXISTS gate_events (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -411,10 +449,95 @@ CREATE TABLE IF NOT EXISTS emergency_alerts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS shift_handovers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    society_id UUID REFERENCES societies(id) ON DELETE CASCADE,
+    from_guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    from_guard_name VARCHAR(255) NOT NULL,
+    to_guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    to_guard_name VARCHAR(255) NOT NULL,
+    notes TEXT NOT NULL,
+    active_inside_count INTEGER DEFAULT 0,
+    is_read BOOLEAN DEFAULT FALSE,
+    read_at TIMESTAMP WITH TIME ZONE,
+    acknowledged_by_guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 21. Visitor Approval Requests & Escalation History
+CREATE TABLE IF NOT EXISTS visitor_requests (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    request_code VARCHAR(50) UNIQUE NOT NULL,
+    society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+    flat_id UUID REFERENCES flats(id) ON DELETE SET NULL,
+    flat_code VARCHAR(50) NOT NULL,
+    visitor_name VARCHAR(255) NOT NULL,
+    visitor_phone VARCHAR(50) NOT NULL,
+    purpose VARCHAR(255) NOT NULL,
+    visitor_photo_url TEXT NOT NULL,
+    people_count INTEGER NOT NULL DEFAULT 1,
+    vehicle_number VARCHAR(50),
+    guard_notes TEXT,
+    guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    guard_name VARCHAR(255) NOT NULL,
+    primary_resident_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    primary_resident_name VARCHAR(255),
+    secondary_member_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    committee_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING_APPROVAL', -- PENDING_APPROVAL, ESCALATED, APPROVED, REJECTED, CURRENTLY_INSIDE, EXITED, EXPIRED
+    escalation_stage VARCHAR(30) NOT NULL DEFAULT 'PRIMARY', -- PRIMARY, SECONDARY, COMMITTEE, RESOLVED
+    current_approver_role VARCHAR(30) DEFAULT 'resident', -- resident, secondary_member, president
+    request_submitted_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    primary_notified_at TIMESTAMP WITH TIME ZONE,
+    escalate_to_secondary_at TIMESTAMP WITH TIME ZONE,
+    escalated_to_secondary_at TIMESTAMP WITH TIME ZONE,
+    escalate_to_committee_at TIMESTAMP WITH TIME ZONE,
+    escalated_to_committee_at TIMESTAMP WITH TIME ZONE,
+    expires_at TIMESTAMP WITH TIME ZONE,
+    decision_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    decision_by_name VARCHAR(255),
+    decision_by_role VARCHAR(50),
+    decision_at TIMESTAMP WITH TIME ZONE,
+    decision_notes TEXT,
+    entry_confirmed_at TIMESTAMP WITH TIME ZONE,
+    entry_confirmed_by_guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    exit_confirmed_at TIMESTAMP WITH TIME ZONE,
+    exit_confirmed_by_guard_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    is_emergency_override BOOLEAN DEFAULT FALSE,
+    override_reason TEXT,
+    qr_pass_id UUID REFERENCES qr_passes(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS visitor_request_history (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    visitor_request_id UUID NOT NULL REFERENCES visitor_requests(id) ON DELETE CASCADE,
+    society_id UUID NOT NULL REFERENCES societies(id) ON DELETE CASCADE,
+    event_type VARCHAR(50) NOT NULL,
+    from_status VARCHAR(50),
+    to_status VARCHAR(50),
+    actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    actor_name VARCHAR(255),
+    actor_role VARCHAR(50),
+    target_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    target_role VARCHAR(50),
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Indexes for performance
 CREATE INDEX IF NOT EXISTS idx_users_society_role ON users(society_id, role);
+CREATE INDEX IF NOT EXISTS idx_users_primary_resident ON users(primary_resident_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_one_president_per_society ON users(society_id) WHERE role = 'president' AND is_active = TRUE;
 CREATE INDEX IF NOT EXISTS idx_flats_society_block ON flats(society_id, block_id);
 CREATE INDEX IF NOT EXISTS idx_qr_passes_code ON qr_passes(pass_code);
 CREATE INDEX IF NOT EXISTS idx_gate_events_scanned ON gate_events(scanned_at DESC);
 CREATE INDEX IF NOT EXISTS idx_maintenance_ledger_date ON maintenance_ledgers(transaction_date DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, is_read);
+CREATE INDEX IF NOT EXISTS idx_shift_handovers_society_created ON shift_handovers(society_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_visitor_requests_society_status ON visitor_requests(society_id, status, request_submitted_at DESC);
+CREATE INDEX IF NOT EXISTS idx_visitor_requests_flat ON visitor_requests(society_id, flat_code);
+CREATE INDEX IF NOT EXISTS idx_visitor_requests_primary ON visitor_requests(primary_resident_id, status);
+CREATE INDEX IF NOT EXISTS idx_visitor_requests_secondary ON visitor_requests(secondary_member_id, status);
+CREATE INDEX IF NOT EXISTS idx_visitor_request_history_req ON visitor_request_history(visitor_request_id, created_at ASC);

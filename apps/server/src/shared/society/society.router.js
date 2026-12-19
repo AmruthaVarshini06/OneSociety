@@ -4,6 +4,46 @@ const express_1 = require("express");
 const auth_1 = require("../../middleware/auth");
 const supabase_1 = require("../../config/supabase");
 const router = (0, express_1.Router)();
+router.get('/directory/states', async (_req, res) => {
+    const result = await (0, supabase_1.query)(
+        `SELECT DISTINCT btrim(state) AS state
+         FROM societies
+         WHERE state IS NOT NULL AND btrim(state) <> ''
+         ORDER BY state`,
+    );
+    res.json(result.rows.map((row) => row.state));
+});
+router.get('/directory/cities', async (req, res) => {
+    const state = String(req.query.state || '').trim();
+    if (!state) {
+        res.status(400).json({ message: 'State is required' });
+        return;
+    }
+    const result = await (0, supabase_1.query)(
+        `SELECT DISTINCT btrim(city) AS city
+         FROM societies
+         WHERE lower(btrim(state)) = lower($1) AND city IS NOT NULL AND btrim(city) <> ''
+         ORDER BY city`,
+        [state],
+    );
+    res.json(result.rows.map((row) => row.city));
+});
+router.get('/directory/societies', async (req, res) => {
+    const state = String(req.query.state || '').trim();
+    const city = String(req.query.city || '').trim();
+    if (!state || !city) {
+        res.status(400).json({ message: 'State and city are required' });
+        return;
+    }
+    const result = await (0, supabase_1.query)(
+        `SELECT id, name, address, city, state, pincode
+         FROM societies
+         WHERE lower(btrim(state)) = lower($1) AND lower(btrim(city)) = lower($2)
+         ORDER BY name`,
+        [state, city],
+    );
+    res.json(result.rows);
+});
 router.use(auth_1.authenticate);
 router.get('/me', async (req, res) => {
     try {
@@ -47,12 +87,18 @@ router.get('/blocks', async (req, res) => {
 router.get('/flats', async (req, res) => {
     try {
         const societyId = req.user?.societyId;
-        const fRes = await (0, supabase_1.query)(`SELECT f.*, b.name as block_name, u.full_name as occupant_name, u.phone as occupant_phone
+        const fRes = await (0, supabase_1.query)(`SELECT f.id, f.block_id, f.number AS flat_number, f.floor, f.is_at_home, f.away_until,
+              u.id AS current_occupant_id,
+              b.name as block_name, u.full_name as occupant_name, u.phone as occupant_phone
        FROM flats f
        JOIN blocks b ON f.block_id = b.id
-       LEFT JOIN users u ON f.current_occupant_id = u.id
+       LEFT JOIN LATERAL (
+         SELECT id, full_name, phone FROM users
+         WHERE flat_id = f.id AND society_id = f.society_id AND is_active = TRUE
+         ORDER BY created_at ASC LIMIT 1
+       ) u ON TRUE
        WHERE f.society_id = $1
-       ORDER BY b.name ASC, f.flat_number ASC`, [societyId]);
+       ORDER BY b.name ASC, f.number ASC`, [societyId]);
         res.json(fRes.rows.map(f => ({
             id: f.id,
             blockId: f.block_id,
@@ -72,11 +118,17 @@ router.get('/flats', async (req, res) => {
 });
 router.get('/flats/:id', async (req, res) => {
     try {
-        const fRes = await (0, supabase_1.query)(`SELECT f.*, b.name as block_name, u.full_name as occupant_name, u.phone as occupant_phone
+        const fRes = await (0, supabase_1.query)(`SELECT f.id, f.block_id, f.number AS flat_number, f.floor, f.is_at_home, f.away_until,
+              u.id AS current_occupant_id,
+              b.name as block_name, u.full_name as occupant_name, u.phone as occupant_phone
        FROM flats f
        JOIN blocks b ON f.block_id = b.id
-       LEFT JOIN users u ON f.current_occupant_id = u.id
-       WHERE f.id = $1`, [req.params.id]);
+       LEFT JOIN LATERAL (
+         SELECT id, full_name, phone FROM users
+         WHERE flat_id = f.id AND society_id = f.society_id AND is_active = TRUE
+         ORDER BY created_at ASC LIMIT 1
+       ) u ON TRUE
+       WHERE f.id = $1 AND f.society_id = $2`, [req.params.id, req.user?.societyId]);
         if (fRes.rows.length === 0) {
             res.status(404).json({ message: 'Flat not found' });
             return;

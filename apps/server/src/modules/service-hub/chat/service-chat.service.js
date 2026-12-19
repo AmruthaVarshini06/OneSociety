@@ -39,6 +39,7 @@ exports.sendPriceOffer = sendPriceOffer;
 exports.respondToPriceOffer = respondToPriceOffer;
 const supabase_1 = require("../../../config/supabase");
 const notification_service_1 = require("../../../shared/notifications/notification.service");
+const socket_1 = require("../../../config/socket");
 function mapChat(row) {
     return {
         id: row.id,
@@ -49,6 +50,7 @@ function mapChat(row) {
         text: row.text,
         type: row.type,
         priceOffer: row.price_offer,
+        isRead: Boolean(row.is_read),
         createdAt: row.created_at,
     };
 }
@@ -62,6 +64,7 @@ async function getRequestById(requestId) {
                 id: a.id,
                 seekerId: a.seeker_id,
                 providerUserId: a.provider_user_id,
+                status: a.status,
             };
         }
         return null;
@@ -71,6 +74,7 @@ async function getRequestById(requestId) {
         id: r.id,
         seekerId: r.seeker_id,
         providerUserId: r.provider_user_id,
+        status: r.status,
     };
 }
 function assertRequestAccess(request, userId) {
@@ -85,6 +89,7 @@ async function getChatMessages(requestId, userId) {
     if (!request)
         throw Object.assign(new Error('Request not found'), { statusCode: 404 });
     assertRequestAccess(request, userId);
+    await (0, supabase_1.query)('UPDATE service_chats SET is_read = true WHERE request_id = $1 AND sender_id <> $2 AND COALESCE(is_read, false) = false', [requestId, userId]);
     const res = await (0, supabase_1.query)('SELECT * FROM service_chats WHERE request_id = $1 ORDER BY created_at ASC', [requestId]);
     return res.rows.map(mapChat);
 }
@@ -92,15 +97,30 @@ async function sendMessage(requestId, senderId, senderRole, text) {
     const request = await getRequestById(requestId);
     if (!request)
         throw Object.assign(new Error('Request not found'), { statusCode: 404 });
-    assertRequestAccess(request, senderId);
-    const res = await (0, supabase_1.query)(`INSERT INTO service_chats (request_id, sender_id, sender_role, text, type)
-     VALUES ($1, $2, $3, $4, 'TEXT')
-     RETURNING *`, [requestId, senderId, senderRole.toUpperCase(), text]);
-    const recipientId = senderRole === 'seeker'
-        ? request.providerUserId.toString()
-        : request.seekerId.toString();
-    await (0, notification_service_1.sendNotification)(recipientId, 'New message', text.slice(0, 80), 'SERVICE_CHAT_MESSAGE', requestId, { requestId });
-    return mapChat(res.rows[0]);
+    const partyRole = assertRequestAccess(request, senderId);
+    const status = String(request.status || '').toUpperCase();
+    if (['REJECTED', 'DECLINED', 'CANCELLED'].includes(status)) {
+        throw Object.assign(new Error(`Chat is closed because the request was ${status.toLowerCase()}`), { statusCode: 400 });
+    }
+    if (status === 'PENDING' || status === 'REQUESTED') {
+        await (0, supabase_1.query)(`UPDATE service_agreements SET status = 'NEGOTIATING', updated_at = NOW() WHERE id = $1`, [requestId]);
+    }
+    const res = await (0, supabase_1.query)(`INSERT INTO service_chats (request_id, sender_id, sender_role, text, type, is_read)
+     VALUES ($1, $2, $3, $4, 'TEXT', false)
+     RETURNING *`, [requestId, senderId, partyRole.toUpperCase(), text]);
+    const mapped = mapChat(res.rows[0]);
+    const recipientId = partyRole === 'seeker'
+        ? request.providerUserId?.toString()
+        : request.seekerId?.toString();
+    if (socket_1.io) {
+        socket_1.io.to(`chat:${requestId}`).emit('service:chat:message', mapped);
+        if (recipientId)
+            socket_1.io.to(`user:${recipientId}`).emit('service:chat:message', mapped);
+    }
+    if (recipientId) {
+        await (0, notification_service_1.sendNotification)(recipientId, 'New message', text.slice(0, 80), 'SERVICE_CHAT_MESSAGE', requestId, { requestId });
+    }
+    return mapped;
 }
 async function sendPriceOffer(requestId, senderId, offer) {
     const request = await getRequestById(requestId);

@@ -4,19 +4,28 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { getEventsDashboard } from '../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber } from '../../../src/i18n/index';
+import { getSecurityEventType, isSecurityEvent, isSecurityRelevantEvent } from '../../../src/utils/security-events';
 export default function GuardEventsScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [todayEvents, setTodayEvents] = useState([]);
     const [upcomingEvents, setUpcomingEvents] = useState([]);
+    const [loadError, setLoadError] = useState('');
     const loadData = async () => {
+        setLoadError('');
         try {
             const res = await getEventsDashboard();
-            setTodayEvents(res.data.today || []);
-            setUpcomingEvents(res.data.upcoming || []);
+            const data = res.data || {};
+            const today = Array.isArray(data.today) ? data.today : data.todayEvents;
+            const upcoming = Array.isArray(data.upcoming) ? data.upcoming : data.upcomingEvents;
+            setTodayEvents((Array.isArray(today) ? today : []).filter(isSecurityRelevantEvent));
+            setUpcomingEvents((Array.isArray(upcoming) ? upcoming : []).filter(isSecurityRelevantEvent));
         }
-        catch {
+        catch (error) {
+            setLoadError(error?.response?.data?.error || error?.message || t('Failed to load events. Pull to retry.'));
         }
         finally {
             setLoading(false);
@@ -38,33 +47,42 @@ export default function GuardEventsScreen() {
       
       <View style={styles.sectionHeaderRow}>
         <MaterialCommunityIcons name="calendar-today" size={18} color="#1E3A8A"/>
-        <Text style={styles.sectionTitle}>{t("Today's Active Events ({{count}})", { count: todayEvents.length })}</Text>
+        <Text style={styles.sectionTitle}>{t("Today's Active Events ({{count}})", { count: formatLocaleNumber(todayEvents.length, i18n.language) })}</Text>
       </View>
 
-      {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 20 }}/>) : todayEvents.length > 0 ? (todayEvents.map((ev) => (<View key={ev._id} style={styles.activeCard}>
+      {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 20 }}/>) : loadError ? (<View style={styles.emptyCard}>
+          <Text style={styles.emptyText}>{loadError}</Text>
+        </View>) : todayEvents.length > 0 ? (todayEvents.map((ev) => (<View key={ev._id} style={styles.activeCard}>
             <View style={styles.cardTop}>
               <View style={styles.flatBadge}>
-                <Text style={styles.flatBadgeText}>{t('Flat {{flatCode}}', { flatCode: ev.hostFlatCode })}</Text>
+                <Text style={styles.flatBadgeText}>
+                  {ev.hostFlatCode === 'Common' ? t('Common Area') : t('Flat {{flatCode}}', { flatCode: ev.hostFlatCode })}
+                </Text>
               </View>
               <Text style={styles.eventTime}>
                 {ev.dailyTimeFrom} - {ev.dailyTimeTo}
               </Text>
             </View>
 
-            <Text style={styles.eventTitle}>{ev.title}</Text>
-            <Text style={styles.eventType}>{ev.eventType}</Text>
+            <Text style={styles.eventTitle}>{translateKnown(ev.title)}</Text>
+            <View style={[styles.relevanceBadge, isSecurityEvent(ev.eventType) && styles.securityBadge]}>
+              <Text style={[styles.relevanceBadgeText, isSecurityEvent(ev.eventType) && styles.securityBadgeText]}>
+                {isSecurityEvent(ev.eventType) ? t('Security Duty') : t('Gate & Visitor Event')}
+              </Text>
+            </View>
+            <Text style={styles.eventType}>{translateKnown(getSecurityEventType(ev.eventType))}</Text>
 
             
             <View style={styles.metricsRow}>
               <View style={styles.metricItem}>
                 <MaterialCommunityIcons name="account-group" size={16} color="#1E3A8A"/>
                 <Text style={styles.metricLabel}>{t('Expected Visitors:')}</Text>
-                <Text style={styles.metricVal}>{ev.estimatedVisitors}</Text>
+                <Text style={styles.metricVal}>{formatLocaleNumber(ev.estimatedVisitors, i18n.language)}</Text>
               </View>
               <View style={styles.metricItem}>
                 <MaterialCommunityIcons name="car" size={16} color="#059669"/>
                 <Text style={styles.metricLabel}>{t('Vehicles:')}</Text>
-                <Text style={styles.metricVal}>{ev.expectedVehicles}</Text>
+                <Text style={styles.metricVal}>{formatLocaleNumber(ev.expectedVehicles, i18n.language)}</Text>
               </View>
             </View>
 
@@ -95,28 +113,35 @@ export default function GuardEventsScreen() {
       <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
         <MaterialCommunityIcons name="calendar-clock" size={18} color="#475569"/>
         <Text style={[styles.sectionTitle, { color: '#475569' }]}>
-          {t('Upcoming Events ({{count}})', { count: upcomingEvents.length })}
+          {t('Upcoming Events ({{count}})', { count: formatLocaleNumber(upcomingEvents.length, i18n.language) })}
         </Text>
       </View>
 
       {upcomingEvents.map((ev) => (<View key={ev._id} style={styles.upcomingCard}>
           <View style={styles.cardTop}>
             <View style={[styles.flatBadge, { backgroundColor: '#F1F5F9' }]}>
-              <Text style={[styles.flatBadgeText, { color: '#475569' }]}>{t('Flat {{flatCode}}', { flatCode: ev.hostFlatCode })}</Text>
+              <Text style={[styles.flatBadgeText, { color: '#475569' }]}>
+                {ev.hostFlatCode === 'Common' ? t('Common Area') : t('Flat {{flatCode}}', { flatCode: ev.hostFlatCode })}
+              </Text>
             </View>
             <Text style={styles.eventTime}>
-              {new Date(ev.startDate).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+              {formatLocaleDate(ev.startDate, { month: 'short', day: 'numeric' }, i18n.language)}
             </Text>
           </View>
-          <Text style={styles.upcomingTitle}>{ev.title}</Text>
+          <Text style={styles.upcomingTitle}>{translateKnown(ev.title)}</Text>
+          <View style={[styles.relevanceBadge, isSecurityEvent(ev.eventType) && styles.securityBadge]}>
+            <Text style={[styles.relevanceBadgeText, isSecurityEvent(ev.eventType) && styles.securityBadgeText]}>
+              {isSecurityEvent(ev.eventType) ? t('Security Duty') : t('Gate & Visitor Event')}
+            </Text>
+          </View>
           <Text style={styles.upcomingSub}>
-            {t('{{eventType}} • ~{{count}} visitors • {{from}} - {{to}}', { eventType: ev.eventType, count: ev.estimatedVisitors, from: ev.dailyTimeFrom, to: ev.dailyTimeTo })}
+            {t('{{eventType}} • ~{{count}} visitors • {{from}} - {{to}}', { eventType: translateKnown(getSecurityEventType(ev.eventType)), count: formatLocaleNumber(ev.estimatedVisitors, i18n.language), from: ev.dailyTimeFrom, to: ev.dailyTimeTo })}
           </Text>
         </View>))}
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16 },
     headerTitle: { fontSize: 20, fontWeight: '800', color: '#1E293B' },
     headerSubtitle: { fontSize: 13, color: '#64748B', marginTop: 4, marginBottom: 16 },
@@ -135,7 +160,7 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 2,
     },
-    cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
     flatBadge: {
         backgroundColor: '#EFF6FF',
         paddingHorizontal: 8,
@@ -146,7 +171,11 @@ const styles = StyleSheet.create({
     eventTime: { fontSize: 13, fontWeight: '700', color: '#475569' },
     eventTitle: { fontSize: 17, fontWeight: '800', color: '#1E293B', marginTop: 8 },
     eventType: { fontSize: 13, color: '#64748B', marginTop: 2 },
-    metricsRow: { flexDirection: 'row', gap: 16, marginTop: 10 },
+    relevanceBadge: { alignSelf: 'flex-start', backgroundColor: '#EFF6FF', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, marginTop: 6 },
+    relevanceBadgeText: { color: '#1D4ED8', fontSize: 11, fontWeight: '800' },
+    securityBadge: { backgroundColor: '#FEF3C7' },
+    securityBadgeText: { color: '#92400E' },
+    metricsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 10 },
     metricItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     metricLabel: { fontSize: 12, color: '#64748B' },
     metricVal: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
@@ -159,7 +188,7 @@ const styles = StyleSheet.create({
         marginTop: 10,
         gap: 6,
     },
-    soundText: { fontSize: 12, fontWeight: '700', color: '#92400E' },
+    soundText: { fontSize: 12, fontWeight: '700', color: '#92400E', flex: 1 },
     quietFlag: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -169,7 +198,7 @@ const styles = StyleSheet.create({
         marginTop: 6,
         gap: 6,
     },
-    quietText: { fontSize: 12, fontWeight: '700', color: '#991B1B' },
+    quietText: { fontSize: 12, fontWeight: '700', color: '#991B1B', flex: 1 },
     presNote: {
         backgroundColor: '#F8FAFC',
         borderRadius: 8,

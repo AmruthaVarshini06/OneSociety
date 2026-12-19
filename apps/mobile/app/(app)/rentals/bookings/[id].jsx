@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, ScrollView, StyleSheet, Alert, Image, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, Alert, Image, TouchableOpacity, Platform } from 'react-native';
 import { Text, Card, Chip, Button, ActivityIndicator, Divider, Dialog, Portal, TextInput, } from 'react-native-paper';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
-import { getBookingById, respondToBooking, payForBooking, cancelBooking, uploadPickupPhotos, confirmHandover, requestExtension, respondExtension, payExtension, uploadReturnPhotos, confirmReturn, payOvertime, renterConfirmReturn, settleBooking, } from '../../../../src/services/rental-bookings';
-import { getDisputeByBookingId, createDispute, respondToDispute, escalateDispute, } from '../../../../src/services/rental-disputes';
+import { getBookingById, respondToBooking, createBookingPaymentOrder, payForBooking, cancelBooking, uploadPickupPhotos, confirmHandover, requestExtension, respondExtension, payExtension, uploadReturnPhotos, confirmReturn, payOvertime, renterConfirmReturn, settleBooking, } from '../../../../src/services/rental-bookings';
 import { getRatingsForBooking, submitRating, } from '../../../../src/services/rental-ratings';
+import { openRazorpayCheckout } from '../../../../src/utils/razorpayCheckout';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#E3F2FD', text: '#1565C0' },
     ACCEPTED: { bg: '#E8EAF6', text: '#283593' },
@@ -20,7 +21,6 @@ const STATUS_COLORS = {
     RETURN_PENDING: { bg: '#FFF3E0', text: '#E65100' },
     RETURNED: { bg: '#F3E5F5', text: '#6A1B9A' },
     SETTLED: { bg: '#E8F5E9', text: '#2E7D32' },
-    IN_DISPUTE: { bg: '#FFEBEE', text: '#B71C1C' },
     OVERDUE: { bg: '#FF8A65', text: '#BF360C' },
     EXPIRED: { bg: '#F5F5F5', text: '#9E9E9E' },
 };
@@ -51,24 +51,14 @@ export default function BookingDetailScreen() {
     const [returnPhotoCaption, setReturnPhotoCaption] = useState('');
     const [extensionDialogVisible, setExtensionDialogVisible] = useState(false);
     const [extensionUnits, setExtensionUnits] = useState('1');
-    const [disputeDialogVisible, setDisputeDialogVisible] = useState(false);
-    const [disputeCategory, setDisputeCategory] = useState('DAMAGE');
-    const [disputeAmount, setDisputeAmount] = useState('');
-    const [disputeDescription, setDisputeDescription] = useState('');
-    const [contestDialogVisible, setContestDialogVisible] = useState(false);
-    const [contestNote, setContestNote] = useState('');
     const [ratingDialogVisible, setRatingDialogVisible] = useState(false);
     const [ratingStars, setRatingStars] = useState(5);
     const [ratingComment, setRatingComment] = useState('');
-    const { data: booking, isLoading } = useQuery({
+    const [actionFeedback, setActionFeedback] = useState({ type: '', text: '' });
+    const { data: booking, isLoading, refetch } = useQuery({
         queryKey: ['booking', id],
         queryFn: () => getBookingById(id),
         enabled: !!id,
-    });
-    const { data: dispute } = useQuery({
-        queryKey: ['dispute', id],
-        queryFn: () => getDisputeByBookingId(id),
-        enabled: !!id && (booking?.status === 'IN_DISPUTE' || booking?.status === 'SETTLED'),
     });
     const { data: ratings = [] } = useQuery({
         queryKey: ['ratings', id],
@@ -102,36 +92,66 @@ export default function BookingDetailScreen() {
         return () => clearInterval(interval);
     }, [booking?.status, booking?.effectiveEndAt, booking?.expectedEndAt]);
     const invalidate = () => {
+        refetch();
         queryClient.invalidateQueries({ queryKey: ['booking', id] });
         queryClient.invalidateQueries({ queryKey: ['dispute', id] });
         queryClient.invalidateQueries({ queryKey: ['ratings', id] });
         queryClient.invalidateQueries({ queryKey: ['bookings'] });
     };
+    const showNotice = (type, title, msg) => {
+        setActionFeedback({ type, text: msg || title });
+        if (Platform.OS !== 'web') {
+            Alert.alert(title, msg);
+        }
+    };
     const respondMutation = useMutation({
         mutationFn: (action) => respondToBooking(id, action),
         onSuccess: invalidate,
         onError: (err) => {
-            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Action failed'));
+            showNotice('error', t('Error'), err?.response?.data?.message || (err instanceof Error ? err.message : t('Action failed')));
         },
     });
     const payMutation = useMutation({
-        mutationFn: () => payForBooking(id),
+        mutationFn: async () => {
+            const order = await createBookingPaymentOrder(id);
+            if (
+                Platform.OS === 'web' &&
+                !order.sandbox &&
+                order.keyId &&
+                !String(order.orderId).startsWith('mock_')
+            ) {
+                const rzpRes = await openRazorpayCheckout({
+                    keyId: order.keyId,
+                    orderId: order.orderId,
+                    amountPaise: order.amountPaise,
+                    currency: order.currency || 'INR',
+                    name: 'OneSociety Share & Rent',
+                    description: `Escrow Hold for Booking`,
+                });
+                return payForBooking(id, {
+                    paymentId: rzpRes.razorpayPaymentId,
+                    ...rzpRes,
+                });
+            }
+            return payForBooking(id, { paymentId: `mock_payment_${Date.now()}` });
+        },
         onSuccess: () => {
             invalidate();
-            Alert.alert(t('Payment Complete!'), t('Escrow hold confirmed. Your booking slot is locked. Coordinate with the owner for pickup.'));
+            showNotice('success', t('Payment Complete!'), t('Escrow hold confirmed. Your booking slot is locked. Coordinate with the owner for pickup.'));
         },
         onError: (err) => {
-            Alert.alert(t('Payment Failed'), err instanceof Error ? err.message : t('Payment failed'));
+            showNotice('error', t('Payment Failed'), err?.response?.data?.message || (err instanceof Error ? err.message : t('Payment failed')));
         },
     });
     const cancelMutation = useMutation({
         mutationFn: () => cancelBooking(id),
         onSuccess: () => {
             invalidate();
+            showNotice('success', t('Cancelled'), t('Booking request cancelled.'));
             router.replace('/(app)/rentals/bookings');
         },
         onError: (err) => {
-            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Cancel failed'));
+            showNotice('error', t('Error'), err?.response?.data?.message || (err instanceof Error ? err.message : t('Cancel failed')));
         },
     });
     const uploadPhotosMutation = useMutation({
@@ -200,10 +220,7 @@ export default function BookingDetailScreen() {
         mutationFn: ({ condition, notes }) => confirmReturn(id, condition, notes),
         onSuccess: (data) => {
             invalidate();
-            if (data.status === 'IN_DISPUTE') {
-                Alert.alert(t('Issue Raised'), t('Deposit frozen. Dispute opened for mutual agreement or presidential review.'));
-            }
-            else if (data.status === 'RETURNED') {
+            if (data.status === 'RETURNED') {
                 Alert.alert(t('Return Completed!'), t('Item return confirmed in good condition. Proceeding to settlement.'));
             }
             else {
@@ -244,48 +261,6 @@ export default function BookingDetailScreen() {
             Alert.alert(t('Settlement Error'), err instanceof Error ? err.message : t('Settlement failed'));
         },
     });
-    const createDisputeMutation = useMutation({
-        mutationFn: () => createDispute(id, {
-            claimedAmountPaise: Math.round(parseFloat(disputeAmount || '0') * 100),
-            issueCategory: disputeCategory,
-            description: disputeDescription.trim(),
-            evidencePhotos: (booking?.returnPhotos || []).map((p) => p.url),
-        }),
-        onSuccess: () => {
-            invalidate();
-            setDisputeDialogVisible(false);
-            Alert.alert(t('Dispute Filed'), t('Your claim has been submitted and safe deposit is frozen.'));
-        },
-        onError: (err) => {
-            Alert.alert(t('Dispute Error'), err instanceof Error ? err.message : t('Failed to file dispute'));
-        },
-    });
-    const respondDisputeMutation = useMutation({
-        mutationFn: ({ action, note }) => respondToDispute(id, action, note),
-        onSuccess: (data) => {
-            invalidate();
-            setContestDialogVisible(false);
-            if (data.status === 'RESOLVED_MUTUAL') {
-                Alert.alert(t('Dispute Agreed & Settled'), t('Claim accepted and escrow settled mutually.'));
-            }
-            else {
-                Alert.alert(t('Dispute Contested'), t('Case escalated to the Society President for binding ruling.'));
-            }
-        },
-        onError: (err) => {
-            Alert.alert(t('Error'), err instanceof Error ? err.message : t('Failed to respond to dispute'));
-        },
-    });
-    const escalateMutation = useMutation({
-        mutationFn: () => escalateDispute(id),
-        onSuccess: () => {
-            invalidate();
-            Alert.alert(t('Escalated'), t('Dispute has been sent to the Society President.'));
-        },
-        onError: (err) => {
-            Alert.alert(t('Escalation Error'), err instanceof Error ? err.message : t('Failed to escalate'));
-        },
-    });
     const submitRatingMutation = useMutation({
         mutationFn: () => submitRating(id, {
             stars: ratingStars,
@@ -322,51 +297,119 @@ export default function BookingDetailScreen() {
     const parsedUnits = parseInt(extensionUnits, 10) || 1;
     const extExtraPaise = booking.ratePerUnitPaise * parsedUnits;
     const myRating = ratings.find((r) => (typeof r.raterId === 'object' ? r.raterId._id : r.raterId) === user?.userId);
+
+    const STEP_ORDER = ['REQUESTED', 'ACCEPTED', 'PAID_IN_ESCROW', 'IN_USE', 'SETTLED'];
+    const currentStepIdx = (() => {
+        if (booking.status === 'REQUESTED') return 0;
+        if (booking.status === 'ACCEPTED') return 1;
+        if (booking.status === 'PAID_IN_ESCROW' || booking.status === 'PICKUP_PENDING') return 2;
+        if (booking.status === 'IN_USE' || booking.status === 'RETURN_PENDING' || booking.status === 'OVERDUE') return 3;
+        if (booking.status === 'RETURNED' || booking.status === 'SETTLED') return 4;
+        return -1;
+    })();
+    const steps = [
+        t('Requested'),
+        t('Accepted'),
+        t('Escrow'),
+        t('In Use'),
+        t('Settled'),
+    ];
+
     return (<SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        
-        <Card style={styles.card} mode="elevated">
-          <Card.Content>
-            <View style={styles.headerRow}>
-              <View style={{ flex: 1 }}>
-                <Text variant="headlineSmall" style={styles.itemName}>
-                  {item?.name ?? t('Rental Item')}
-                </Text>
-                <Text variant="bodySmall" style={styles.catText}>
-                  {item?.category?.toUpperCase()}
-                </Text>
-              </View>
-              <Chip style={{ backgroundColor: statusStyle.bg }} textStyle={{ color: statusStyle.text, fontWeight: '800' }}>
+        <View style={styles.innerWrap}>
+        <View style={styles.heroCard}>
+          <View style={styles.heroTopRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.heroEyebrow}>
+                {t('NEIGHBOURHOOD SHARING')} • {item?.category?.toUpperCase() || t('RENTAL')}
+              </Text>
+              <Text style={styles.heroTitle}>{item?.name ?? t('Rental Item')}</Text>
+            </View>
+            <View style={[styles.heroStatusPill, { backgroundColor: statusStyle.bg }]}>
+              <Text style={[styles.heroStatusText, { color: statusStyle.text }]}>
                 {booking.status.replace(/_/g, ' ')}
-              </Chip>
+              </Text>
             </View>
+          </View>
 
-            <Divider style={{ marginVertical: 10 }}/>
-
-            
-            <View style={styles.partiesRow}>
-              <View style={styles.party}>
-                <Text variant="labelSmall" style={styles.partyLabel}>{t('RENTER')}</Text>
-                <Text variant="bodyMedium" style={styles.partyName}>
-                  {renter?.username ?? '—'}
-                </Text>
-                <Text variant="bodySmall" style={styles.partyFlat}>
-                  {t('Flat')} {renterFlat?.number ?? '—'}
-                </Text>
-              </View>
-              <Text variant="titleLarge" style={{ color: '#BDBDBD', paddingTop: 10 }}>→</Text>
-              <View style={styles.party}>
-                <Text variant="labelSmall" style={styles.partyLabel}>{t('OWNER')}</Text>
-                <Text variant="bodyMedium" style={styles.partyName}>
-                  {owner?.username ?? '—'}
-                </Text>
-                <Text variant="bodySmall" style={styles.partyFlat}>
-                  {t('Flat')} {ownerFlat?.number ?? '—'}
-                </Text>
-              </View>
+          <View style={styles.heroPartiesRow}>
+            <View style={styles.heroPartyBox}>
+              <Text style={styles.heroPartyLabel}>{t('RENTER')}</Text>
+              <Text style={styles.heroPartyName}>{renter?.username ?? '—'}</Text>
+              <Text style={styles.heroPartyFlat}>{t('Flat')} {renterFlat?.number ?? '—'}</Text>
             </View>
-          </Card.Content>
-        </Card>
+            <MaterialCommunityIcons name="arrow-right-circle-outline" size={22} color="#BBF7D0" />
+            <View style={styles.heroPartyBox}>
+              <Text style={styles.heroPartyLabel}>{t('OWNER')}</Text>
+              <Text style={styles.heroPartyName}>{owner?.username ?? '—'}</Text>
+              <Text style={styles.heroPartyFlat}>{t('Flat')} {ownerFlat?.number ?? '—'}</Text>
+            </View>
+          </View>
+        </View>
+
+        {actionFeedback.text ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              padding: 12,
+              borderRadius: 12,
+              borderWidth: 1,
+              backgroundColor: actionFeedback.type === 'error' ? '#FEF2F2' : '#DCFCE7',
+              borderColor: actionFeedback.type === 'error' ? '#FECACA' : '#86EFAC',
+            }}
+          >
+            <MaterialCommunityIcons
+              name={actionFeedback.type === 'error' ? 'alert-circle-outline' : 'check-circle-outline'}
+              size={18}
+              color={actionFeedback.type === 'error' ? '#DC2626' : '#15803D'}
+            />
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 13,
+                fontWeight: '700',
+                color: actionFeedback.type === 'error' ? '#B91C1C' : '#15803D',
+              }}
+            >
+              {actionFeedback.text}
+            </Text>
+          </View>
+        ) : null}
+
+        {currentStepIdx >= 0 ? (
+          <View style={styles.stepperCard}>
+            {steps.map((label, idx) => {
+              const done = idx < currentStepIdx;
+              const active = idx === currentStepIdx;
+              return (
+                <View key={label} style={styles.stepperItem}>
+                  <View
+                    style={[
+                      styles.stepperDot,
+                      done && styles.stepperDotDone,
+                      active && styles.stepperDotActive,
+                    ]}
+                  >
+                    {done ? (
+                      <MaterialCommunityIcons name="check" size={12} color="#FFFFFF" />
+                    ) : (
+                      <Text style={[styles.stepperNum, active && styles.stepperNumActive]}>{idx + 1}</Text>
+                    )}
+                  </View>
+                  <Text
+                    style={[styles.stepperLabel, (done || active) && styles.stepperLabelActive]}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
 
         
         {booking.status === 'SETTLED' && (<Card style={[styles.card, { backgroundColor: '#E8F5E9', borderColor: '#81C784', borderWidth: 1 }]} mode="elevated">
@@ -407,76 +450,18 @@ export default function BookingDetailScreen() {
               <Text variant="bodySmall" style={{ color: '#33691E', marginBottom: 12 }}>
                 {t('Both parties have returned and verified the item. Tapping settle executes automated escrow releases to owner and deposit refund to renter.')}
               </Text>
-              <Button mode="contained" buttonColor="#2E7D32" icon="cash-check" loading={settleMutation.isPending} onPress={() => Alert.alert(t('Execute Settlement'), t('Release rental earnings to owner and refund safe deposit to renter?'), [
-                { text: t('Cancel'), style: 'cancel' },
-                { text: t('Settle Escrow'), onPress: () => settleMutation.mutate() },
-            ])}>
+              <Button mode="contained" buttonColor="#2E7D32" icon="cash-check" loading={settleMutation.isPending} onPress={() => {
+                if (Platform.OS === 'web') {
+                    settleMutation.mutate();
+                    return;
+                }
+                Alert.alert(t('Execute Settlement'), t('Release rental earnings to owner and refund safe deposit to renter?'), [
+                    { text: t('Cancel'), style: 'cancel' },
+                    { text: t('Settle Escrow'), onPress: () => settleMutation.mutate() },
+                ]);
+            }}>
                 {t('Execute Escrow Settlement')}
               </Button>
-            </Card.Content>
-          </Card>)}
-
-        
-        {booking.status === 'IN_DISPUTE' && dispute && (<Card style={[styles.card, { backgroundColor: '#FFEBEE', borderColor: '#EF9A9A', borderWidth: 1 }]} mode="elevated">
-            <Card.Content style={{ gap: 8 }}>
-              <View style={styles.headerRow}>
-                <Text variant="titleMedium" style={{ fontWeight: '800', color: '#B71C1C' }}>
-                  ⚠️ {t('Damage Claim / Dispute')}
-                </Text>
-                <Chip compact style={{ backgroundColor: '#FFCDD2' }}>
-                  {dispute.status.replace(/_/g, ' ')}
-                </Chip>
-              </View>
-
-              <Divider style={{ marginVertical: 4 }}/>
-
-              <View style={styles.scheduleRow}>
-                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{t('Issue Category:')}</Text>
-                <Chip compact>{dispute.issueCategory.replace(/_/g, ' ')}</Chip>
-              </View>
-
-              <View style={styles.scheduleRow}>
-                <Text variant="bodyMedium" style={{ fontWeight: '600' }}>{t('Owner Claim Amount:')}</Text>
-                <Text variant="titleMedium" style={{ fontWeight: '800', color: '#C62828' }}>
-                  ₹{(dispute.claimedAmountPaise / 100).toFixed(0)}
-                </Text>
-              </View>
-
-              <Text variant="bodySmall" style={{ color: '#424242' }}>
-                <Text style={{ fontWeight: '700' }}>{t('Owner Description:')} </Text>
-                {dispute.ownerDescription}
-              </Text>
-
-              {dispute.renterCounterNote && (<Text variant="bodySmall" style={{ color: '#1565C0' }}>
-                  <Text style={{ fontWeight: '700' }}>{t('Renter Counter Note:')} </Text>
-                  {dispute.renterCounterNote}
-                </Text>)}
-
-              
-              {isRenter && dispute.status === 'OPEN' && (<View style={{ gap: 8, marginTop: 6 }}>
-                  <Text variant="bodySmall" style={{ fontWeight: '600', color: '#B71C1C' }}>
-                    {t("Respond to Owner's Claim:")}
-                  </Text>
-                  <View style={styles.actionRow}>
-                    <Button mode="outlined" textColor="#D32F2F" style={{ flex: 1 }} onPress={() => setContestDialogVisible(true)}>
-                      {t('Contest Claim')}
-                    </Button>
-                    <Button mode="contained" buttonColor="#2E7D32" style={{ flex: 1 }} loading={respondDisputeMutation.isPending} onPress={() => Alert.alert(t('Accept Claim'), t('Accept the deduction of ₹{{amount}} from your safe deposit and settle?', { amount: (dispute.claimedAmountPaise / 100).toFixed(0) }), [
-                    { text: t('Cancel'), style: 'cancel' },
-                    {
-                        text: t('Accept & Settle'),
-                        onPress: () => respondDisputeMutation.mutate({ action: 'ACCEPT' }),
-                    },
-                ])}>
-                      {t('Accept Claim')}
-                    </Button>
-                  </View>
-                </View>)}
-
-              
-              {dispute.status === 'OPEN' && (<Button mode="text" textColor="#1565C0" icon="shield-alert" loading={escalateMutation.isPending} onPress={() => escalateMutation.mutate()}>
-                  {t('Cannot Agree? Escalate to President')}
-                </Button>)}
             </Card.Content>
           </Card>)}
 
@@ -561,7 +546,7 @@ export default function BookingDetailScreen() {
           </Card>)}
 
         
-        {(booking.finalRentalChargePaise !== undefined ||
+        {((booking.finalRentalChargePaise != null && booking.billedUnits != null) ||
             booking.status === 'RETURNED' ||
             booking.status === 'SETTLED' ||
             booking.status === 'RETURN_PENDING') && (<Card style={[styles.card, { backgroundColor: '#F1F8E9', borderColor: '#C5E1A5', borderWidth: 1 }]} mode="elevated">
@@ -571,7 +556,7 @@ export default function BookingDetailScreen() {
                   {t('Time-Based Final Charge')}
                 </Text>
                 <Chip compact style={{ backgroundColor: '#DCEDC8' }}>
-                  {booking.billedUnits} {booking.billingUnit === 'HOUR' ? t('hrs') : t('days')} {t('billed')}
+                  {booking.billedUnits ?? booking.bookedUnits} {booking.billingUnit === 'HOUR' ? t('hrs') : t('days')} {t('billed')}
                 </Chip>
               </View>
 
@@ -587,7 +572,7 @@ export default function BookingDetailScreen() {
               <View style={styles.scheduleRow}>
                 <Text variant="bodySmall" style={{ color: '#616161' }}>{t('Actual Billed Usage:')}</Text>
                 <Text variant="bodySmall" style={{ fontWeight: '700', color: '#1B5E20' }}>
-                  {booking.billedUnits} {booking.billingUnit === 'HOUR' ? t('hour(s)') : t('day(s)')} ({t('15m grace applied')})
+                  {booking.billedUnits ?? booking.bookedUnits} {booking.billingUnit === 'HOUR' ? t('hour(s)') : t('day(s)')} ({t('15m grace applied')})
                 </Text>
               </View>
 
@@ -694,13 +679,10 @@ export default function BookingDetailScreen() {
               </Text>
               <Text variant="bodySmall" style={{ color: '#6A1B9A', marginBottom: 10 }}>
                 {hasMinReturnPhotos
-                ? t('Verify the item condition against the pickup baseline. Confirm good condition or raise an issue.')
+                ? t('Verify the item condition against the pickup baseline and confirm good condition to complete return.')
                 : t('You must snap at least 2 return photos of the item before you can confirm return.')}
               </Text>
               <View style={styles.actionRow}>
-                <Button mode="outlined" textColor="#D32F2F" icon="alert-octagon" style={{ flex: 1 }} disabled={!hasMinReturnPhotos || confirmReturnMutation.isPending} onPress={() => setDisputeDialogVisible(true)}>
-                  {t('Raise an Issue')}
-                </Button>
                 <Button mode="contained" buttonColor="#2E7D32" icon="check-circle" style={{ flex: 1 }} disabled={!hasMinReturnPhotos || confirmReturnMutation.isPending} loading={confirmReturnMutation.isPending} onPress={() => confirmReturnMutation.mutate({ condition: 'GOOD' })}>
                   {t('Good Condition')}
                 </Button>
@@ -833,6 +815,48 @@ export default function BookingDetailScreen() {
           </Card>)}
 
         
+        {isRenter && booking.status === 'PICKUP_PENDING' && (
+          <Card style={[styles.card, { backgroundColor: hasMinPickupPhotos ? '#F0FDF4' : '#EFF6FF', borderColor: hasMinPickupPhotos ? '#BBF7D0' : '#BFDBFE', borderWidth: 1 }]} mode="outlined">
+            <Card.Content>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <Text variant="titleSmall" style={{ fontWeight: '800', color: hasMinPickupPhotos ? '#166534' : '#1E3A8A' }}>
+                  {hasMinPickupPhotos ? t('Ready for Owner Handover') : t('Step 1: Upload Pickup Condition Photos')}
+                </Text>
+                <View style={{ backgroundColor: hasMinPickupPhotos ? '#DCFCE7' : '#DBEAFE', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: hasMinPickupPhotos ? '#166534' : '#1E40AF' }}>
+                    {renterPhotos.length}/2 {t('Photos')}
+                  </Text>
+                </View>
+              </View>
+              <Text variant="bodySmall" style={{ color: hasMinPickupPhotos ? '#15803D' : '#1E40AF', marginBottom: 12, lineHeight: 19 }}>
+                {hasMinPickupPhotos
+                  ? t('Pickup baseline photos are uploaded. Meet the owner to collect the item — the owner will tap Confirm Handover to start your rental clock.')
+                  : `${t('Before the owner can hand over the item and start the rental clock, upload at least 2 pickup condition photos to protect your')} ₹${(booking.chargeCalculation.depositPaise / 100).toFixed(0)} ${t('safe deposit.')}`}
+              </Text>
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  backgroundColor: hasMinPickupPhotos ? '#15803D' : '#1D4ED8',
+                  borderRadius: 12,
+                  paddingVertical: 12,
+                }}
+                activeOpacity={0.85}
+                onPress={() => setPhotoDialogVisible(true)}
+              >
+                <MaterialCommunityIcons name="camera-plus-outline" size={18} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+                  {renterPhotos.length < 2
+                    ? `${t('Snap Pickup Photo')} (${renterPhotos.length}/2)`
+                    : t('Add Another Pickup Photo')}
+                </Text>
+              </TouchableOpacity>
+            </Card.Content>
+          </Card>
+        )}
+
         {isOwner && booking.status === 'PICKUP_PENDING' && (<Card style={[styles.card, { backgroundColor: '#E8F5E9' }]} mode="outlined">
             <Card.Content>
               <Text variant="titleSmall" style={{ fontWeight: '700', color: '#1B5E20', marginBottom: 4 }}>
@@ -843,21 +867,33 @@ export default function BookingDetailScreen() {
                 ? t('Renter has uploaded condition photos. Once the item is physically handed over, confirm to start the rental clock.')
                 : t('Waiting for renter to upload at least 2 condition photos of the item before you can confirm handover.')}
               </Text>
-              <Button mode="contained" buttonColor="#1B5E20" icon="handshake" disabled={!hasMinPickupPhotos || confirmHandoverMutation.isPending} loading={confirmHandoverMutation.isPending} onPress={() => Alert.alert(t('Confirm Handover'), t('Confirm that you have handed over the item to the renter? The rental clock will start immediately.'), [
-                { text: t('Cancel'), style: 'cancel' },
-                { text: t('Confirm & Start Clock'), onPress: () => confirmHandoverMutation.mutate() },
-            ])}>
+              <Button mode="contained" buttonColor="#1B5E20" icon="handshake" disabled={!hasMinPickupPhotos || confirmHandoverMutation.isPending} loading={confirmHandoverMutation.isPending} onPress={() => {
+                if (Platform.OS === 'web') {
+                    confirmHandoverMutation.mutate();
+                    return;
+                }
+                Alert.alert(t('Confirm Handover'), t('Confirm that you have handed over the item to the renter? The rental clock will start immediately.'), [
+                    { text: t('Cancel'), style: 'cancel' },
+                    { text: t('Confirm & Start Clock'), onPress: () => confirmHandoverMutation.mutate() },
+                ]);
+            }}>
                 {t('Confirm Handover & Start Clock')}
               </Button>
             </Card.Content>
           </Card>)}
 
         
-        <Card style={styles.card} mode="outlined">
+        <View style={styles.twoColGrid}>
+        <Card style={[styles.card, styles.gridCard]} mode="outlined">
           <Card.Content style={{ gap: 8 }}>
-            <Text variant="titleSmall" style={styles.sectionTitle}>{t('Booking Schedule')}</Text>
+            <View style={styles.cardIconHeader}>
+              <View style={[styles.miniIconBadge, { backgroundColor: '#E0F2FE' }]}>
+                <MaterialCommunityIcons name="calendar-clock" size={17} color="#0369A1" />
+              </View>
+              <Text variant="titleSmall" style={styles.sectionTitle}>{t('Booking Schedule')}</Text>
+            </View>
             <View style={styles.scheduleRow}>
-              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Duration:')}</Text>
+              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Duration')}</Text>
               <Text variant="bodyMedium" style={styles.scheduleVal}>
                 {booking.bookedUnits} {booking.billingUnit === 'HOUR'
             ? (booking.bookedUnits > 1 ? t('hours') : t('hour'))
@@ -865,87 +901,149 @@ export default function BookingDetailScreen() {
               </Text>
             </View>
             <View style={styles.scheduleRow}>
-              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Starts:')}</Text>
+              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Starts')}</Text>
               <Text variant="bodyMedium" style={styles.scheduleVal}>
                 {formatDate(booking.startAt)}
               </Text>
             </View>
             <View style={styles.scheduleRow}>
-              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Expected End:')}</Text>
+              <Text variant="bodyMedium" style={styles.scheduleLabel}>{t('Expected End')}</Text>
               <Text variant="bodyMedium" style={styles.scheduleVal}>
                 {formatDate(booking.effectiveEndAt || booking.expectedEndAt)}
               </Text>
             </View>
-            {booking.status === 'REQUESTED' && (<View style={styles.scheduleRow}>
-                <Text variant="bodyMedium" style={[styles.scheduleLabel, { color: '#E65100' }]}>
-                  {t('Owner must respond by:')}
-                </Text>
-                <Text variant="bodyMedium" style={{ color: '#E65100', fontWeight: '700' }}>
-                  {formatDate(booking.expiresAt)}
-                </Text>
+            {booking.status === 'REQUESTED' && (<View style={styles.deadlineBox}>
+                <Text style={styles.deadlineLabel}>{t('Owner must respond by')}</Text>
+                <Text style={styles.deadlineVal}>{formatDate(booking.expiresAt)}</Text>
               </View>)}
           </Card.Content>
         </Card>
 
         
-        <Card style={styles.card} mode="outlined">
-          <Card.Content>
-            <Text variant="titleSmall" style={styles.sectionTitle}>{t('Payment Breakdown')}</Text>
+        <Card style={[styles.card, styles.gridCard]} mode="outlined">
+          <Card.Content style={{ gap: 6 }}>
+            <View style={styles.cardIconHeader}>
+              <View style={[styles.miniIconBadge, { backgroundColor: '#DCFCE7' }]}>
+                <MaterialCommunityIcons name="shield-lock-outline" size={17} color="#15803D" />
+              </View>
+              <Text variant="titleSmall" style={styles.sectionTitle}>{t('Payment Breakdown')}</Text>
+            </View>
             <View style={styles.chargeRow}>
-              <Text variant="bodyMedium">
-                ₹{(booking.ratePerUnitPaise / 100).toFixed(0)} ×{' '}
+              <Text variant="bodyMedium" style={styles.scheduleLabel}>
+                ₹{(booking.ratePerUnitPaise / 100).toLocaleString('en-IN')} ×{' '}
                 {booking.bookedUnits}{' '}
                 {booking.billingUnit === 'HOUR' ? t('hr') : t('day')}
               </Text>
               <Text variant="bodyMedium" style={styles.chargeAmt}>
-                ₹{(booking.chargeCalculation.chargePaise / 100).toFixed(0)}
+                ₹{(booking.chargeCalculation.chargePaise / 100).toLocaleString('en-IN')}
               </Text>
             </View>
             <View style={styles.chargeRow}>
-              <Text variant="bodyMedium" style={{ color: '#2E7D32' }}>
+              <Text variant="bodyMedium" style={{ color: '#15803D' }}>
                 {t('+ Refundable Safe Deposit')}
               </Text>
-              <Text variant="bodyMedium" style={[styles.chargeAmt, { color: '#2E7D32' }]}>
-                ₹{(booking.chargeCalculation.depositPaise / 100).toFixed(0)}
+              <Text variant="bodyMedium" style={[styles.chargeAmt, { color: '#15803D' }]}>
+                ₹{(booking.chargeCalculation.depositPaise / 100).toLocaleString('en-IN')}
               </Text>
             </View>
             <Divider style={{ marginVertical: 6 }}/>
             <View style={styles.chargeRow}>
-              <Text variant="titleSmall" style={{ fontWeight: '800' }}>{t('Total Held in Escrow')}</Text>
-              <Text variant="titleSmall" style={[styles.chargeAmt, { fontWeight: '800', color: '#1565C0' }]}>
-                ₹{(booking.chargeCalculation.totalPaise / 100).toFixed(0)}
+              <Text variant="titleSmall" style={{ fontWeight: '800', color: '#0F172A' }}>
+                {booking.status === 'REQUESTED' || booking.status === 'ACCEPTED'
+                  ? t('Total Escrow Amount')
+                  : t('Total Held in Escrow')}
+              </Text>
+              <Text variant="titleSmall" style={[styles.chargeAmt, { fontWeight: '800', color: '#15803D' }]}>
+                ₹{(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')}
               </Text>
             </View>
 
-            {booking.escrowHoldKey && (<Chip icon="shield-lock" compact style={{ marginTop: 8, backgroundColor: '#E8F5E9', alignSelf: 'flex-start' }}>
+            {booking.escrowHoldKey && (<Chip icon="shield-lock" compact style={{ marginTop: 8, backgroundColor: '#DCFCE7', alignSelf: 'flex-start' }}>
                 {t('Held Securely in Escrow')}
               </Chip>)}
           </Card.Content>
         </Card>
+        </View>
 
         
-        {isOwner && booking.status === 'REQUESTED' && (<Card style={[styles.card, { backgroundColor: '#E8EAF6' }]} mode="outlined">
+        {isOwner && booking.status === 'REQUESTED' && (
+          <Card style={[styles.card, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', borderWidth: 1 }]} mode="outlined">
             <Card.Content>
-              <Text variant="titleSmall" style={{ fontWeight: '700', color: '#283593', marginBottom: 10 }}>
-                {t('Respond to Booking Request')}
+              <View style={[styles.cardIconHeader, { marginBottom: 4 }]}>
+                <View style={[styles.miniIconBadge, { backgroundColor: '#DCFCE7' }]}>
+                  <MaterialCommunityIcons name="calendar-check-outline" size={17} color="#15803D" />
+                </View>
+                <Text variant="titleSmall" style={{ fontWeight: '800', color: '#14532D' }}>
+                  {t('Action Required: Respond to Request')}
+                </Text>
+              </View>
+              <Text variant="bodySmall" style={{ color: '#166534', marginBottom: 14, lineHeight: 19 }}>
+                {`${t('Accepting locks this slot. The renter will then pay')} ₹${(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')} ${t('into escrow before pickup.')}`}
               </Text>
               <View style={styles.actionRow}>
-                <Button mode="outlined" textColor="#D32F2F" style={{ flex: 1 }} loading={respondMutation.isPending} onPress={() => Alert.alert(t('Decline Booking'), t('Decline this rental request?'), [
-                { text: t('No'), style: 'cancel' },
-                {
-                    text: t('Decline'),
-                    style: 'destructive',
-                    onPress: () => respondMutation.mutate('DECLINE'),
-                },
-            ])}>
-                  {t('Decline')}
-                </Button>
-                <Button mode="contained" buttonColor="#2E7D32" style={{ flex: 1 }} loading={respondMutation.isPending} onPress={() => respondMutation.mutate('ACCEPT')}>
-                  {t('Accept')}
-                </Button>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#FECACA',
+                    borderRadius: 12,
+                    paddingVertical: 12,
+                    opacity: respondMutation.isPending ? 0.7 : 1,
+                  }}
+                  activeOpacity={0.85}
+                  disabled={respondMutation.isPending}
+                  onPress={() => {
+                    if (Platform.OS === 'web') {
+                      respondMutation.mutate('DECLINE');
+                      return;
+                    }
+                    Alert.alert(t('Decline Booking'), t('Decline this rental request?'), [
+                      { text: t('No'), style: 'cancel' },
+                      {
+                        text: t('Decline'),
+                        style: 'destructive',
+                        onPress: () => respondMutation.mutate('DECLINE'),
+                      },
+                    ]);
+                  }}
+                >
+                  <MaterialCommunityIcons name="close-circle-outline" size={17} color="#DC2626" />
+                  <Text style={{ color: '#DC2626', fontWeight: '700', fontSize: 14 }}>{t('Decline')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: '#15803D',
+                    borderRadius: 12,
+                    paddingVertical: 12,
+                    opacity: respondMutation.isPending ? 0.7 : 1,
+                  }}
+                  activeOpacity={0.85}
+                  disabled={respondMutation.isPending}
+                  onPress={() => respondMutation.mutate('ACCEPT')}
+                >
+                  {respondMutation.isPending ? (
+                    <ActivityIndicator size={16} color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <MaterialCommunityIcons name="check-circle-outline" size={17} color="#FFFFFF" />
+                      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>{t('Accept Request')}</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
               </View>
             </Card.Content>
-          </Card>)}
+          </Card>
+        )}
 
         
         {isRenter && booking.status === 'ACCEPTED' && (<Card style={[styles.card, { backgroundColor: '#E8F5E9' }]} mode="outlined">
@@ -954,28 +1052,73 @@ export default function BookingDetailScreen() {
                 {t('Owner Accepted — Complete Payment')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#2E7D32', marginBottom: 10 }}>
-                {t('₹{{amount}} will be held safely in escrow until the item is returned and verified.', { amount: (booking.chargeCalculation.totalPaise / 100).toFixed(0) })}
+                {`₹${(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')} ${t('will be held safely in escrow until the item is returned and verified.')}`}
               </Text>
-              <Button mode="contained" icon="cash-lock" buttonColor="#1B5E20" loading={payMutation.isPending} onPress={() => Alert.alert(t('Confirm Payment'), t('Pay ₹{{amount}} into escrow to confirm your slot?', { amount: (booking.chargeCalculation.totalPaise / 100).toFixed(0) }), [
-                { text: t('Cancel'), style: 'cancel' },
-                { text: t('Pay & Confirm'), onPress: () => payMutation.mutate() },
-            ])}>
-                {t('Pay ₹{{amount}} Into Escrow', { amount: (booking.chargeCalculation.totalPaise / 100).toFixed(0) })}
-              </Button>
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  backgroundColor: '#1B5E20',
+                  borderRadius: 12,
+                  paddingVertical: 13,
+                  opacity: payMutation.isPending ? 0.7 : 1,
+                }}
+                activeOpacity={0.85}
+                disabled={payMutation.isPending}
+                onPress={() => {
+                  setActionFeedback({ type: '', text: '' });
+                  if (Platform.OS === 'web') {
+                      payMutation.mutate();
+                      return;
+                  }
+                  Alert.alert(t('Confirm Payment'), `${t('Pay')} ₹${(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')} ${t('into escrow to confirm your slot?')}`, [
+                      { text: t('Cancel'), style: 'cancel' },
+                      { text: t('Pay & Confirm'), onPress: () => payMutation.mutate() },
+                  ]);
+                }}
+              >
+                {payMutation.isPending ? (
+                  <ActivityIndicator size={16} color="#FFFFFF" />
+                ) : (
+                  <MaterialCommunityIcons name="cash-lock" size={18} color="#FFFFFF" />
+                )}
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
+                  {`${t('Pay')} ₹${(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')} ${t('Into Escrow')}`}
+                </Text>
+              </TouchableOpacity>
             </Card.Content>
           </Card>)}
 
         
-        {(booking.status === 'REQUESTED' || booking.status === 'ACCEPTED') && (isRenter || isOwner) && (<Button mode="text" textColor="#D32F2F" icon="close-circle" loading={cancelMutation.isPending} onPress={() => Alert.alert(t('Cancel Booking'), t('Are you sure you want to cancel this booking?'), [
+        {((isRenter && booking.status === 'REQUESTED') || (booking.status === 'ACCEPTED' && (isRenter || isOwner))) && (
+          <TouchableOpacity
+            style={styles.cancelBtn}
+            activeOpacity={0.85}
+            disabled={cancelMutation.isPending}
+            onPress={() => {
+              if (Platform.OS === 'web') {
+                cancelMutation.mutate();
+                return;
+              }
+              Alert.alert(t('Cancel Booking'), t('Are you sure you want to cancel this booking?'), [
                 { text: t('No'), style: 'cancel' },
-                {
-                    text: t('Yes, Cancel'),
-                    style: 'destructive',
-                    onPress: () => cancelMutation.mutate(),
-                },
-            ])}>
-            {t('Cancel Booking')}
-          </Button>)}
+                { text: t('Yes, Cancel'), style: 'destructive', onPress: () => cancelMutation.mutate() },
+              ]);
+            }}
+          >
+            {cancelMutation.isPending ? (
+              <ActivityIndicator size={16} color="#DC2626" />
+            ) : (
+              <>
+                <MaterialCommunityIcons name="close-circle-outline" size={18} color="#DC2626" />
+                <Text style={styles.cancelBtnText}>{t('Cancel Booking Request')}</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+        </View>
       </ScrollView>
 
       
@@ -1027,45 +1170,6 @@ export default function BookingDetailScreen() {
             ]);
         }}>
               {t('Snap Return Photo')}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-
-      
-      <Portal>
-        <Dialog visible={disputeDialogVisible} onDismiss={() => setDisputeDialogVisible(false)}>
-          <Dialog.Title>{t('Raise Damage Issue / Claim')}</Dialog.Title>
-          <Dialog.Content style={{ gap: 10 }}>
-            <Text variant="bodySmall" style={{ color: '#616161' }}>
-              {t('Specify the issue and claimed amount (up to deposit: ₹{{amount}}).', { amount: (booking.safeDepositPaise / 100).toFixed(0) })}
-            </Text>
-            <TextInput label={t('Claim Amount (₹)')} value={disputeAmount} onChangeText={setDisputeAmount} keyboardType="number-pad" mode="outlined" placeholder={t('Max ₹{{amount}}', { amount: (booking.safeDepositPaise / 100).toFixed(0) })}/>
-            <TextInput label={t('Issue Description & Evidence Notes')} value={disputeDescription} onChangeText={setDisputeDescription} multiline numberOfLines={3} mode="outlined" placeholder={t('e.g. Deep scratch on blade; motor vibrating excessively')}/>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setDisputeDialogVisible(false)}>{t('Cancel')}</Button>
-            <Button mode="contained" buttonColor="#D32F2F" disabled={!disputeDescription.trim() || !disputeAmount.trim() || createDisputeMutation.isPending} loading={createDisputeMutation.isPending} onPress={() => createDisputeMutation.mutate()}>
-              {t('File Claim')}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-
-      
-      <Portal>
-        <Dialog visible={contestDialogVisible} onDismiss={() => setContestDialogVisible(false)}>
-          <Dialog.Title>{t('Contest Damage Claim')}</Dialog.Title>
-          <Dialog.Content style={{ gap: 10 }}>
-            <Text variant="bodySmall" style={{ color: '#616161' }}>
-              {t("Explain why you disagree with the owner's claim. Your pickup photo proof and this explanation will be sent to the President for a binding ruling.")}
-            </Text>
-            <TextInput label={t('Your Counter Explanation')} value={contestNote} onChangeText={setContestNote} multiline numberOfLines={3} mode="outlined" placeholder={t('e.g. The scratch was already present at pickup as shown in pickup photo #1.')}/>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setContestDialogVisible(false)}>{t('Cancel')}</Button>
-            <Button mode="contained" buttonColor="#D32F2F" disabled={!contestNote.trim() || respondDisputeMutation.isPending} loading={respondDisputeMutation.isPending} onPress={() => respondDisputeMutation.mutate({ action: 'CONTEST', note: contestNote.trim() })}>
-              {t('Submit & Escalate')}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -1128,12 +1232,95 @@ export default function BookingDetailScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8F9FA' },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    scroll: { padding: 16, gap: 12, paddingBottom: 36 },
-    card: { borderRadius: 12, backgroundColor: '#FFFFFF' },
+    container: { flex: 1, backgroundColor: 'transparent' },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F1F5F9' },
+    scroll: { padding: 16, paddingBottom: 40 },
+    innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', gap: 14 },
+    heroCard: {
+        backgroundColor: '#15803D',
+        borderRadius: 18,
+        padding: 20,
+        gap: 14,
+        shadowColor: '#14532D',
+        shadowOpacity: 0.16,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 3,
+    },
+    heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' },
+    heroEyebrow: { fontSize: 11, fontWeight: '800', color: '#BBF7D0', letterSpacing: 0.8, marginBottom: 4 },
+    heroTitle: { fontSize: 21, fontWeight: '800', color: '#FFFFFF' },
+    heroStatusPill: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999 },
+    heroStatusText: { fontSize: 11, fontWeight: '800' },
+    heroPartiesRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    heroPartyBox: {
+        flex: 1,
+        backgroundColor: 'rgba(255,255,255,0.14)',
+        borderRadius: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        gap: 2,
+    },
+    heroPartyLabel: { fontSize: 10, fontWeight: '800', color: '#BBF7D0', letterSpacing: 0.7 },
+    heroPartyName: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+    heroPartyFlat: { fontSize: 12, color: '#DCFCE7' },
+    stepperCard: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
+        paddingVertical: 12,
+        paddingHorizontal: 10,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 4,
+    },
+    stepperItem: { flex: 1, alignItems: 'center', gap: 5 },
+    stepperDot: {
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: '#E2E8F0',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    stepperDotDone: { backgroundColor: '#16A34A' },
+    stepperDotActive: { backgroundColor: '#0284C7' },
+    stepperNum: { fontSize: 11, fontWeight: '800', color: '#64748B' },
+    stepperNumActive: { color: '#FFFFFF' },
+    stepperLabel: { fontSize: 11, fontWeight: '600', color: '#64748B', textAlign: 'center' },
+    stepperLabelActive: { color: '#0F172A', fontWeight: '700' },
+    twoColGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    gridCard: { flexGrow: 1, flexBasis: 340 },
+    cardIconHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 4 },
+    miniIconBadge: { width: 32, height: 32, borderRadius: 9, justifyContent: 'center', alignItems: 'center' },
+    deadlineBox: {
+        backgroundColor: '#FFFBEB',
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        borderRadius: 10,
+        padding: 10,
+        marginTop: 4,
+        gap: 2,
+    },
+    deadlineLabel: { fontSize: 11, fontWeight: '700', color: '#B45309' },
+    deadlineVal: { fontSize: 13, fontWeight: '800', color: '#92400E' },
+    cancelBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 7,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        borderRadius: 12,
+        paddingVertical: 12,
+    },
+    cancelBtnText: { fontSize: 13, fontWeight: '700', color: '#DC2626' },
+    card: { borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
+    topCard: { borderLeftWidth: 4, borderLeftColor: '#16A34A' },
     headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-    itemName: { fontWeight: '800', color: '#1565C0' },
+    itemName: { fontWeight: '800', color: '#0F172A' },
     catText: { color: '#757575', marginTop: 2 },
     partiesRow: {
         flexDirection: 'row',

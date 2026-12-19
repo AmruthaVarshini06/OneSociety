@@ -1,10 +1,11 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Modal, Image, TextInput, Alert, } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Modal, Image, TextInput, Alert, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { getMaintenanceAccounts, raiseExpenseQuery, getExpenseQueries, } from '../../../../src/services/society-help';
+import { getMaintenanceAccounts, raiseExpenseQuery, getExpenseQueries, downloadMonthlyStatementPdf } from '../../../../src/services/society-help';
 import apiClient from '../../../../src/api/client';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 export default function MaintenanceAccountsScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -17,6 +18,35 @@ export default function MaintenanceAccountsScreen() {
     const [questionText, setQuestionText] = useState('');
     const [existingQueries, setExistingQueries] = useState([]);
     const [submittingQuery, setSubmittingQuery] = useState(false);
+    const [downloadingPdf, setDownloadingPdf] = useState(false);
+    const [showAllMonths, setShowAllMonths] = useState(false);
+    const [selectedLedgerMonth, setSelectedLedgerMonth] = useState('ALL');
+    const [expandedIncomeMonths, setExpandedIncomeMonths] = useState({});
+
+    const handleDownloadStatement = async () => {
+        try {
+            setDownloadingPdf(true);
+            const targetMonth = data?.availableStatementMonths?.[0] || new Date().toISOString().slice(0, 7);
+            const res = await downloadMonthlyStatementPdf(targetMonth);
+            if (Platform.OS === 'web') {
+                const blob = new Blob([res.data], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `maintenance-statement-${targetMonth}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } else {
+                Alert.alert(t('Statement Ready'), `${t('Monthly statement PDF generated for')} ${targetMonth}.`);
+            }
+        } catch (err) {
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to download monthly statement PDF.'));
+        } finally {
+            setDownloadingPdf(false);
+        }
+    };
     const loadData = async () => {
         try {
             const res = await getMaintenanceAccounts();
@@ -64,11 +94,55 @@ export default function MaintenanceAccountsScreen() {
     const balanceRs = Math.round((data?.currentBalancePaise || 0) / 100);
     const incomeRs = Math.round((data?.totalIncomePaise || 0) / 100);
     const expenseRs = Math.round((data?.totalExpensePaise || 0) / 100);
+    const getEntryMonthKey = (entry) => {
+        if (!entry?.date)
+            return 'Other';
+        const d = new Date(entry.date);
+        if (Number.isNaN(d.getTime()))
+            return 'Other';
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+    const availableLedgerMonths = Array.from(
+        new Set((data?.entries || []).map((e) => getEntryMonthKey(e)).filter((m) => m !== 'Other'))
+    ).sort((a, b) => b.localeCompare(a));
     const filteredEntries = (data?.entries || []).filter((e) => {
+        if (selectedLedgerMonth !== 'ALL' && getEntryMonthKey(e) !== selectedLedgerMonth)
+            return false;
         if (filterType === 'ALL')
             return true;
+        if (filterType === 'SALARY') {
+            const text = `${e.category || ''} ${e.description || ''} ${e.paidTo || ''}`.toLowerCase();
+            return e.entryType === 'EXPENSE' && (text.includes('salary') || text.includes('watchman') || text.includes('guard') || text.includes('security'));
+        }
         return e.entryType === filterType;
     });
+    const ledgerDisplayItems = (() => {
+        const items = [];
+        const incomeGroups = {};
+        for (const entry of filteredEntries) {
+            if (entry.entryType === 'INCOME') {
+                const mk = getEntryMonthKey(entry);
+                if (!incomeGroups[mk]) {
+                    incomeGroups[mk] = {
+                        kind: 'INCOME_GROUP',
+                        monthKey: mk,
+                        totalPaise: 0,
+                        entries: [],
+                    };
+                    items.push(incomeGroups[mk]);
+                }
+                incomeGroups[mk].totalPaise += Number(entry.amountPaise || 0);
+                incomeGroups[mk].entries.push(entry);
+            }
+            else {
+                items.push({ kind: 'ENTRY', entry });
+            }
+        }
+        return items;
+    })();
+    const toggleIncomeGroup = (monthKey) => {
+        setExpandedIncomeMonths((prev) => ({ ...prev, [monthKey]: !prev[monthKey] }));
+    };
     const formatShortRupees = (val) => {
         if (val >= 100000)
             return `₹${(val / 100000).toFixed(1)}L`;
@@ -88,6 +162,19 @@ export default function MaintenanceAccountsScreen() {
         }
         return str;
     };
+    const parseMonthTimestamp = (raw) => {
+        if (!raw)
+            return 0;
+        const str = String(raw).trim();
+        const isoMatch = str.match(/^(\d{4})-(\d{2})/);
+        if (isoMatch)
+            return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, 1).getTime();
+        const parsed = Date.parse(`1 ${str}`);
+        return Number.isNaN(parsed) ? 0 : parsed;
+    };
+    const sortedMonthlyChartData = [...(data?.monthlyChartData || [])].sort(
+        (a, b) => parseMonthTimestamp(a.month) - parseMonthTimestamp(b.month)
+    );
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
                 setRefreshing(true);
                 loadData();
@@ -96,7 +183,7 @@ export default function MaintenanceAccountsScreen() {
       
       <View style={styles.balanceCard}>
         <Text style={styles.balanceLabel}>{t('TOTAL SOCIETY FUND BALANCE')}</Text>
-        <Text style={styles.balanceAmount}>₹{balanceRs.toLocaleString('en-IN')}</Text>
+        <Text style={styles.balanceAmount}>₹{formatLocaleNumber(balanceRs)}</Text>
 
         <View style={styles.cashFlowRow}>
           <View style={styles.cashFlowBox}>
@@ -105,7 +192,7 @@ export default function MaintenanceAccountsScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cashFlowLabel}>{t('Dues Collected')}</Text>
-              <Text style={styles.cashFlowValue}>₹{incomeRs.toLocaleString('en-IN')}</Text>
+              <Text style={styles.cashFlowValue}>₹{formatLocaleNumber(incomeRs)}</Text>
             </View>
           </View>
           <View style={styles.cashFlowBox}>
@@ -114,152 +201,255 @@ export default function MaintenanceAccountsScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.cashFlowLabel}>{t('Expense')}</Text>
-              <Text style={styles.cashFlowValue}>₹{expenseRs.toLocaleString('en-IN')}</Text>
+              <Text style={styles.cashFlowValue}>₹{formatLocaleNumber(expenseRs)}</Text>
             </View>
           </View>
         </View>
 
-        <TouchableOpacity style={styles.payDuesShortcut} onPress={() => router.push('/(app)/society-help/maintenance/pay')}>
-          <MaterialCommunityIcons name="credit-card-check" size={18} color="#FFFFFF"/>
-          <Text style={styles.payDuesShortcutText}>{t('Pay My Flat Maintenance Due')}</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+          <TouchableOpacity style={[styles.payDuesShortcut, { flex: 1, marginTop: 0 }]} onPress={() => router.push('/(app)/society-help/maintenance/pay')}>
+            <MaterialCommunityIcons name="credit-card-check" size={18} color="#FFFFFF"/>
+            <Text style={styles.payDuesShortcutText}>{t('Pay My Flat Maintenance Due')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.payDuesShortcut, { flex: 1, marginTop: 0, backgroundColor: '#0F766E' }]}
+            disabled={downloadingPdf}
+            onPress={handleDownloadStatement}
+          >
+            <MaterialCommunityIcons name="file-pdf-box" size={18} color="#FFFFFF"/>
+            <Text style={styles.payDuesShortcutText}>
+              {downloadingPdf ? t('Generating PDF...') : t('Monthly Statement (PDF)')}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       
-      {data?.efficiencyIndicators ? (<View style={styles.indicatorsGrid}>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#DCFCE7' }]}>
-                <MaterialCommunityIcons name="file-check-outline" size={20} color="#16A34A"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#15803D' }]}>{data.efficiencyIndicators.proofSharePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Proof Share')}</Text>
-            <Text style={styles.indSub}>{t('Expenses with verified bills')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#DBEAFE' }]}>
-                <MaterialCommunityIcons name="cash-check" size={20} color="#2563EB"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#1D4ED8' }]}>{data.efficiencyIndicators.collectionRatePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Collection Rate')}</Text>
-            <Text style={styles.indSub}>{t('Dues paid on time')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#FEF3C7' }]}>
-                <MaterialCommunityIcons name="clock-outline" size={20} color="#D97706"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#B45309' }]}>{data.efficiencyIndicators.monthsBalanceRemaining} {t('mo')}</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Burn Runway')}</Text>
-            <Text style={styles.indSub}>{t('Fund runway at avg burn')}</Text>
-          </View>
-          <View style={styles.indicatorCard}>
-            <View style={styles.indTopRow}>
-              <View style={[styles.indIconBox, { backgroundColor: '#F3E8FF' }]}>
-                <MaterialCommunityIcons name="wrench-outline" size={20} color="#7C3AED"/>
-              </View>
-              <Text style={[styles.indVal, { color: '#6D28D9' }]}>{data.efficiencyIndicators.complaintLinkedSharePercent}%</Text>
-            </View>
-            <Text style={styles.indTitle}>{t('Complaint Linked')}</Text>
-            <Text style={styles.indSub}>{t('Direct issue fixes')}</Text>
-          </View>
-        </View>) : null}
-
-      
-      {data?.monthlyChartData && data.monthlyChartData.length > 0 ? (<View style={styles.chartCard}>
+      {sortedMonthlyChartData.length > 0 ? (<View style={styles.chartCard}>
           <View style={styles.chartHeaderRow}>
             <Text style={styles.chartTitle}>{t('Monthly Collections vs Expenses')}</Text>
-            <View style={styles.chartLegend}>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#16A34A' }]}/>
-                <Text style={styles.legendText}>{t('Dues Collected')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <View style={styles.chartLegend}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#16A34A' }]}/>
+                  <Text style={styles.legendText}>{t('Dues Collected')}</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#DC2626' }]}/>
+                  <Text style={styles.legendText}>{t('Expense')}</Text>
+                </View>
               </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: '#DC2626' }]}/>
-                <Text style={styles.legendText}>{t('Expense')}</Text>
-              </View>
+              {sortedMonthlyChartData.length > 6 ? (
+                <TouchableOpacity
+                  style={styles.monthTogglePill}
+                  onPress={() => setShowAllMonths((p) => !p)}
+                >
+                  <Text style={styles.monthToggleText}>
+                    {showAllMonths ? t('Last 6 Months') : t('All 12 Months')}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
-          <View style={styles.chartRow}>
-            {data.monthlyChartData.map((m) => {
-                const maxVal = Math.max(m.incomeRs, m.expenseRs, 10000);
-                const incHeight = Math.max(16, (m.incomeRs / maxVal) * 84);
-                const expHeight = Math.max(16, (m.expenseRs / maxVal) * 84);
-                return (<View key={m.month} style={styles.barGroup}>
-                  <View style={styles.barsContainer}>
-                    <View style={styles.barCol}>
-                      <Text style={styles.barValueText}>{formatShortRupees(m.incomeRs)}</Text>
-                      <View style={[styles.bar, styles.barIncome, { height: incHeight }]}/>
+
+          <View style={styles.tableWrap}>
+            <View style={styles.tableHeaderRow}>
+              <Text style={[styles.tableHeadCell, { flex: 1.2 }]}>{t('Month')}</Text>
+              <Text style={[styles.tableHeadCell, { flex: 1, textAlign: 'right' }]}>{t('Dues Collected')}</Text>
+              <Text style={[styles.tableHeadCell, { flex: 1, textAlign: 'right' }]}>{t('Expenses')}</Text>
+              <Text style={[styles.tableHeadCell, { flex: 1.1, textAlign: 'right' }]}>{t('Net')}</Text>
+            </View>
+            {(() => {
+                const visibleMonths = (showAllMonths
+                    ? sortedMonthlyChartData
+                    : sortedMonthlyChartData.slice(-6)
+                ).slice().reverse();
+                const totalInc = visibleMonths.reduce((s, x) => s + x.incomeRs, 0);
+                const totalExp = visibleMonths.reduce((s, x) => s + x.expenseRs, 0);
+                const totalNet = totalInc - totalExp;
+                return (
+                  <>
+                    {visibleMonths.map((m, idx) => {
+                        const netRs = m.incomeRs - m.expenseRs;
+                        const isSurplus = netRs >= 0;
+                        return (
+                          <View
+                            key={m.month}
+                            style={[styles.tableDataRow, idx % 2 === 1 && styles.tableRowAlt]}
+                          >
+                            <Text style={[styles.tableMonthCell, { flex: 1.2 }]}>
+                              {formatMonthLabel(m.month)}
+                            </Text>
+                            <Text style={[styles.tableNumCell, { flex: 1, color: '#15803D' }]}>
+                              +₹{formatLocaleNumber(m.incomeRs)}
+                            </Text>
+                            <Text style={[styles.tableNumCell, { flex: 1, color: '#DC2626' }]}>
+                              -₹{formatLocaleNumber(m.expenseRs)}
+                            </Text>
+                            <View style={{ flex: 1.1, alignItems: 'flex-end' }}>
+                              <View style={[styles.netPill, { backgroundColor: isSurplus ? '#DCFCE7' : '#FEE2E2' }]}>
+                                <Text style={[styles.netPillText, { color: isSurplus ? '#15803D' : '#B91C1C' }]}>
+                                  {`${isSurplus ? '+' : '-'}₹${formatLocaleNumber(Math.abs(netRs))}`}
+                                </Text>
+                              </View>
+                            </View>
+                          </View>
+                        );
+                    })}
+                    <View style={styles.tableFooterRow}>
+                      <Text style={[styles.tableFooterLabel, { flex: 1.2 }]}>
+                        {showAllMonths ? t('12-Month Total') : t('6-Month Total')}
+                      </Text>
+                      <Text style={[styles.tableFooterNum, { flex: 1, color: '#15803D' }]}>
+                        +₹{formatLocaleNumber(totalInc)}
+                      </Text>
+                      <Text style={[styles.tableFooterNum, { flex: 1, color: '#DC2626' }]}>
+                        -₹{formatLocaleNumber(totalExp)}
+                      </Text>
+                      <Text style={[styles.tableFooterNum, { flex: 1.1, color: totalNet >= 0 ? '#15803D' : '#B91C1C' }]}>
+                        {`${totalNet >= 0 ? '+' : '-'}₹${formatLocaleNumber(Math.abs(totalNet))}`}
+                      </Text>
                     </View>
-                    <View style={styles.barCol}>
-                      <Text style={styles.barValueText}>{formatShortRupees(m.expenseRs)}</Text>
-                      <View style={[styles.bar, styles.barExpense, { height: expHeight }]}/>
-                    </View>
-                  </View>
-                  <Text style={styles.barLabel}>{formatMonthLabel(m.month)}</Text>
-                </View>);
-            })}
+                  </>
+                );
+            })()}
           </View>
         </View>) : null}
 
       
-      {data?.categorySpending && data.categorySpending.length > 0 ? (<View style={styles.categoryCard}>
-          <Text style={styles.chartTitle}>{t('Category Spending vs Budget')}</Text>
-          {data.categorySpending.map((cat) => (<View key={cat.category} style={styles.catRow}>
-              <View style={styles.catHeader}>
-                <Text style={styles.catName}>{cat.category}</Text>
-                <Text style={styles.catAmount}>₹{cat.amountRs.toLocaleString('en-IN')}</Text>
-              </View>
-              <View style={styles.progressTrack}>
-                <View style={[
-                    styles.progressBar,
-                    {
-                        width: `${Math.min(100, cat.sharePercent)}%`,
-                        backgroundColor: cat.amountRs > cat.budgetRs && cat.budgetRs > 0 ? '#DC2626' : '#1E3A8A',
-                    },
-                ]}/>
-              </View>
-              <Text style={styles.catMeta}>
-                {t('{{percent}}% of total expenses • Budget: ₹{{budget}}/mo', { percent: cat.sharePercent, budget: cat.budgetRs.toLocaleString('en-IN') })}
-              </Text>
-            </View>))}
-        </View>) : null}
+      {(data?.anomalyCount || 0) > 0 ? (
+        <View style={styles.anomalyBanner}>
+          <MaterialCommunityIcons name="alert-decagram" size={20} color="#B91C1C"/>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.anomalyBannerTitle}>
+              {`${data.anomalyCount} ${t('Unusual Expense(s) Flagged (>30% above 6-month average)')}`}
+            </Text>
+            <Text style={styles.anomalyBannerSub}>
+              {data.anomalies?.[0]?.anomalyReason
+                ? `${data.anomalies[0].category}: ${data.anomalies[0].anomalyReason}`
+                : t('Review highlighted entries below in the transparent ledger.')}
+            </Text>
+          </View>
+        </View>
+      ) : null}
 
-      
       <View style={styles.ledgerHeader}>
         <Text style={styles.chartTitle}>{t('Transparent Transaction Ledger')}</Text>
         <View style={styles.filterTabs}>
-          {['ALL', 'EXPENSE', 'INCOME'].map((tab) => (<TouchableOpacity key={tab} style={[styles.fTab, filterType === tab && styles.fTabActive]} onPress={() => setFilterType(tab)}>
+          {['ALL', 'EXPENSE', 'INCOME', 'SALARY'].map((tab) => (<TouchableOpacity key={tab} style={[styles.fTab, filterType === tab && styles.fTabActive]} onPress={() => setFilterType(tab)}>
               <Text style={[styles.fTabText, filterType === tab && styles.fTabTextActive]}>
-                {tab === 'INCOME' ? t('Dues Collected') : t(tab)}
+                {tab === 'INCOME' ? t('Dues Collected') : tab === 'SALARY' ? t('Salary') : t(tab)}
               </Text>
             </TouchableOpacity>))}
         </View>
       </View>
 
-      {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 20 }}/>) : (filteredEntries.map((entry) => {
+      {availableLedgerMonths.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthFilterScroll} contentContainerStyle={styles.monthFilterRow}>
+          <TouchableOpacity
+            style={[styles.monthFilterChip, selectedLedgerMonth === 'ALL' && styles.monthFilterChipActive]}
+            onPress={() => setSelectedLedgerMonth('ALL')}
+          >
+            <Text style={[styles.monthFilterText, selectedLedgerMonth === 'ALL' && styles.monthFilterTextActive]}>
+              {t('All Months')}
+            </Text>
+          </TouchableOpacity>
+          {availableLedgerMonths.map((mk) => (
+            <TouchableOpacity
+              key={mk}
+              style={[styles.monthFilterChip, selectedLedgerMonth === mk && styles.monthFilterChipActive]}
+              onPress={() => setSelectedLedgerMonth(mk)}
+            >
+              <Text style={[styles.monthFilterText, selectedLedgerMonth === mk && styles.monthFilterTextActive]}>
+                {formatMonthLabel(mk)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      ) : null}
+
+      {loading ? (<ActivityIndicator color="#1E3A8A" style={{ marginTop: 20 }}/>) : (ledgerDisplayItems.map((item) => {
+            if (item.kind === 'INCOME_GROUP') {
+                const isExpanded = !!expandedIncomeMonths[item.monthKey];
+                const flatCount = item.entries.length;
+                return (
+                  <View key={`inc-${item.monthKey}`} style={[styles.txnCard, styles.incomeGroupCard]}>
+                    <TouchableOpacity style={styles.txnHeader} activeOpacity={0.75} onPress={() => toggleIncomeGroup(item.monthKey)}>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <Text style={styles.txnCategory}>{t('Maintenance Collections')}</Text>
+                          <View style={styles.flatCountPill}>
+                            <Text style={styles.flatCountText}>
+                              {`${flatCount} ${flatCount === 1 ? t('Flat') : t('Flats')}`}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.txnDesc}>
+                          {`${formatMonthLabel(item.monthKey)} • ${t('Tap to view flat-by-flat receipts')}`}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={[styles.txnAmount, { color: '#16A34A' }]}>
+                          +₹{formatLocaleNumber(item.totalPaise / 100)}
+                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 4 }}>
+                          <Text style={styles.expandLinkText}>
+                            {isExpanded ? t('Hide Flats') : t('View Flats')}
+                          </Text>
+                          <MaterialCommunityIcons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={15} color="#1E3A8A"/>
+                        </View>
+                      </View>
+                    </TouchableOpacity>
+
+                    {isExpanded ? (
+                      <View style={styles.flatBreakdownList}>
+                        {item.entries.map((sub, idx) => (
+                          <View key={sub._id} style={[styles.flatBreakdownRow, idx % 2 === 1 && styles.flatBreakdownAlt]}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.flatBreakdownName}>{sub.payeeOrPayer}</Text>
+                              <Text style={styles.flatBreakdownMeta}>
+                                {sub.entryNumber} • {formatLocaleDate(sub.date, { month: 'short', day: 'numeric' })} • {translateIfKnown(`paymentMode.${sub.paymentMode}`, sub.paymentMode)}
+                              </Text>
+                            </View>
+                            <Text style={styles.flatBreakdownAmt}>
+                              +₹{formatLocaleNumber(sub.amountPaise / 100)}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+            }
+            const entry = item.entry;
             const isIncome = entry.entryType === 'INCOME';
-            return (<View key={entry._id} style={styles.txnCard}>
+            return (<View key={entry._id} style={[styles.txnCard, entry.isAnomaly && styles.txnCardAnomaly]}>
               <View style={styles.txnHeader}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.txnCategory}>{entry.category}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text style={styles.txnCategory}>{translateIfKnown(`expenseCategory.${entry.category}`, entry.category)}</Text>
+                    {entry.isAnomaly ? (
+                      <View style={styles.anomalyBadge}>
+                        <MaterialCommunityIcons name="alert-outline" size={12} color="#B91C1C"/>
+                        <Text style={styles.anomalyBadgeText}>
+                          {`+${entry.percentAboveAvg}% ${t('vs 6-mo avg')}`}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <Text style={styles.txnDesc}>{entry.description}</Text>
                 </View>
                 <Text style={[
                     styles.txnAmount,
                     isIncome ? { color: '#16A34A' } : { color: '#DC2626' },
                 ]}>
-                  {isIncome ? '+' : '-'}₹{(entry.amountPaise / 100).toLocaleString('en-IN')}
+                  {isIncome ? '+' : '-'}₹{formatLocaleNumber(entry.amountPaise / 100)}
                 </Text>
               </View>
 
               <View style={styles.txnMetaRow}>
                 <Text style={styles.txnMeta}>
-                  {entry.entryNumber} • {new Date(entry.date).toLocaleDateString([], { month: 'short', day: 'numeric' })} • {entry.paymentMode}
+                  {entry.entryNumber} • {formatLocaleDate(entry.date, { month: 'short', day: 'numeric' })} • {translateIfKnown(`paymentMode.${entry.paymentMode}`, entry.paymentMode)}
                 </Text>
                 <Text style={styles.txnPayee}>{entry.payeeOrPayer}</Text>
               </View>
@@ -274,10 +464,17 @@ export default function MaintenanceAccountsScreen() {
 
               
               <View style={styles.txnActionRow}>
-                {entry.proofPhotos && entry.proofPhotos.length > 0 ? (<TouchableOpacity style={styles.proofBtn} onPress={() => setProofModalPhoto(entry.proofPhotos[0])}>
-                    <MaterialCommunityIcons name="file-check" size={16} color="#16A34A"/>
-                    <Text style={styles.proofBtnText}>{t('View Bill / Work Proof')}</Text>
-                  </TouchableOpacity>) : (<Text style={styles.noProofText}>{t('No receipt photo')}</Text>)}
+                {!isIncome ? (
+                  entry.proofPhotos && entry.proofPhotos.length > 0 ? (<TouchableOpacity style={styles.proofBtn} onPress={() => setProofModalPhoto(entry.proofPhotos[0])}>
+                      <MaterialCommunityIcons name="file-check" size={16} color="#16A34A"/>
+                      <Text style={styles.proofBtnText}>{t('View Bill / Work Proof')}</Text>
+                    </TouchableOpacity>) : (<Text style={styles.noProofText}>{t('No receipt photo')}</Text>)
+                ) : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <MaterialCommunityIcons name="check-circle-outline" size={15} color="#15803D"/>
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#15803D' }}>{t('Maintenance Income')}</Text>
+                  </View>
+                )}
 
                 {!isIncome ? (<TouchableOpacity style={styles.queryBtn} onPress={() => handleOpenQueries(entry)}>
                     <MaterialCommunityIcons name="comment-question-outline" size={16} color="#1E3A8A"/>
@@ -315,8 +512,8 @@ export default function MaintenanceAccountsScreen() {
 
             {queryModalEntry ? (<ScrollView>
                 <Text style={styles.queryEntryName}>
-                  {queryModalEntry.category}: {queryModalEntry.description} (₹
-                  {(queryModalEntry.amountPaise / 100).toLocaleString('en-IN')})
+                  {translateIfKnown(`expenseCategory.${queryModalEntry.category}`, queryModalEntry.category)}: {queryModalEntry.description} (₹
+                  {formatLocaleNumber(queryModalEntry.amountPaise / 100)})
                 </Text>
 
                 
@@ -342,7 +539,7 @@ export default function MaintenanceAccountsScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 860, alignSelf: 'center' },
     balanceCard: {
@@ -405,28 +602,59 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
         marginBottom: 16,
+        overflow: 'hidden',
     },
     chartHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
     chartTitle: { fontSize: 16, fontWeight: '800', color: '#1E293B' },
-    chartRow: {
+    monthTogglePill: {
+        backgroundColor: '#EFF6FF',
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 999,
+    },
+    monthToggleText: { fontSize: 11.5, fontWeight: '700', color: '#1E3A8A' },
+    tableWrap: {
+        marginTop: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        overflow: 'hidden',
+    },
+    tableHeaderRow: {
         flexDirection: 'row',
-        justifyContent: 'space-around',
-        alignItems: 'flex-end',
-        minHeight: 132,
-        paddingTop: 18,
-        paddingBottom: 6,
-        marginTop: 8,
+        alignItems: 'center',
+        backgroundColor: '#F1F5F9',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#E2E8F0',
+    },
+    tableHeadCell: { fontSize: 11.5, fontWeight: '800', color: '#475569' },
+    tableDataRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        backgroundColor: '#FFFFFF',
         borderBottomWidth: 1,
         borderBottomColor: '#F1F5F9',
     },
-    barGroup: { alignItems: 'center', gap: 6 },
-    barsContainer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-    barCol: { alignItems: 'center', gap: 4 },
-    barValueText: { fontSize: 11, fontWeight: '700', color: '#475569' },
-    bar: { width: 22, borderRadius: 6 },
-    barIncome: { backgroundColor: '#16A34A' },
-    barExpense: { backgroundColor: '#DC2626' },
-    barLabel: { fontSize: 12, color: '#475569', fontWeight: '700' },
+    tableRowAlt: { backgroundColor: '#F8FAFC' },
+    tableMonthCell: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
+    tableNumCell: { fontSize: 13, fontWeight: '700', textAlign: 'right' },
+    netPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+    netPillText: { fontSize: 11.5, fontWeight: '800' },
+    tableFooterRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#EFF6FF',
+        paddingHorizontal: 12,
+        paddingVertical: 11,
+    },
+    tableFooterLabel: { fontSize: 13, fontWeight: '800', color: '#1E3A8A' },
+    tableFooterNum: { fontSize: 13, fontWeight: '900', textAlign: 'right' },
     chartLegend: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     legendDot: { width: 10, height: 10, borderRadius: 5 },
@@ -523,4 +751,68 @@ const styles = StyleSheet.create({
     },
     sendQueryBtn: { backgroundColor: '#1E3A8A', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginTop: 10 },
     sendQueryBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+    anomalyBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        borderRadius: 12,
+        padding: 12,
+        marginBottom: 12,
+    },
+    anomalyBannerTitle: { fontSize: 13, fontWeight: '800', color: '#991B1B' },
+    anomalyBannerSub: { fontSize: 11.5, color: '#B91C1C', marginTop: 2 },
+    txnCardAnomaly: { borderColor: '#FCA5A5', borderLeftWidth: 4, borderLeftColor: '#DC2626' },
+    anomalyBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+        backgroundColor: '#FEE2E2',
+        paddingHorizontal: 7,
+        paddingVertical: 2,
+        borderRadius: 999,
+    },
+    anomalyBadgeText: { fontSize: 10.5, fontWeight: '800', color: '#B91C1C' },
+    monthFilterScroll: { marginBottom: 10 },
+    monthFilterRow: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
+    monthFilterChip: {
+        paddingHorizontal: 11,
+        paddingVertical: 6,
+        borderRadius: 999,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    monthFilterChipActive: { backgroundColor: '#1E3A8A', borderColor: '#1E3A8A' },
+    monthFilterText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+    monthFilterTextActive: { color: '#FFFFFF' },
+    incomeGroupCard: { borderLeftWidth: 4, borderLeftColor: '#16A34A' },
+    flatCountPill: {
+        backgroundColor: '#DCFCE7',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 999,
+    },
+    flatCountText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
+    expandLinkText: { fontSize: 11.5, fontWeight: '700', color: '#1E3A8A' },
+    flatBreakdownList: {
+        marginTop: 10,
+        borderTopWidth: 1,
+        borderTopColor: '#E2E8F0',
+        paddingTop: 6,
+    },
+    flatBreakdownRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 7,
+        paddingHorizontal: 8,
+        borderRadius: 6,
+    },
+    flatBreakdownAlt: { backgroundColor: '#F8FAFC' },
+    flatBreakdownName: { fontSize: 12.5, fontWeight: '700', color: '#1E293B' },
+    flatBreakdownMeta: { fontSize: 11, color: '#64748B', marginTop: 1 },
+    flatBreakdownAmt: { fontSize: 12.5, fontWeight: '800', color: '#16A34A' },
 });

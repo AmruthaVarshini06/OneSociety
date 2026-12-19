@@ -229,6 +229,10 @@ async function closePaymentWindow(orderId, societyId, actorId) {
     return { ...order, status: finalStatus };
 }
 async function getCommitmentSummary(orderId, societyId) {
+    const orderRes = await (0, supabase_1.query)(`SELECT individual_price_paise, selected_tier_price_paise FROM group_orders WHERE id = $1`, [orderId]);
+    const orderRow = orderRes.rows[0] || {};
+    const orderIndividualPaise = Number(orderRow.individual_price_paise || 0);
+
     const res = await (0, supabase_1.query)(`SELECT c.*, f.number as flat_number, b.name as block_name, u.username as user_username
      FROM commitments c
      LEFT JOIN flats f ON f.id = c.flat_id
@@ -239,17 +243,33 @@ async function getCommitmentSummary(orderId, societyId) {
     const counts = { total: 0, paid: 0, pending: 0, cancelled: 0, refunded: 0 };
     let totalPaidPaise = 0;
     let totalPaidUnits = 0;
+    let totalSocietySavingsPaise = 0;
     const formatted = commitments.map((c) => {
         counts.total++;
         const totalAmt = Number(c.total_amount_paise);
         const qty = Number(c.quantity);
+        const unitPrice = Number(c.price_per_unit_paise || 0) > 0
+            ? Number(c.price_per_unit_paise)
+            : Math.round(totalAmt / Math.max(1, qty));
+        const individualUnitPaise = orderIndividualPaise > 0
+            ? orderIndividualPaise
+            : (unitPrice > 0 ? Math.round(unitPrice * 1.25) : 0);
+        const savingsPerUnitPaise = unitPrice > 0 ? Math.max(0, individualUnitPaise - unitPrice) : 0;
+        const flatSavingsPaise = savingsPerUnitPaise * qty;
+        const savingsPercent = individualUnitPaise > 0 && savingsPerUnitPaise > 0
+            ? Math.round((savingsPerUnitPaise / individualUnitPaise) * 100)
+            : 0;
+
         if (c.status === 'PAID') {
             counts.paid++;
             totalPaidPaise += totalAmt;
             totalPaidUnits += qty;
+            totalSocietySavingsPaise += flatSavingsPaise;
         }
-        else if (c.status === 'PENDING')
+        else if (c.status === 'PENDING') {
             counts.pending++;
+            totalSocietySavingsPaise += flatSavingsPaise;
+        }
         else if (c.status === 'CANCELLED')
             counts.cancelled++;
         else if (c.status === 'REFUNDED')
@@ -260,8 +280,12 @@ async function getCommitmentSummary(orderId, societyId) {
             flatNumber: flatLabel,
             residentName: c.user_username ?? 'Resident',
             quantityWanted: qty,
-            pricePerUnit: Number(c.price_per_unit_paise || 0),
+            pricePerUnit: unitPrice,
             totalAmountPaise: totalAmt,
+            individualUnitPaise,
+            savingsPerUnitPaise,
+            flatSavingsPaise,
+            savingsPercent,
             status: c.status,
             paidAt: c.paid_at ? new Date(c.paid_at) : undefined,
         };
@@ -270,6 +294,7 @@ async function getCommitmentSummary(orderId, societyId) {
         counts,
         totalPaidPaise,
         totalPaidUnits,
+        totalSocietySavingsPaise,
         commitments: formatted,
     };
 }

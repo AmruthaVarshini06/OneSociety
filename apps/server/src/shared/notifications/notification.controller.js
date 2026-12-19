@@ -36,6 +36,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getNotifications = getNotifications;
 exports.markAsRead = markAsRead;
 exports.markAllAsRead = markAllAsRead;
+exports.deleteOne = deleteOne;
+exports.clearAll = clearAll;
 const svc = __importStar(require("./notification.service"));
 async function getNotifications(req, res) {
     const isRead = req.query.isRead !== undefined ? req.query.isRead === 'true' : undefined;
@@ -55,4 +57,16 @@ async function markAsRead(req, res) {
 async function markAllAsRead(req, res) {
     const count = await svc.markAllNotificationsRead(req.user.userId);
     res.json({ message: 'All notifications marked as read', modifiedCount: count });
+}
+async function deleteOne(req, res) {
+    const deleted = await svc.deleteNotification(req.params.id, req.user.userId);
+    if (!deleted) {
+        res.status(404).json({ message: 'Notification not found' });
+        return;
+    }
+    res.json({ message: 'Notification cleared' });
+}
+async function clearAll(req, res) {
+    const count = await svc.clearAllNotifications(req.user.userId);
+    res.json({ message: 'All notifications cleared', deletedCount: count });
 }

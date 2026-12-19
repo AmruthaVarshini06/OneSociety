@@ -8,10 +8,11 @@ const zod_1 = require("zod");
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 function errorHandler(err, _req, res, _next) {
     if (err instanceof zod_1.ZodError) {
+        const issues = Array.isArray(err.issues) ? err.issues : (Array.isArray(err.errors) ? err.errors : []);
         res.status(400).json({
             message: 'Validation error',
-            errors: err.errors.map((e) => ({
-                path: e.path.join('.'),
+            errors: issues.map((e) => ({
+                path: Array.isArray(e.path) ? e.path.join('.') : String(e.path ?? ''),
                 message: e.message,
             })),
         });

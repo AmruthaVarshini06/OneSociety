@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" width="400" height="260">
+  <rect width="400" height="260" rx="18" fill="#EFF6FF"/>
+  <rect x="175" y="75" width="38" height="105" rx="6" transform="rotate(20 194 127)" fill="#F59E0B" stroke="#B45309" stroke-width="4"/>
+          <rect x="208" y="45" width="12" height="45" rx="4" transform="rotate(20 214 67)" fill="#1E3A8A"/>
+          <circle cx="246" cy="192" r="18" fill="#DC2626" stroke="#991B1B" stroke-width="3"/>
+          <path d="M234 182 Q246 192 258 202" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="3,3"/>
+  <text x="200" y="246" font-family="Arial, sans-serif" font-size="13" font-weight="bold" fill="#1D4ED8" text-anchor="middle">SPORTS • BAT & BALLS</text>
+</svg>

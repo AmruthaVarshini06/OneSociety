@@ -39,6 +39,7 @@ exports.getMyProfile = getMyProfile;
 exports.getSupplierById = getSupplierById;
 exports.updateMyProfile = updateMyProfile;
 exports.verifySupplier = verifySupplier;
+exports.deleteSupplier = deleteSupplier;
 const supplier_schema_1 = require("./supplier.schema");
 const supplierService = __importStar(require("./supplier.service"));
 async function registerSupplier(req, res) {
@@ -84,6 +85,10 @@ async function verifySupplier(req, res) {
         message: `Supplier ${data.action === 'approve' ? 'approved' : 'rejected'}`,
         supplier: sanitize(supplier),
     });
+}
+async function deleteSupplier(req, res) {
+    const result = await supplierService.deleteSupplier(req.params.id, req.user.userId, req.user.societyId);
+    res.json({ message: 'Supplier removed', supplier: result });
 }
 function sanitize(doc) {
     if (doc && typeof doc.toObject === 'function') {

@@ -42,10 +42,13 @@ router.get('/', auth_1.authenticate, async (req, res) => {
     const { userId, role } = req.user;
     const { agreementId, date } = req.query;
     if (agreementId) {
-        const visits = await (0, supabase_1.query)('SELECT * FROM service_visits WHERE agreement_id = $1 ORDER BY scheduled_date ASC', [agreementId]);
+        const visits = await (0, supabase_1.query)(`SELECT visits.* FROM service_visits visits
+            JOIN service_agreements agreements ON agreements.id = visits.agreement_id
+            WHERE visits.agreement_id = $1 AND agreements.society_id = $2
+            ORDER BY visits.scheduled_date ASC`, [agreementId, req.user.societyId]);
         return res.json(visits.rows);
     }
-    if (role === 'provider_external' || role === 'provider_internal') {
+    if (['provider_external', 'maid_external', 'tutor_external', 'provider_internal'].includes(role)) {
         if (date === 'today') {
             return res.json(await svc.getTodayVisits(userId));
         }

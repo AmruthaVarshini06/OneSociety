@@ -8,12 +8,12 @@ export default function ServicesLayout() {
     const { from } = useGlobalSearchParams();
     const pathname = usePathname();
     const handleBack = (canGoBack) => {
-        if (from === 'home' && pathname === '/services/my-services') {
-            router.replace('/(app)/home');
-            return;
-        }
         if (canGoBack || router.canGoBack()) {
             router.back();
+            return;
+        }
+        if (from === 'home' && pathname === '/services/my-services') {
+            router.replace('/(app)/home');
             return;
         }
         if (pathname !== '/services' && pathname.startsWith('/services/')) {

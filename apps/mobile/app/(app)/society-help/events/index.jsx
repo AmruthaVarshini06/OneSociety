@@ -5,6 +5,8 @@ import { getEventsDashboard } from '../../../../src/services/society-help';
 import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDate, translateIfKnown } from '../../../../src/i18n';
+import { getSecurityEventType } from '../../../../src/utils/security-events';
 export default function EventsIndexScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -34,7 +36,7 @@ export default function EventsIndexScreen() {
         }
         if (Platform.OS !== 'web') {
             try {
-                await Share.share({ message: `OneSociety Event Guest Pass (${ev.title}): ${url}`, url });
+                await Share.share({ message: `OneSociety Event Guest Pass (${translateIfKnown(ev.title, ev.title)}): ${url}`, url });
                 return;
             }
             catch {
@@ -93,17 +95,14 @@ export default function EventsIndexScreen() {
                   <Text style={styles.flatPillText}>{t('Flat {{flatCode}}', { flatCode: ev.hostFlatCode })}</Text>
                 </View>
                 <Text style={styles.eventDate}>
-                  {new Date(ev.startDate).toLocaleDateString([], {
-                month: 'short',
-                day: 'numeric',
-            })}{' '}
+                  {formatLocaleDate(ev.startDate, { month: 'short', day: 'numeric' })}{' '}
                   • {ev.dailyTimeFrom} - {ev.dailyTimeTo}
                 </Text>
               </View>
 
-              <Text style={styles.eventTitle}>{ev.title}</Text>
+              <Text style={styles.eventTitle}>{translateIfKnown(ev.title, ev.title)}</Text>
               <Text style={styles.eventType}>
-                {ev.eventType}{ev.useCommonAreas && ev.commonAreaName ? ` • 📍 ${ev.commonAreaName}` : ''}
+                {translateIfKnown(getSecurityEventType(ev.eventType), getSecurityEventType(ev.eventType))}{ev.useCommonAreas && ev.commonAreaName ? ` • 📍 ${ev.commonAreaName}` : ''}
               </Text>
 
               
@@ -111,7 +110,9 @@ export default function EventsIndexScreen() {
                 <View style={styles.statItem}>
                   <MaterialCommunityIcons name="account-group" size={16} color="#1E3A8A"/>
                   <Text style={styles.statText}>
-                    {t('Visitors: {{entered}} entered / ~{{est}} exp', { entered: ev.guestsEnteredCount || 0, est: ev.estimatedVisitors })}
+                    {ev.estimatedVisitors != null
+                      ? t('Visitors: {{entered}} entered / ~{{est}} exp', { entered: ev.guestsEnteredCount || 0, est: ev.estimatedVisitors })
+                      : t('Visitors: {{entered}} entered', { entered: ev.guestsEnteredCount || 0 })}
                   </Text>
                 </View>
                 {ev.expectedVehicles ? (<View style={styles.statItem}>
@@ -178,13 +179,13 @@ export default function EventsIndexScreen() {
               </TouchableOpacity>
             </View>
             {passModalEvent ? (<>
-                <Text style={styles.modalSub}>{passModalEvent.title}</Text>
+                <Text style={styles.modalSub}>{translateIfKnown(passModalEvent.title, passModalEvent.title)}</Text>
                 <QrCodeDisplay code={passModalEvent.guestPassCode} size={180} sublabel={t('Share this single pass code with all guests for gate entry')}/>
                 <View style={styles.linkBox}>
                   <Text style={styles.linkLabel}>{t('Shareable Pass Link:')}</Text>
                   <Text style={styles.linkText} numberOfLines={1}>{getShareableUrl(passModalEvent.guestPassCode)}</Text>
                 </View>
-                {copiedBanner ? (<Text style={styles.copiedText}>✓ Link copied to clipboard!</Text>) : null}
+                {copiedBanner ? (<Text style={styles.copiedText}>{t('✓ Link copied to clipboard!')}</Text>) : null}
                 <TouchableOpacity style={styles.copyLinkBtn} onPress={() => handleCopyEventLink(passModalEvent)}>
                   <MaterialCommunityIcons name="content-copy" size={18} color="#FFFFFF"/>
                   <Text style={styles.copyLinkBtnText}>{t('Copy Pass Link')}</Text>
@@ -196,7 +197,7 @@ export default function EventsIndexScreen() {
     </View>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F8FAFC' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     tabBar: { flexDirection: 'row', backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
     tabItem: { flex: 1, paddingVertical: 12, alignItems: 'center' },
     tabItemActive: { borderBottomWidth: 2, borderBottomColor: '#1E3A8A' },

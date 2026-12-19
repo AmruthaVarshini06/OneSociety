@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Modal } from 'react-native';
 import { Text, Card, Searchbar, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -7,6 +7,7 @@ import { getComplaintsFeed } from '../../../src/services/complaints';
 import { useAuthStore } from '../../../src/store/auth';
 import TranslatedText from '../../../src/components/TranslatedText';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber } from '../../../src/i18n';
 
 const CATEGORIES = [
     'ALL',
@@ -50,6 +51,26 @@ const PRIORITY_LABELS = {
     LOW: 'Low Priority',
 };
 
+const CATEGORY_LABELS = {
+    LIFT: 'Lift',
+    WATER: 'Water supply',
+    ELECTRICAL: 'Electricity',
+    DRAINAGE: 'Drainage & plumbing',
+    SECURITY: 'Security',
+    CLEANLINESS: 'Cleanliness & garbage',
+    PARKING: 'Parking',
+    GARDENING: 'Garden & landscaping',
+    FIRE: 'Fire safety',
+    STRUCTURAL: 'Structural issues',
+    OTHER: 'Other',
+};
+
+const formatCategoryLabel = (cat) => {
+    const key = String(cat || '').toUpperCase().trim();
+    if (CATEGORY_LABELS[key]) return CATEGORY_LABELS[key];
+    return cat || 'Other';
+};
+
 export default function ComplaintsFeedScreen() {
     const { t } = useTranslation();
     const router = useRouter();
@@ -63,8 +84,11 @@ export default function ComplaintsFeedScreen() {
     const [selectedStatus, setSelectedStatus] = useState('ALL');
     const [selectedBlock, setSelectedBlock] = useState('ALL');
     const [myComplaintsOnly, setMyComplaintsOnly] = useState(false);
+    const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
+    const latestReqRef = useRef(0);
 
     const fetchIssues = useCallback(async () => {
+        const reqId = ++latestReqRef.current;
         try {
             const res = await getComplaintsFeed({
                 category: selectedCategory,
@@ -73,19 +97,24 @@ export default function ComplaintsFeedScreen() {
                 myComplaintsOnly,
                 search,
             });
+            if (reqId !== latestReqRef.current) return;
             setIssues(res.data.feed || []);
         }
         catch (err) {
             console.error('Failed to fetch complaints feed:', err);
         }
         finally {
-            setLoading(false);
-            setRefreshing(false);
+            if (reqId === latestReqRef.current) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
     }, [selectedCategory, selectedStatus, selectedBlock, myComplaintsOnly, search]);
 
     useEffect(() => {
         fetchIssues();
+        const interval = setInterval(fetchIssues, 10000);
+        return () => clearInterval(interval);
     }, [fetchIssues]);
 
     const onRefresh = () => {
@@ -232,7 +261,7 @@ export default function ComplaintsFeedScreen() {
 
               <View style={styles.filterGroup}>
                 <Text style={styles.filterLabel}>{t('Status')}</Text>
-                <View style={styles.pillWrap}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalPills}>
                   {STATUS_OPTIONS.map((s) => {
                       const active = selectedStatus === s.key;
                       return (
@@ -246,28 +275,27 @@ export default function ComplaintsFeedScreen() {
                         </TouchableOpacity>
                       );
                   })}
-                </View>
+                </ScrollView>
               </View>
 
               <View style={styles.filterGroup}>
                 <Text style={styles.filterLabel}>{t('Category')}</Text>
-                <View style={styles.pillWrap}>
-                  {CATEGORIES.map((c) => {
-                      const active = selectedCategory === c;
-                      return (
-                        <TouchableOpacity
-                          key={c}
-                          activeOpacity={0.8}
-                          style={[styles.pill, active && styles.pillAmberActive]}
-                          onPress={() => setSelectedCategory(c)}
-                        >
-                          <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                            {c === 'ALL' ? t('All Categories') : t(c)}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                  })}
-                </View>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  style={styles.catSelectBtn}
+                  onPress={() => setCategoryPickerOpen(true)}
+                >
+                  <View style={styles.catSelectLeft}>
+                    <MaterialCommunityIcons name="tag-outline" size={16} color="#D97706"/>
+                    <Text style={styles.catSelectLabel} numberOfLines={1}>
+                      {selectedCategory === 'ALL' ? t('All Categories') : t(selectedCategory)}
+                    </Text>
+                  </View>
+                  <View style={styles.catSelectRight}>
+                    <Text style={styles.catChangeText}>{t('Filter')}</Text>
+                    <MaterialCommunityIcons name="chevron-down" size={18} color="#64748B"/>
+                  </View>
+                </TouchableOpacity>
               </View>
             </Card.Content>
           </Card>
@@ -306,6 +334,13 @@ export default function ComplaintsFeedScreen() {
                                   {t(STATUS_LABELS[item.status] || item.status)}
                                 </Text>
                               </View>
+                              {item.category ? (
+                                <View style={styles.categoryBadge}>
+                                  <Text style={styles.categoryBadgeText}>
+                                    {t(formatCategoryLabel(item.category))}
+                                  </Text>
+                                </View>
+                              ) : null}
                               <Text style={styles.clusterNumber}>#{item.clusterNumber}</Text>
                             </View>
                             <View style={[styles.badge, { backgroundColor: pr.bg }]}>
@@ -320,7 +355,11 @@ export default function ComplaintsFeedScreen() {
                           <View style={styles.locationRow}>
                             <MaterialCommunityIcons name="map-marker-outline" size={16} color="#64748B"/>
                             <Text style={styles.locationText}>
-                              {item.location?.specificArea || t('Common Area')}
+                              {item.location?.specificArea ? (
+                                <TranslatedText style={styles.locationText}>{item.location.specificArea}</TranslatedText>
+                              ) : (
+                                t('Common Area')
+                              )}
                               {item.location?.block ? ` • ${t('Block {{block}}', { block: item.location.block })}` : ''}
                               {item.location?.floor ? ` • ${t('Floor {{floor}}', { floor: item.location.floor })}` : ''}
                             </Text>
@@ -329,9 +368,9 @@ export default function ComplaintsFeedScreen() {
                           {item.priorityReason ? (
                             <View style={styles.aiReasonBox}>
                               <MaterialCommunityIcons name="robot-outline" size={14} color="#4F46E5"/>
-                              <Text style={styles.reasonText} numberOfLines={2}>
+                              <TranslatedText style={styles.reasonText} numberOfLines={2}>
                                 {item.priorityReason}
-                              </Text>
+                              </TranslatedText>
                             </View>
                           ) : null}
 
@@ -360,7 +399,7 @@ export default function ComplaintsFeedScreen() {
                               ) : null}
                               {item.costsTotalPaise > 0 ? (
                                 <Text style={styles.costText}>
-                                  ₹{(item.costsTotalPaise / 100).toLocaleString('en-IN')} • {item.isPaid ? t('Paid') : t('Pending')}
+                                  ₹{formatLocaleNumber(item.costsTotalPaise / 100)} • {item.isPaid ? t('Paid') : t('Pending')}
                                 </Text>
                               ) : null}
                             </View>
@@ -373,12 +412,53 @@ export default function ComplaintsFeedScreen() {
             </View>
           )}
         </View>
+
+        <Modal
+          visible={categoryPickerOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setCategoryPickerOpen(false)}
+        >
+          <View style={styles.pickerOverlay}>
+            <View style={styles.pickerCard}>
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>{t('Filter by Category')}</Text>
+                <TouchableOpacity style={styles.pickerCloseBtn} onPress={() => setCategoryPickerOpen(false)}>
+                  <MaterialCommunityIcons name="close" size={20} color="#64748B"/>
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={styles.pickerList} contentContainerStyle={{ gap: 6 }}>
+                {CATEGORIES.map((c) => {
+                    const active = selectedCategory === c;
+                    return (
+                      <TouchableOpacity
+                        key={c}
+                        activeOpacity={0.8}
+                        style={[styles.pickerRow, active && styles.pickerRowActive]}
+                        onPress={() => {
+                            setSelectedCategory(c);
+                            setCategoryPickerOpen(false);
+                        }}
+                      >
+                        <Text style={[styles.pickerRowText, active && styles.pickerRowTextActive]}>
+                          {c === 'ALL' ? t('All Categories') : t(c)}
+                        </Text>
+                        {active ? (
+                          <MaterialCommunityIcons name="check-circle" size={18} color="#D97706"/>
+                        ) : null}
+                      </TouchableOpacity>
+                    );
+                })}
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 960, alignSelf: 'center', gap: 14 },
     heroCard: {
@@ -503,9 +583,18 @@ const styles = StyleSheet.create({
         borderLeftWidth: 4,
     },
     cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-    badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flex: 1 },
     badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
     badgeText: { fontSize: 11, fontWeight: '800' },
+    categoryBadge: {
+        paddingHorizontal: 9,
+        paddingVertical: 4,
+        borderRadius: 8,
+        backgroundColor: '#F1F5F9',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    categoryBadgeText: { fontSize: 11, fontWeight: '700', color: '#334155' },
     clusterNumber: { fontSize: 12, fontWeight: '700', color: '#64748B' },
     issueTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
     locationRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -536,4 +625,69 @@ const styles = StyleSheet.create({
     footerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     vendorText: { fontSize: 12, color: '#0284C7', fontWeight: '700' },
     costText: { fontSize: 12, color: '#16A34A', fontWeight: '800' },
+    horizontalPills: { flexDirection: 'row', gap: 6, paddingRight: 4 },
+    catSelectBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        gap: 8,
+    },
+    catSelectLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+    catSelectLabel: { fontSize: 13, fontWeight: '700', color: '#0F172A', flex: 1 },
+    catSelectRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    catChangeText: { fontSize: 12, fontWeight: '700', color: '#B45309' },
+    pickerOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 20,
+    },
+    pickerCard: {
+        width: '100%',
+        maxWidth: 420,
+        maxHeight: '80%',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 18,
+        padding: 16,
+    },
+    pickerHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    pickerTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+    pickerCloseBtn: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: '#F1F5F9',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    pickerList: { maxHeight: 420 },
+    pickerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        backgroundColor: '#F8FAFC',
+    },
+    pickerRowActive: {
+        backgroundColor: '#FFFBEB',
+        borderColor: '#F59E0B',
+    },
+    pickerRowText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#1E293B' },
+    pickerRowTextActive: { color: '#92400E', fontWeight: '800' },
 });

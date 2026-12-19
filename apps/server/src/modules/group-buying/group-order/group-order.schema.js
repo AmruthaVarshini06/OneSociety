@@ -37,6 +37,7 @@ exports.listGroupOrdersQuerySchema = zod_1.z.object({
         .optional(),
     page: zod_1.z.coerce.number().int().min(1).default(1),
     limit: zod_1.z.coerce.number().int().min(1).max(50).default(20),
+    mine: zod_1.z.string().optional(),
 });
 exports.cancelGroupOrderSchema = zod_1.z.object({
     reason: zod_1.z.string().min(5).max(200),

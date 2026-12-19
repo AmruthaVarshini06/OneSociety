@@ -7,6 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 import { createRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
+import { translateServiceOption } from '../../../../src/i18n';
 const DAYS = [
     { label: 'Mon', value: 1 },
     { label: 'Tue', value: 2 },
@@ -125,7 +126,7 @@ export default function NewServiceRequestScreen() {
             <View style={styles.chipRow}>
               {(parsedOptions.length > 0 ? parsedOptions : ['General Service']).map((opt) => (<TouchableOpacity key={opt} style={[styles.selectPill, selectedOption === opt && styles.selectPillActive]} onPress={() => setSelectedOption(opt)}>
                   <Text style={[styles.selectPillText, selectedOption === opt && styles.selectPillTextActive]}>
-                    {opt}
+                    {translateServiceOption(opt)}
                   </Text>
                 </TouchableOpacity>))}
             </View>
@@ -223,6 +224,18 @@ export default function NewServiceRequestScreen() {
             const reqId = createdRequest?.id || createdRequest?._id;
             setCreatedRequest(null);
             if (reqId) {
+                router.replace(`/(app)/services/chat/${reqId}`);
+            }
+            else {
+                router.replace('/(app)/services/my-services');
+            }
+        }}>
+              {t('Chat with Provider')}
+            </Button>
+            <Button mode="outlined" style={{ width: '100%', marginTop: 8 }} onPress={() => {
+            const reqId = createdRequest?.id || createdRequest?._id;
+            setCreatedRequest(null);
+            if (reqId) {
                 router.replace(`/(app)/services/request/${reqId}`);
             }
             else {
@@ -237,7 +250,7 @@ export default function NewServiceRequestScreen() {
     </ScrollView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F1F5F9' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: 16, paddingBottom: 36 },
     innerWrap: { width: '100%', maxWidth: 780, alignSelf: 'center', gap: 14 },
     heroCard: { backgroundColor: '#1E3A8A', borderRadius: 20 },

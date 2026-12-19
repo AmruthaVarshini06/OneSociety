@@ -7,8 +7,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { listOffers, selectOffer } from '../../../../src/services/offers';
 import { getGroupOrder } from '../../../../src/services/group-orders';
+import { formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
 function formatPaise(p) {
-    return `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    return `₹${formatLocaleNumber((p || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 const STATUS_COLORS = {
     PENDING: '#FF9800',
@@ -22,6 +23,7 @@ function lowestPrice(offer) {
 }
 function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }) {
     const { t } = useTranslation();
+    const displayUnit = translateIfKnown(`unit.${unit}`, unit);
     const supplier = typeof offer.supplierId === 'object' ? offer.supplierId : null;
     const statusColor = STATUS_COLORS[offer.status] ?? '#9E9E9E';
     const activeTier = [...offer.tiers]
@@ -40,7 +42,7 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
             </Text>
           </View>
           <Chip compact style={[styles.statusChip, { backgroundColor: statusColor }]} textStyle={styles.chipText}>
-            {offer.status}
+            {translateIfKnown(`groupOrders.status.${offer.status}`, offer.status)}
           </Chip>
         </View>
 
@@ -49,10 +51,10 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
         
         {activeTier && (<View style={styles.highlightRow}>
             <Text variant="bodySmall" style={styles.highlightLabel}>
-              {t('Price at {{totalDemand}} {{unit}}:', { totalDemand, unit })}
+              {t('Price at {{totalDemand}} {{unit}}:', { totalDemand, unit: displayUnit })}
             </Text>
             <Text variant="titleMedium" style={styles.highlightPrice}>
-              {formatPaise(activeTier.pricePerUnit)} / {unit}
+              {formatPaise(activeTier.pricePerUnit)} / {displayUnit}
             </Text>
           </View>)}
 
@@ -62,7 +64,7 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
             const isActive = t === activeTier;
             return (<View key={i} style={[styles.tierRow, isActive && styles.tierActive]}>
               <Text variant="bodySmall" style={isActive ? styles.tierTextActive : styles.tierText}>
-                {t.minQuantity}+ {unit}
+                {t.minQuantity}+ {displayUnit}
               </Text>
               <Text variant="bodySmall" style={isActive ? styles.tierTextActive : styles.tierText}>
                 {formatPaise(t.pricePerUnit)}
@@ -150,8 +152,8 @@ export default function OffersListScreen() {
       <View style={styles.headerBar}>
         <Text variant="titleSmall" style={styles.headerText}>
           {offers.length === 1
-            ? t('{{count}} offer · Total demand: {{totalDemand}} {{unit}}', { count: offers.length, totalDemand, unit })
-            : t('{{count}} offers · Total demand: {{totalDemand}} {{unit}}', { count: offers.length, totalDemand, unit })}
+            ? t('{{count}} offer · Total demand: {{totalDemand}} {{unit}}', { count: offers.length, totalDemand, unit: translateIfKnown(`unit.${unit}`, unit) })
+            : t('{{count}} offers · Total demand: {{totalDemand}} {{unit}}', { count: offers.length, totalDemand, unit: translateIfKnown(`unit.${unit}`, unit) })}
         </Text>
       </View>
 
@@ -161,7 +163,7 @@ export default function OffersListScreen() {
     </SafeAreaView>);
 }
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f5f5f5' },
+    container: { flex: 1, backgroundColor: 'transparent' },
     headerBar: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#EEE' },
     headerText: { color: '#757575' },
     list: { padding: 16, gap: 12 },
