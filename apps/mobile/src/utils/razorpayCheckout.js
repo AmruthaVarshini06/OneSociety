@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import i18next from '../i18n';
 
 let scriptPromise = null;
 
@@ -32,11 +33,12 @@ export async function openRazorpayCheckout({
     amountPaise,
     currency = 'INR',
     name = 'OneSociety',
-    description = 'Maintenance Payment',
+    description,
 }) {
+    const resolvedDescription = description || i18next.t('Maintenance Payment');
     const loaded = await loadRazorpayScript();
     if (!loaded || !window.Razorpay) {
-        throw new Error('Could not load Razorpay Checkout SDK.');
+        throw new Error(i18next.t('Could not load Razorpay Checkout SDK.'));
     }
     return new Promise((resolve, reject) => {
         const rzp = new window.Razorpay({
@@ -44,7 +46,7 @@ export async function openRazorpayCheckout({
             amount: amountPaise,
             currency,
             name,
-            description,
+            description: resolvedDescription,
             order_id: orderId,
             theme: { color: '#1E3A8A' },
             handler: (response) => {
@@ -56,12 +58,12 @@ export async function openRazorpayCheckout({
             },
             modal: {
                 ondismiss: () => {
-                    reject(new Error('Payment cancelled by user.'));
+                    reject(new Error(i18next.t('Payment cancelled by user.')));
                 },
             },
         });
         rzp.on('payment.failed', (resp) => {
-            reject(new Error(resp?.error?.description || 'Payment failed in Razorpay.'));
+            reject(new Error(resp?.error?.description || i18next.t('Payment failed in Razorpay.')));
         });
         rzp.open();
     });

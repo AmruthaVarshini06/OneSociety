@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { useAuthStore } from '../../../src/store/auth';
 import { verifyPrice, createRentalItem } from '../../../src/services/rentals';
 
@@ -67,7 +68,7 @@ export default function CreateRentalItemScreen() {
     const { t } = useTranslation();
     const queryClient = useQueryClient();
     const user = useAuthStore((s) => s.user);
-    const defaultPickup = user?.flatCode ? `Flat ${user.flatCode}` : '';
+    const defaultPickup = user?.flatCode ? t('Flat {{flat}}', { flat: user.flatCode }) : '';
     const [name, setName] = useState('');
     const [category, setCategory] = useState('TOOLS');
     const [description, setDescription] = useState('');
@@ -585,10 +586,10 @@ export default function CreateRentalItemScreen() {
                       color={verification.verdict === 'FAIR' ? '#15803D' : '#B45309'}
                     />
                     <Text style={[styles.verdictTitle, { color: verification.verdict === 'FAIR' ? '#15803D' : '#B45309' }]}>
-                      {t('AI Verdict')}: {verification.verdict}
+                      {t('AI Verdict')}: <TranslatedText style={[styles.verdictTitle, { color: verification.verdict === 'FAIR' ? '#15803D' : '#B45309' }]}>{verification.verdict}</TranslatedText>
                     </Text>
                   </View>
-                  <Text style={styles.verdictReason}>{verification.reason}</Text>
+                  <TranslatedText style={styles.verdictReason}>{verification.reason}</TranslatedText>
                   {verification.suggestedHourlyRangePaise && (
                     <Text style={styles.suggestedLine}>
                       • {t('Hourly')}: ₹{(verification.suggestedHourlyRangePaise.min / 100).toFixed(0)} – ₹{(verification.suggestedHourlyRangePaise.max / 100).toFixed(0)} {t('/hr')}

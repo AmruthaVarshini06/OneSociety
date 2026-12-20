@@ -23,6 +23,7 @@ import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { getSocket } from '../../../src/services/socket';
 import { formatLocaleNumber, formatLocaleDate, formatLocaleTime } from '../../../src/i18n/index';
 import { validateTextField, extractApiError } from '../../../src/utils/validation';
@@ -412,7 +413,7 @@ export default function ShiftHandoverScreen() {
                         inbox.map((item) => (
                             <View key={item.id} style={[styles.msgCard, !item.isRead && styles.msgCardUnread]}>
                                 <View style={styles.msgTopRow}>
-                                    <Text style={styles.msgSender}>{item.fromGuardName}</Text>
+                                    <TranslatedText style={styles.msgSender}>{item.fromGuardName}</TranslatedText>
                                     <View style={[styles.msgStatusBadge, !item.isRead ? styles.msgUnreadBadge : styles.msgReadBadge]}>
                                         <Text style={[styles.msgStatusText, !item.isRead ? styles.msgUnreadText : styles.msgReadText]}>
                                             {!item.isRead ? t('New') : t('Read')}
@@ -424,7 +425,7 @@ export default function ShiftHandoverScreen() {
                                     {formatLocaleTime(item.createdAt || item.handoverTime, { hour: '2-digit', minute: '2-digit' }, i18n.language)} •{' '}
                                     {t('{{count}} inside', { count: formatLocaleNumber(item.activeInsideCount || 0, i18n.language) })}
                                 </Text>
-                                <Text style={styles.msgNotes}>{item.notes}</Text>
+                                <TranslatedText style={styles.msgNotes}>{item.notes}</TranslatedText>
                                 {!item.isRead ? (
                                     <TouchableOpacity
                                         style={styles.ackBtn}
@@ -451,7 +452,7 @@ export default function ShiftHandoverScreen() {
                         {sent.map((item) => (
                             <View key={item.id} style={styles.msgCard}>
                                 <View style={styles.msgTopRow}>
-                                    <Text style={styles.msgSender}>{`${t('To:')} ${item.toGuardName || t('Next Shift')}`}</Text>
+                                    <Text style={styles.msgSender}>{t('To:')} {item.toGuardName ? <TranslatedText style={styles.msgSender}>{item.toGuardName}</TranslatedText> : t('Next Shift')}</Text>
                                     <View style={[styles.msgStatusBadge, item.isRead ? styles.msgReadBadge : styles.msgPendingBadge]}>
                                         <Text style={[styles.msgStatusText, item.isRead ? styles.msgReadText : styles.msgPendingText]}>
                                             {item.isRead ? t('Read') : t('Delivered')}
@@ -463,7 +464,7 @@ export default function ShiftHandoverScreen() {
                                     {formatLocaleTime(item.createdAt || item.handoverTime, { hour: '2-digit', minute: '2-digit' }, i18n.language)} •{' '}
                                     {t('{{count}} inside', { count: formatLocaleNumber(item.activeInsideCount || 0, i18n.language) })}
                                 </Text>
-                                <Text style={styles.msgNotes}>{item.notes}</Text>
+                                <TranslatedText style={styles.msgNotes}>{item.notes}</TranslatedText>
                             </View>
                         ))}
                     </View>

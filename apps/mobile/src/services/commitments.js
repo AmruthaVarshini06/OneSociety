@@ -1,7 +1,15 @@
+import { Platform } from 'react-native';
 import apiClient from '../api/client';
+import { getActivePdfLanguage } from '../utils/downloadPdf';
 export async function getMyCommitment(orderId) {
     const res = await apiClient.get(`/api/v1/group-buying/orders/${orderId}/commitments/mine`);
     return res.data;
+}
+export function downloadCommitmentReceiptPdf(orderId, lang = getActivePdfLanguage()) {
+    return apiClient.get(`/api/v1/group-buying/orders/${orderId}/commitments/mine/receipt`, {
+        params: { lang },
+        responseType: Platform.OS === 'web' ? 'blob' : 'arraybuffer',
+    });
 }
 export async function initiatePayment(orderId) {
     const res = await apiClient.post(`/api/v1/group-buying/orders/${orderId}/commitments/mine/pay/initiate`);

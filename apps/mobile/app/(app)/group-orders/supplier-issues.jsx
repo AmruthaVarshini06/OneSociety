@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listIssues, supplierRespondIssue } from '../../../src/services/disputes';
 import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 function formatPaise(paise) {
     return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
@@ -91,7 +92,7 @@ export default function SupplierIssuesScreen() {
                     {t('Quantity: {{qty}} | Potential Refund: {{amount}}', { qty: iss.item.quantity, amount: formatPaise(iss.refundAmountPaise) })}
                   </Text>
                   <Text style={[styles.subtext, { marginTop: 4, fontStyle: 'italic' }]}>
-                    "{iss.description}"
+                    "<TranslatedText style={[styles.subtext, { fontStyle: 'italic' }]}>{iss.description}</TranslatedText>"
                   </Text>
 
                   {iss.supplierResponse && (<View style={styles.responseBox}>

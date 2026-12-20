@@ -13,9 +13,11 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { getGuardSalaryRecords } from '../../../src/services/salary';
+import { getGuardSalaryRecords, downloadSalaryReceiptPdf } from '../../../src/services/salary';
 import apiClient from '../../../src/api/client';
 import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../src/i18n/index';
+import TranslatedText from '../../../src/components/TranslatedText';
+import { downloadAuthenticatedPdf, getActivePdfLanguage } from '../../../src/utils/downloadPdf';
 
 const DEFAULT_RECEIPT_IMAGE = require('../../../assets/salary-transfer-receipt.jpg');
 
@@ -36,6 +38,23 @@ export default function SalaryScreen() {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [previewItem, setPreviewItem] = useState(null);
+    const [downloadingId, setDownloadingId] = useState(null);
+
+    const handleDownloadSlip = async (item) => {
+        const recordId = item?._id || item?.id;
+        if (!recordId) return;
+        try {
+            setDownloadingId(recordId);
+            const lang = getActivePdfLanguage();
+            await downloadAuthenticatedPdf({
+                requestFn: () => downloadSalaryReceiptPdf(recordId, lang),
+                fallbackFilename: `salary-slip-${item.payrollMonth || String(recordId).slice(0, 8)}.pdf`,
+                fallbackError: t('Failed to download receipt PDF.'),
+            });
+        } finally {
+            setDownloadingId(null);
+        }
+    };
 
     const loadData = useCallback(async () => {
         try {
@@ -162,7 +181,7 @@ export default function SalaryScreen() {
                                     <View style={styles.badgeGroup}>
                                         <View style={styles.monthBadge}>
                                             <MaterialCommunityIcons name="calendar-month-outline" size={14} color="#1E40AF" />
-                                            <Text style={styles.monthText}>{item.payrollMonth || t('Monthly Salary')}</Text>
+                                            {item.payrollMonth ? <TranslatedText style={styles.monthText}>{item.payrollMonth}</TranslatedText> : <Text style={styles.monthText}>{t('Monthly Salary')}</Text>}
                                         </View>
                                         <View style={styles.statusBadge}>
                                             <MaterialCommunityIcons name="check-circle-outline" size={13} color="#166534" />
@@ -177,7 +196,7 @@ export default function SalaryScreen() {
                                     </Text>
                                 </View>
 
-                                <Text style={styles.descText}>{item.description}</Text>
+                                <TranslatedText style={styles.descText}>{item.description}</TranslatedText>
 
                                 <View style={styles.infoGrid}>
                                     <View style={styles.infoTile}>
@@ -191,7 +210,7 @@ export default function SalaryScreen() {
                                     {item.payeeOrPayer ? (
                                         <View style={styles.infoTile}>
                                             <Text style={styles.infoTileLabel}>{t('Paid To')}</Text>
-                                            <Text style={styles.infoTileVal} numberOfLines={1}>{item.payeeOrPayer}</Text>
+                                            <TranslatedText style={styles.infoTileVal} numberOfLines={1}>{item.payeeOrPayer}</TranslatedText>
                                         </View>
                                     ) : null}
                                 </View>
@@ -216,6 +235,29 @@ export default function SalaryScreen() {
                                         </View>
                                     </View>
                                 </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    style={{
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: 8,
+                                        backgroundColor: '#ECFDF5',
+                                        borderWidth: 1,
+                                        borderColor: '#A7F3D0',
+                                        borderRadius: 10,
+                                        paddingVertical: 10,
+                                        opacity: downloadingId === key ? 0.65 : 1,
+                                    }}
+                                    activeOpacity={0.85}
+                                    disabled={downloadingId === key}
+                                    onPress={() => handleDownloadSlip(item)}
+                                >
+                                    <MaterialCommunityIcons name="file-pdf-box" size={17} color="#15803D" />
+                                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#15803D' }}>
+                                        {downloadingId === key ? t('Downloading...') : t('Download Salary Slip (PDF)')}
+                                    </Text>
+                                </TouchableOpacity>
                             </View>
                         );
                     })
@@ -233,7 +275,7 @@ export default function SalaryScreen() {
                         <View style={styles.modalHeader}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.modalEyebrow}>
-                                    {previewItem?.payrollMonth || t('Salary Receipt')} • {previewItem?.entryNumber || t('Verified')}
+                                    {previewItem?.payrollMonth ? <TranslatedText style={styles.modalEyebrow}>{previewItem.payrollMonth}</TranslatedText> : t('Salary Receipt')} • {previewItem?.entryNumber || t('Verified')}
                                 </Text>
                                 <Text style={styles.modalTitle}>{t('Transfer Receipt Preview')}</Text>
                             </View>
@@ -256,6 +298,24 @@ export default function SalaryScreen() {
                                         ₹{formatLocaleNumber((previewItem.amountPaise || 0) / 100, i18n.language)} • {previewItem.paymentModeLabel} • {previewItem.dateStr}
                                     </Text>
                                 </View>
+                                <TouchableOpacity
+                                    style={{
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: 8,
+                                        backgroundColor: '#15803D',
+                                        borderRadius: 10,
+                                        paddingVertical: 11,
+                                    }}
+                                    activeOpacity={0.85}
+                                    onPress={() => handleDownloadSlip(previewItem)}
+                                >
+                                    <MaterialCommunityIcons name="file-pdf-box" size={18} color="#FFFFFF" />
+                                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>
+                                        {t('Download Salary Slip (PDF)')}
+                                    </Text>
+                                </TouchableOpacity>
                             </>
                         ) : null}
                     </View>

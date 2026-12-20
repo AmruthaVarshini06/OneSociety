@@ -30,6 +30,7 @@ router.use(auth_1.authenticate);
 router.use((0, requireRole_1.requireRole)('president'));
 router.get('/dashboard', president_controller_1.getDashboardMetricsHandler);
 router.get('/reports', president_controller_1.getReportsHandler);
+router.get('/reports/pdf', president_controller_1.downloadReportsPdfHandler);
 router.get('/service-providers', president_controller_1.listServiceProvidersHandler);
 router.post('/service-providers', writeApiLimiter, validateBody(registerCategoryProviderSchema), president_controller_1.registerServiceProviderHandler);
 router.patch('/service-providers/:userId', writeApiLimiter, validateParams(userIdParamSchema), validateBody(updateCategoryProviderSchema), president_controller_1.updateServiceProviderHandler);

@@ -25,6 +25,11 @@ import {
 } from '../../../src/services/society-help';
 import { getSocket, disconnectSocket } from '../../../src/services/socket';
 import { VisitorRequestCard } from '../../../src/components/VisitorRequestCard';
+import { setAppLanguage } from '../../../src/i18n';
+import SpeakButton from '../../../src/components/SpeakButton';
+import OnboardingModal, { hasCompletedOnboarding } from '../../../src/components/OnboardingModal';
+import TranslatedText from '../../../src/components/TranslatedText';
+import { stopSpeaking } from '../../../src/utils/voice';
 
 const TABS = [
     { key: 'PENDING', label: 'Pending Requests' },
@@ -35,10 +40,23 @@ const TABS = [
 ];
 
 export default function SecondaryMemberVisitorScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const queryClient = useQueryClient();
     const user = useAuthStore((s) => s.user);
     const clearAuth = useAuthStore((s) => s.clearAuth);
+    const [guideVisible, setGuideVisible] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        hasCompletedOnboarding(user?.userId).then((done) => {
+            if (active && !done) {
+                setGuideVisible(true);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [user?.userId]);
 
     const [activeTab, setActiveTab] = useState('PENDING');
     const [searchQuery, setSearchQuery] = useState('');
@@ -200,7 +218,7 @@ export default function SecondaryMemberVisitorScreen() {
                                 <Text style={styles.heroEyebrow}>
                                     {t('FLAT')} {user?.flatCode || user?.flatNumber || '-'} • {t('VISITOR MANAGEMENT')}
                                 </Text>
-                                <Text style={styles.heroName}>{user?.fullName || user?.username}</Text>
+                                <TranslatedText style={styles.heroName}>{user?.fullName || user?.username || ''}</TranslatedText>
                                 <View style={styles.badgeRow}>
                                     <View style={styles.flatPill}>
                                         <MaterialCommunityIcons name="home-outline" size={14} color="#DBEAFE" />
@@ -242,6 +260,57 @@ export default function SecondaryMemberVisitorScreen() {
                         <Text style={styles.heroSub}>
                             {t('Synced with your primary resident flat visitor log. Review live photos and approve or reject gate entry.')}
                         </Text>
+
+                        <View style={styles.accessToolbar}>
+                            <View style={styles.langSwitchGroup}>
+                                {[
+                                    { code: 'en', label: 'EN' },
+                                    { code: 'te', label: 'తెలుగు' },
+                                    { code: 'hi', label: 'हिन्दी' },
+                                ].map((item) => {
+                                    const currentLang = (i18n.language || 'en').split('-')[0];
+                                    const active = currentLang === item.code;
+                                    return (
+                                        <TouchableOpacity
+                                            key={item.code}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={item.label}
+                                            onPress={() => {
+                                                stopSpeaking();
+                                                setAppLanguage(item.code);
+                                            }}
+                                            style={[styles.langChip, active && styles.langChipActive]}
+                                        >
+                                            <Text style={[styles.langChipText, active && styles.langChipTextActive]}>
+                                                {item.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+
+                            <View style={styles.accessActionsGroup}>
+                                <SpeakButton
+                                    text={
+                                        counts.pending > 0 && requests[0]?.visitorName
+                                            ? `${t('Pending Requests')}: ${counts.pending}. ${requests[0].visitorName}.`
+                                            : `${t('Visitor Management')}. ${t('Pending Requests')}: ${counts.pending}. ${t('Currently Inside')}: ${counts.inside}.`
+                                    }
+                                    label={t('Listen')}
+                                    variant="dark"
+                                    compact
+                                />
+                                <TouchableOpacity
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t('Replay Guide')}
+                                    onPress={() => setGuideVisible(true)}
+                                    style={styles.guideBtn}
+                                >
+                                    <MaterialCommunityIcons name="help-circle-outline" size={16} color="#FFFFFF" />
+                                    <Text style={styles.guideBtnText}>{t('Replay Guide')}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        </View>
                     </View>
 
                     <View style={styles.controlsCard}>
@@ -350,6 +419,12 @@ export default function SecondaryMemberVisitorScreen() {
                     </View>
                 </View>
             </Modal>
+
+            <OnboardingModal
+                visible={guideVisible}
+                onClose={() => setGuideVisible(false)}
+                userId={user?.userId}
+            />
         </SafeAreaView>
     );
 }
@@ -504,4 +579,64 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     modalConfirmText: { color: '#FFFFFF', fontWeight: '800' },
+    accessToolbar: {
+        marginTop: 10,
+        paddingTop: 10,
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(255,255,255,0.16)',
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 8,
+    },
+    langSwitchGroup: {
+        flexDirection: 'row',
+        gap: 6,
+        flexWrap: 'wrap',
+    },
+    langChip: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        backgroundColor: 'rgba(255,255,255,0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.28)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    langChipActive: {
+        backgroundColor: '#FFFFFF',
+        borderColor: '#FFFFFF',
+    },
+    langChipText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
+    langChipTextActive: {
+        color: '#1E3A8A',
+    },
+    accessActionsGroup: {
+        flexDirection: 'row',
+        gap: 8,
+        flexWrap: 'wrap',
+        alignItems: 'center',
+    },
+    guideBtn: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        backgroundColor: 'rgba(255,255,255,0.16)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.35)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    guideBtnText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
 });

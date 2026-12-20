@@ -9,9 +9,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
 import { getItemRequestById, acceptItemOffer, withdrawItemOffer, makeItemOffer, cancelItemRequest, updateItemRequest } from '../../../../src/services/rental-requests';
 import { getMyRentalItems } from '../../../../src/services/rentals';
+import TranslatedText from '../../../../src/components/TranslatedText';
+import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
 
 function formatDate(d) {
-    return new Date(d).toLocaleDateString('en-IN', {
+    return formatLocaleDateTime(d, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -47,10 +49,10 @@ function OfferCard({ offer, isRequester, onAccept, onWithdraw }) {
           <View style={styles.offerHeader}>
             <View style={{ flex: 1 }}>
               <Text variant="titleSmall" style={styles.offerLender}>
-                {lenderName} • {t('Flat')} {flatNum}
+                <TranslatedText>{lenderName}</TranslatedText> • {t('Flat')} {flatNum}
               </Text>
-              <Text variant="bodySmall" style={styles.offerItemMeta}>
-                {offer.itemName} • {(offer.condition || 'GOOD').replace('_', ' ')}
+              <Text style={styles.offerItemMeta}>
+                <TranslatedText>{offer.itemName}</TranslatedText> • {translateIfKnown(`rentalCondition.${String(offer.condition || 'GOOD').toUpperCase()}`, (offer.condition || 'GOOD').replace('_', ' '))}
               </Text>
             </View>
             <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
@@ -60,7 +62,7 @@ function OfferCard({ offer, isRequester, onAccept, onWithdraw }) {
 
           {offer.message ? (
             <View style={styles.quoteBox}>
-              <Text style={styles.offerMessage}>"{offer.message}"</Text>
+              <Text style={styles.offerMessage}>"<TranslatedText>{offer.message}</TranslatedText>"</Text>
             </View>
           ) : null}
 
@@ -96,7 +98,7 @@ function OfferCard({ offer, isRequester, onAccept, onWithdraw }) {
               <MaterialCommunityIcons name="robot-outline" size={15} color="#4F46E5"/>
               <Text style={styles.aiNoteText}>
                 <Text style={{ fontWeight: '700' }}>{t('AI Price Check:')} </Text>
-                {offer.aiPriceVerification.verdict} — {offer.aiPriceVerification.reason}
+                <TranslatedText>{offer.aiPriceVerification.verdict}</TranslatedText> — <TranslatedText>{offer.aiPriceVerification.reason}</TranslatedText>
               </Text>
             </View>
           ) : null}
@@ -308,17 +310,17 @@ export default function RequestDetailScreen() {
         : null;
 
     const CONDITIONS = [
-        { value: 'LIKE_NEW', label: t('Like New') },
-        { value: 'GOOD', label: t('Good') },
-        { value: 'FAIR', label: t('Fair') },
+        { value: 'LIKE_NEW', label: t('rentalCondition.LIKE_NEW') },
+        { value: 'GOOD', label: t('rentalCondition.GOOD') },
+        { value: 'FAIR', label: t('rentalCondition.FAIR') },
         { value: 'HEAVILY_USED', label: t('Used') },
     ];
 
     const statusBadge = request.status === 'OPEN'
-        ? { bg: '#DCFCE7', text: '#15803D', label: 'Open' }
+        ? { bg: '#DCFCE7', text: '#15803D', label: 'rentalRequestStatus.OPEN' }
         : request.status === 'FULFILLED'
-            ? { bg: '#DBEAFE', text: '#1D4ED8', label: 'Fulfilled' }
-            : { bg: '#F1F5F9', text: '#475569', label: request.status || 'Closed' };
+            ? { bg: '#DBEAFE', text: '#1D4ED8', label: 'rentalRequestStatus.FULFILLED' }
+            : { bg: '#F1F5F9', text: '#475569', label: `rentalRequestStatus.${String(request.status || 'CLOSED').toUpperCase()}` };
 
     return (
       <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -336,26 +338,26 @@ export default function RequestDetailScreen() {
               <Card.Content style={{ gap: 14 }}>
                 <View style={styles.reqHeader}>
                   <View style={{ flex: 1, gap: 4 }}>
-                    <Text variant="headlineSmall" style={styles.reqTitle}>
+                    <TranslatedText variant="headlineSmall" style={styles.reqTitle}>
                       {request.itemName}
-                    </Text>
+                    </TranslatedText>
                     <View style={styles.metaRow}>
                       <MaterialCommunityIcons name="home-outline" size={15} color="#64748B"/>
                       <Text style={styles.metaText}>{t('Flat')} {flatNumber}</Text>
                       <View style={styles.catBadge}>
-                        <Text style={styles.catBadgeText}>{(request.category || 'GENERAL').toUpperCase()}</Text>
+                        <Text style={styles.catBadgeText}>{translateIfKnown(`rentalCategory.${String(request.category || 'GENERAL').toUpperCase()}`, (request.category || 'GENERAL').toUpperCase())}</Text>
                       </View>
                     </View>
                   </View>
                   <View style={[styles.statusBadge, { backgroundColor: statusBadge.bg }]}>
-                    <Text style={[styles.statusBadgeText, { color: statusBadge.text }]}>{t(statusBadge.label)}</Text>
+                    <Text style={[styles.statusBadgeText, { color: statusBadge.text }]}>{translateIfKnown(statusBadge.label, t(statusBadge.label))}</Text>
                   </View>
                 </View>
 
                 {request.purpose ? (
                   <View style={styles.purposeBox}>
                     <Text style={styles.purposeLabel}>{t('Purpose')}</Text>
-                    <Text style={styles.purposeText}>{request.purpose}</Text>
+                    <TranslatedText style={styles.purposeText}>{request.purpose}</TranslatedText>
                   </View>
                 ) : null}
 
@@ -649,7 +651,7 @@ export default function RequestDetailScreen() {
                                 setOfferDeposit(String(item.safeDepositPaise / 100));
                             }}
                           >
-                            <Text style={styles.quickItemText}>{item.name}</Text>
+                            <TranslatedText style={styles.quickItemText}>{item.name}</TranslatedText>
                           </TouchableOpacity>
                         ))}
                     </ScrollView>
@@ -784,7 +786,7 @@ const styles = StyleSheet.create({
         borderLeftWidth: 4,
         borderLeftColor: '#16A34A',
     },
-    reqHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
+    reqHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
     reqTitle: { fontWeight: '900', color: '#0F172A' },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
     metaText: { fontSize: 13, color: '#64748B', fontWeight: '600' },
@@ -815,10 +817,13 @@ const styles = StyleSheet.create({
     },
     statLabel: { fontSize: 11, fontWeight: '700', color: '#64748B' },
     statValue: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
-    reqActionRow: { flexDirection: 'row', gap: 10 },
+    reqActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     editReqBtn: {
         flex: 1,
-        height: 40,
+        minWidth: 120,
+        minHeight: 40,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
         borderRadius: 10,
         backgroundColor: '#F0FDF4',
         borderWidth: 1,
@@ -828,10 +833,13 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 6,
     },
-    editReqText: { fontSize: 13, fontWeight: '700', color: '#15803D' },
+    editReqText: { fontSize: 13, fontWeight: '700', color: '#15803D', textAlign: 'center', flexShrink: 1 },
     cancelReqBtn: {
         flex: 1,
-        height: 40,
+        minWidth: 120,
+        minHeight: 40,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
         borderRadius: 10,
         backgroundColor: '#FEF2F2',
         borderWidth: 1,
@@ -841,7 +849,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 6,
     },
-    cancelReqText: { fontSize: 13, fontWeight: '700', color: '#DC2626' },
+    cancelReqText: { fontSize: 13, fontWeight: '700', color: '#DC2626', textAlign: 'center', flexShrink: 1 },
     handoverCard: {
         borderRadius: 16,
         backgroundColor: '#F0FDF4',
@@ -897,7 +905,8 @@ const styles = StyleSheet.create({
     ctaTitle: { fontSize: 15, fontWeight: '800', color: '#14532D' },
     ctaSub: { fontSize: 12, color: '#15803D', marginTop: 2 },
     ctaBtn: {
-        height: 42,
+        minHeight: 42,
+        paddingVertical: 9,
         paddingHorizontal: 18,
         borderRadius: 10,
         backgroundColor: '#16A34A',
@@ -912,7 +921,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    offerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+    offerHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
     offerLender: { fontWeight: '800', color: '#0F172A' },
     offerItemMeta: { color: '#64748B', marginTop: 2 },
     quoteBox: {
@@ -946,19 +955,22 @@ const styles = StyleSheet.create({
         borderRadius: 8,
     },
     aiNoteText: { fontSize: 12, color: '#312E81', flex: 1 },
-    offerActions: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 4 },
+    offerActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, paddingTop: 4 },
     acceptBtn: {
-        height: 38,
+        minHeight: 38,
+        paddingVertical: 8,
         paddingHorizontal: 16,
         borderRadius: 10,
         backgroundColor: '#16A34A',
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
         gap: 6,
     },
-    acceptBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+    acceptBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF', textAlign: 'center', flexShrink: 1 },
     withdrawBtn: {
-        height: 36,
+        minHeight: 36,
+        paddingVertical: 8,
         paddingHorizontal: 14,
         borderRadius: 10,
         backgroundColor: '#FEF2F2',

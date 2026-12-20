@@ -7,6 +7,7 @@ import { getAgreement, proposeRevision, respondToRevision, terminateAgreement } 
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, translateServiceOption } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 const DAYS_MAP = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default function ServiceAgreementScreen() {
     const { t } = useTranslation();
@@ -183,9 +184,9 @@ export default function ServiceAgreementScreen() {
           <Divider />
 
           <Text variant="labelMedium" style={styles.detailKey}>{t('Requirements / Scope:')}</Text>
-          <Text variant="bodyMedium" style={{ color: '#424242' }}>
+          <TranslatedText variant="bodyMedium" style={{ color: '#424242' }}>
             {agreement.requirementsSummary}
-          </Text>
+          </TranslatedText>
         </Card.Content>
       </Card>
 

@@ -371,7 +371,7 @@ export default function GuardManualLogScreen() {
                 phone: cleanedPhone || undefined,
                 vehicleNumber: vehicleNumber.trim() || undefined,
                 flatCode: flatCode.trim().toUpperCase(),
-                purpose: `Delivery: ${deliveryCompany}`,
+                purpose: `${t('Delivery')}: ${deliveryCompany}`,
                 deliveryCompany,
                 peopleCount,
                 acceptedParcelAtGate,

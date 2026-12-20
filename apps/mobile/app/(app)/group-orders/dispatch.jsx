@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { dispatchOrder } from '../../../src/services/delivery';
 import { translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 
 function formatLocalDateInput(d) {
     const y = d.getFullYear();
@@ -110,7 +111,7 @@ export default function DispatchOrderScreen() {
                 <View style={styles.innerWrap}>
                     <View style={styles.heroCard}>
                         <Text style={styles.heroEyebrow}>{t('BULK DISPATCH & MANIFEST')}</Text>
-                        <Text style={styles.heroTitle}>{order.productName}</Text>
+                        <TranslatedText style={styles.heroTitle}>{order.productName}</TranslatedText>
                         <Text style={styles.heroSub}>
                             {t('Confirm delivery schedule and package count to generate the society gate manifest and resident QR passes.')}
                         </Text>

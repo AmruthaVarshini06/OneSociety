@@ -33,8 +33,22 @@ const SARVAM_LANG_MAP = {
     te: 'te-IN',
 };
 
+function detectSarvamSource(text) {
+    if (/[\u0C00-\u0C7F]/.test(text))
+        return 'te-IN';
+    if (/[\u0900-\u097F]/.test(text))
+        return 'hi-IN';
+    if (/[A-Za-z]/.test(text))
+        return 'en-IN';
+    return 'auto';
+}
+
 async function translateWithSarvam(text, lang) {
     const targetCode = SARVAM_LANG_MAP[lang] || (lang.includes('-') ? lang : `${lang}-IN`);
+    const sourceCode = detectSarvamSource(text);
+    if (sourceCode === targetCode) {
+        return text;
+    }
     const res = await fetch('https://api.sarvam.ai/translate', {
         method: 'POST',
         headers: {
@@ -43,7 +57,7 @@ async function translateWithSarvam(text, lang) {
         },
         body: JSON.stringify({
             input: text.slice(0, 1900),
-            source_language_code: 'auto',
+            source_language_code: sourceCode,
             target_language_code: targetCode,
             model: 'mayura:v1',
         }),
@@ -52,7 +66,11 @@ async function translateWithSarvam(text, lang) {
         throw new Error(`Sarvam HTTP ${res.status}`);
     }
     const json = await res.json();
-    return json?.translated_text || null;
+    const out = json?.translated_text || null;
+    if (out && /[A-Za-z]/.test(text) && !/[\p{L}]/u.test(out)) {
+        return null;
+    }
+    return out;
 }
 
 async function translateText(text, targetLang) {
@@ -108,6 +126,15 @@ async function translateText(text, targetLang) {
     }
 }
 
+const publicTranslateBodySchema = z.object({
+    targetLang: z.string({ required_error: 'targetLang is required' }).trim().min(2).max(15),
+    text: z.string().max(160).optional(),
+    texts: z.array(z.string().max(160)).max(15, 'texts array exceeds maximum of 15 items').optional(),
+}).refine((d) => typeof d.text === 'string' || Array.isArray(d.texts), {
+    message: 'text or texts array is required',
+    path: ['text'],
+});
+
 router.post('/', auth_1.authenticate, translateLimiter, validateBody(translateBodySchema), async (req, res) => {
     const { text, texts, targetLang } = req.body;
     if (Array.isArray(texts)) {
@@ -118,4 +145,61 @@ router.post('/', auth_1.authenticate, translateLimiter, validateBody(translateBo
     return res.json({ translatedText });
 });
 
+router.post('/public', translateLimiter, validateBody(publicTranslateBodySchema), async (req, res) => {
+    const { text, texts, targetLang } = req.body;
+    if (Array.isArray(texts)) {
+        const results = await Promise.all(texts.map((item) => translateText(item, targetLang)));
+        return res.json({ translations: results });
+    }
+    const translatedText = await translateText(text, targetLang);
+    return res.json({ translatedText });
+});
+
+function splitTtsChunks(text, maxLen = 170) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    if (clean.length <= maxLen) return [clean];
+    const chunks = [];
+    let rest = clean;
+    while (rest.length > maxLen) {
+        let cut = rest.lastIndexOf(' ', maxLen);
+        if (cut < 40) cut = maxLen;
+        chunks.push(rest.slice(0, cut).trim());
+        rest = rest.slice(cut).trim();
+    }
+    if (rest) chunks.push(rest);
+    return chunks;
+}
+
+router.get('/tts', async (req, res) => {
+    const rawLang = String(req.query.lang || 'en').toLowerCase().split('-')[0];
+    const lang = ['en', 'hi', 'te'].includes(rawLang) ? rawLang : 'en';
+    const text = String(req.query.text || '').trim().slice(0, 600);
+    if (!text) {
+        return res.status(400).json({ error: 'text query parameter is required' });
+    }
+    try {
+        const chunks = splitTtsChunks(text, 170);
+        const buffers = [];
+        for (const chunk of chunks) {
+            const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(lang)}&client=tw-ob&q=${encodeURIComponent(chunk)}`;
+            const upstream = await fetch(url, {
+                headers: { 'User-Agent': 'Mozilla/5.0' },
+            });
+            if (!upstream.ok) {
+                throw new Error(`TTS upstream HTTP ${upstream.status}`);
+            }
+            const ab = await upstream.arrayBuffer();
+            buffers.push(Buffer.from(ab));
+        }
+        const merged = Buffer.concat(buffers);
+        res.set('Content-Type', 'audio/mpeg');
+        res.set('Cache-Control', 'public, max-age=3600');
+        return res.send(merged);
+    } catch (err) {
+        return res.status(502).json({ error: err.message || 'TTS audio failed' });
+    }
+});
+
+exports.translateText = translateText;
 exports.default = router;

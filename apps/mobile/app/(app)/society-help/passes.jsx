@@ -18,6 +18,7 @@ import { listMyPasses, createVisitorPass, revokePass } from '../../../src/servic
 import { QrCodeDisplay } from '../../../src/components/QrCodeDisplay';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { formatLocaleDateTime } from '../../../src/i18n';
 import {
     validateTextField,
@@ -213,7 +214,11 @@ export default function PassesScreen() {
 
     const handleShareVisitorPass = async (pass) => {
         const url = getShareableUrl(pass.passCode);
-        const msg = `OneSociety Visitor Pass for ${pass.visitorName || 'Guest'} (${pass.passCode}): ${url}`;
+        const msg = t('OneSociety Visitor Pass for {{name}} ({{code}}): {{url}}', {
+            name: pass.visitorName || t('Guest'),
+            code: pass.passCode,
+            url,
+        });
         let copied = false;
         if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
             try {
@@ -373,7 +378,7 @@ export default function PassesScreen() {
                                             <Text style={styles.avatarText}>{initial}</Text>
                                         </View>
                                         <View style={{ flex: 1 }}>
-                                            <Text style={styles.passName}>{visitorLabel}</Text>
+                                            <TranslatedText style={styles.passName}>{visitorLabel}</TranslatedText>
                                             <Text style={styles.passPurpose}>
                                                 {formatPurpose(p.purpose, t)} • {expectedCount}{' '}
                                                 {expectedCount > 1 ? t('Persons') : t('Person')}

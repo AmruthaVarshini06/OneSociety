@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { Platform } from 'react-native';
 import { useAuthStore } from '../store/auth';
-import { translateServerMessage } from '../i18n';
+import i18next, { normalizeLocale, translateServerMessage } from '../i18n';
 const BASE_URL = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname === 'localhost'
     ? 'http://localhost:3000'
     : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000');
@@ -14,8 +14,13 @@ const apiClient = axios.create({
 });
 apiClient.interceptors.request.use((config) => {
     const { accessToken } = useAuthStore.getState();
-    if (accessToken && config.headers) {
-        config.headers['Authorization'] = `Bearer ${accessToken}`;
+    const activeLang = normalizeLocale(i18next.language);
+    if (config.headers) {
+        config.headers['x-language'] = activeLang;
+        config.headers['Accept-Language'] = activeLang;
+        if (accessToken) {
+            config.headers['Authorization'] = `Bearer ${accessToken}`;
+        }
     }
     return config;
 }, (error) => Promise.reject(error));
@@ -102,7 +107,9 @@ apiClient.interceptors.response.use((response) => {
         error.message = localizedMessage;
     }
     const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    const isPublicAuthUrl = ['/auth/login', '/auth/register', '/auth/forgot-password', '/auth/reset-password']
+        .some((path) => originalRequest?.url?.includes(path));
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isPublicAuthUrl) {
         const { refreshToken, setTokens, clearAuth } = useAuthStore.getState();
         if (!refreshToken) {
             await clearAuth();

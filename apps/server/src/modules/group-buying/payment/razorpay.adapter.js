@@ -36,6 +36,13 @@ async function createRazorpayOrder(amountPaise, receipt, currency = 'INR') {
     };
 }
 function verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, signature) {
+    if (
+        typeof razorpayOrderId !== 'string' || !razorpayOrderId.trim() ||
+        typeof razorpayPaymentId !== 'string' || !razorpayPaymentId.trim() ||
+        typeof signature !== 'string' || !signature.trim()
+    ) {
+        return false;
+    }
     if (isMockMode()) {
         const valid = signature.startsWith('MOCK_SIG_');
         console.info(`[RAZORPAY MOCK] verifySignature → ${valid}`);
@@ -44,7 +51,7 @@ function verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, signature) 
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
     const body = `${razorpayOrderId}|${razorpayPaymentId}`;
     const expected = crypto_1.default.createHmac('sha256', keySecret).update(body).digest('hex');
-    if (typeof signature !== 'string' || expected.length !== signature.length) {
+    if (expected.length !== signature.length) {
         return false;
     }
     return crypto_1.default.timingSafeEqual(Buffer.from(expected, 'utf8'), Buffer.from(signature, 'utf8'));

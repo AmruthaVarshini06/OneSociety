@@ -40,6 +40,7 @@ exports.initiatePayment = initiatePayment;
 exports.confirmPayment = confirmPayment;
 exports.getCommitmentSummary = getCommitmentSummary;
 exports.getMyCommitment = getMyCommitment;
+exports.downloadMyReceipt = downloadMyReceipt;
 const commitment_schema_1 = require("./commitment.schema");
 const group_order_schema_1 = require("../group-order/group-order.schema");
 const svc = __importStar(require("./commitment.service"));
@@ -72,4 +73,11 @@ async function getCommitmentSummary(req, res) {
 async function getMyCommitment(req, res) {
     const commitment = await svc.getMyCommitment(req.params.orderId, req.user.userId);
     res.json({ commitment: commitment ?? null });
+}
+async function downloadMyReceipt(req, res) {
+    const { resolveRequestLang } = require('../../../shared/pdf/pdf-i18n');
+    const { sendPdfResponse } = require('../../../shared/pdf/pdf-builder');
+    const lang = resolveRequestLang(req);
+    const { filename, pdfBuffer } = await svc.getCommitmentReceiptPdf(req.params.orderId, req.user.userId, req.user.societyId, lang);
+    sendPdfResponse(res, filename, pdfBuffer);
 }

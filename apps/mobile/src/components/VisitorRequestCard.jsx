@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity, Image, Modal, ActivityIndicat
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { resolveVisitorPhotoUrl, getVisitorRequestDetail } from '../services/society-help';
-import { formatLocaleDateTime, formatLocaleNumber } from '../i18n';
+import { formatLocaleDateTime, formatLocaleNumber, translateIfKnown } from '../i18n';
+import TranslatedText from './TranslatedText';
 
 export function getVisitorStatusMeta(item, t) {
     const status = String(item?.status || 'PENDING_APPROVAL').toUpperCase();
@@ -140,7 +141,7 @@ export function VisitorRequestCard({
 
                 <View style={{ flex: 1 }}>
                     <View style={styles.nameRow}>
-                        <Text style={styles.visitorName} numberOfLines={1}>{item.visitorName}</Text>
+                        <TranslatedText style={styles.visitorName} numberOfLines={1}>{item.visitorName}</TranslatedText>
                         {showFlatBadge ? (
                             <View style={styles.flatBadge}>
                                 <Text style={styles.flatBadgeText}>{t('Flat')} {item.flatCode}</Text>
@@ -163,13 +164,13 @@ export function VisitorRequestCard({
                 <View style={styles.detailRow}>
                     <MaterialCommunityIcons name="clipboard-text-outline" size={15} color="#64748B" />
                     <Text style={styles.detailLabel}>{t('Purpose:')}</Text>
-                    <Text style={styles.detailValue}>{item.purpose}</Text>
+                    <TranslatedText style={styles.detailValue}>{item.purpose}</TranslatedText>
                 </View>
 
                 <View style={styles.detailRow}>
                     <MaterialCommunityIcons name="shield-account-outline" size={15} color="#64748B" />
                     <Text style={styles.detailLabel}>{t('Guard:')}</Text>
-                    <Text style={styles.detailValue}>{item.guardName}</Text>
+                    <TranslatedText style={styles.detailValue}>{item.guardName}</TranslatedText>
                 </View>
 
                 <View style={styles.detailRow}>
@@ -185,7 +186,7 @@ export function VisitorRequestCard({
                         <MaterialCommunityIcons name="account-check-outline" size={15} color="#15803D" />
                         <Text style={styles.detailLabel}>{t('Decision by:')}</Text>
                         <Text style={styles.detailValue}>
-                            {item.decisionByName} ({item.decisionByRole})
+                            <TranslatedText style={styles.detailValue}>{item.decisionByName}</TranslatedText> ({t(item.decisionByRole || 'Resident')})
                             {item.decisionAt ? ` • ${formatLocaleDateTime(item.decisionAt, undefined, i18n.language)}` : ''}
                         </Text>
                     </View>
@@ -215,13 +216,13 @@ export function VisitorRequestCard({
                     <View style={styles.overrideBanner}>
                         <MaterialCommunityIcons name="alert-decagram" size={15} color="#B91C1C" />
                         <Text style={styles.overrideText}>
-                            {t('Emergency Override:')} {item.overrideReason}
+                            {t('Emergency Override:')} <TranslatedText style={styles.overrideText}>{item.overrideReason}</TranslatedText>
                         </Text>
                     </View>
                 ) : null}
 
                 {item.decisionNotes ? (
-                    <Text style={styles.notesLine}>{t('Note:')} {item.decisionNotes}</Text>
+                    <Text style={styles.notesLine}>{t('Note:')} <TranslatedText style={styles.notesLine}>{item.decisionNotes}</TranslatedText></Text>
                 ) : null}
             </View>
 
@@ -287,7 +288,7 @@ export function VisitorRequestCard({
                 <View style={styles.modalOverlay}>
                     <View style={styles.photoModalCard}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>{item.visitorName}</Text>
+                            <TranslatedText style={styles.modalTitle}>{item.visitorName}</TranslatedText>
                             <TouchableOpacity onPress={() => setPhotoModalVisible(false)}>
                                 <MaterialCommunityIcons name="close" size={24} color="#475569" />
                             </TouchableOpacity>
@@ -296,7 +297,7 @@ export function VisitorRequestCard({
                             <Image source={{ uri: photoUri }} style={styles.fullPhoto} resizeMode="contain" />
                         ) : null}
                         <Text style={styles.photoCaption}>
-                            {t('Flat')} {item.flatCode} • {item.purpose}
+                            {t('Flat')} {item.flatCode} • <TranslatedText style={styles.photoCaption}>{item.purpose}</TranslatedText>
                         </Text>
                     </View>
                 </View>
@@ -322,10 +323,10 @@ export function VisitorRequestCard({
                                         <View key={ev.id} style={styles.historyItem}>
                                             <View style={styles.historyDot} />
                                             <View style={{ flex: 1 }}>
-                                                <Text style={styles.historyType}>{ev.eventType.replace(/_/g, ' ')}</Text>
-                                                <Text style={styles.historyNotes}>{ev.notes || '-'}</Text>
+                                                <Text style={styles.historyType}>{translateIfKnown(ev.eventType, t(ev.eventType.replace(/_/g, ' ')))}</Text>
+                                                <TranslatedText style={styles.historyNotes}>{ev.notes || '-'}</TranslatedText>
                                                 <Text style={styles.historyMeta}>
-                                                    {ev.actorName ? `${ev.actorName} • ` : ''}
+                                                    {ev.actorName ? <TranslatedText>{`${ev.actorName} • `}</TranslatedText> : null}
                                                     {formatLocaleDateTime(ev.createdAt, undefined, i18n.language)}
                                                 </Text>
                                             </View>

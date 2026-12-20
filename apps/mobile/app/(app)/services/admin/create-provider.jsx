@@ -679,7 +679,8 @@ export default function CreateExternalProviderScreen() {
                             style={[styles.credsCopyBtn, copiedCreds && styles.credsCopyBtnDone]}
                             activeOpacity={0.85}
                             onPress={async () => {
-                                const text = `OneSociety Provider Login (${issuedCreds?.categoryLabel || issuedCreds?.category})\nPortal: Service Providers -> ${issuedCreds?.categoryLabel || issuedCreds?.category}\nUsername: ${issuedCreds?.username}\nPassword: ${issuedCreds?.oneTimePass}`;
+                                const catText = issuedCreds?.categoryLabel ? t(issuedCreds.categoryLabel) : t(issuedCreds?.category);
+                                const text = `${t('OneSociety Provider Login')} (${catText})\n${t('Portal: Service Providers ->')} ${catText}\n${t('Username')}: ${issuedCreds?.username}\n${t('Password')}: ${issuedCreds?.oneTimePass}`;
                                 if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
                                     try {
                                         await navigator.clipboard.writeText(text);
@@ -697,7 +698,7 @@ export default function CreateExternalProviderScreen() {
                                     }
                                 }
                                 if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                                    window.prompt('Copy credentials:', text);
+                                    window.prompt(t('Copy credentials:'), text);
                                 }
                             }}
                         >

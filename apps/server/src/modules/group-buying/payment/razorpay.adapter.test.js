@@ -26,5 +26,8 @@ describe('RazorpayAdapter (mock mode)', () => {
         expect((0, razorpay_adapter_1.verifyRazorpaySignature)('order_1', 'pay_1', 'MOCK_SIG_anything')).toBe(true);
         expect((0, razorpay_adapter_1.verifyRazorpaySignature)('order_1', 'pay_1', 'INVALID_SIG')).toBe(false);
         expect((0, razorpay_adapter_1.verifyRazorpaySignature)('order_1', 'pay_1', '')).toBe(false);
+        expect((0, razorpay_adapter_1.verifyRazorpaySignature)('order_1', 'pay_1', undefined)).toBe(false);
+        expect((0, razorpay_adapter_1.verifyRazorpaySignature)(undefined, 'pay_1', 'MOCK_SIG_123')).toBe(false);
+        expect((0, razorpay_adapter_1.verifyRazorpaySignature)('order_1', null, 'MOCK_SIG_123')).toBe(false);
     });
 });

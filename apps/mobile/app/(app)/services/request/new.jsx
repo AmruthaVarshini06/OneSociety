@@ -33,7 +33,16 @@ export default function NewServiceRequestScreen() {
     const { providerId, providerName, categorySlug, options } = useLocalSearchParams();
     const router = useRouter();
     const user = useAuthStore((s) => s.user);
-    const parsedOptions = options ? JSON.parse(options) : [];
+    const parsedOptions = (() => {
+        if (Array.isArray(options)) return options;
+        if (typeof options !== 'string' || !options.trim()) return [];
+        try {
+            const parsed = JSON.parse(options);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    })();
     const todayStr = getLocalDateStr(0);
     const [selectedOption, setSelectedOption] = useState(parsedOptions[0] || 'General Service');
     const [workType, setWorkType] = useState('TEMPORARY');

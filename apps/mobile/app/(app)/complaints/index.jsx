@@ -394,7 +394,7 @@ export default function ComplaintsFeedScreen() {
                               {item.assignedVendorName ? (
                                 <View style={styles.metaItem}>
                                   <MaterialCommunityIcons name="wrench-outline" size={14} color="#0284C7"/>
-                                  <Text style={styles.vendorText}>{item.assignedVendorName}</Text>
+                                  <TranslatedText style={styles.vendorText}>{item.assignedVendorName}</TranslatedText>
                                 </View>
                               ) : null}
                               {item.costsTotalPaise > 0 ? (
@@ -582,7 +582,7 @@ const styles = StyleSheet.create({
         borderColor: '#E2E8F0',
         borderLeftWidth: 4,
     },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    cardHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flex: 1 },
     badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
     badgeText: { fontSize: 11, fontWeight: '800' },
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
     statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     metaText: { fontSize: 12, color: '#64748B', fontWeight: '600' },
-    footerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    footerRight: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
     vendorText: { fontSize: 12, color: '#0284C7', fontWeight: '700' },
     costText: { fontSize: 12, color: '#16A34A', fontWeight: '800' },
     horizontalPills: { flexDirection: 'row', gap: 6, paddingRight: 4 },

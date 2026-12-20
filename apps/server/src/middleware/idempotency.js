@@ -6,7 +6,7 @@ function getTtlMs() {
     const ttlSeconds = parseInt(process.env.IDEMPOTENCY_KEY_TTL_SECONDS ?? '86400', 10);
     return ttlSeconds * 1000;
 }
-setInterval(() => {
+const cleanupTimer = setInterval(() => {
     const now = Date.now();
     for (const [key, entry] of cache.entries()) {
         if (entry.expiresAt <= now) {
@@ -14,6 +14,9 @@ setInterval(() => {
         }
     }
 }, 60_000);
+if (typeof cleanupTimer.unref === 'function') {
+    cleanupTimer.unref();
+}
 function idempotencyCheck(req, res, next) {
     const idempotencyKey = req.headers['idempotency-key'];
     if (!idempotencyKey || typeof idempotencyKey !== 'string') {

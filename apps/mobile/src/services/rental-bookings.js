@@ -1,4 +1,6 @@
+import { Platform } from 'react-native';
 import apiClient from '../api/client';
+import { getActivePdfLanguage } from '../utils/downloadPdf';
 export async function previewBookingCharge(itemId, billingUnit, bookedUnits) {
     const res = await apiClient.post('/api/v1/rentals/bookings/preview', { itemId, billingUnit, bookedUnits });
     return res.data.data;
@@ -74,4 +76,10 @@ export async function renterConfirmReturn(id, satisfactionNotes) {
 export async function settleBooking(id) {
     const res = await apiClient.post(`/api/v1/rentals/bookings/${id}/settle`);
     return res.data.data;
+}
+export function downloadRentalReceiptPdf(id, lang = getActivePdfLanguage()) {
+    return apiClient.get(`/api/v1/rentals/bookings/${id}/receipt`, {
+        params: { lang },
+        responseType: Platform.OS === 'web' ? 'blob' : 'arraybuffer',
+    });
 }

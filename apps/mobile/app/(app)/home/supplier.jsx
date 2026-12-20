@@ -9,6 +9,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
 import { getMyProfile } from '../../../src/services/suppliers';
 import { listGroupOrders } from '../../../src/services/group-orders';
+import TranslatedText from '../../../src/components/TranslatedText';
 
 export default function SupplierHomeScreen() {
     const { t } = useTranslation();
@@ -62,8 +63,10 @@ export default function SupplierHomeScreen() {
                                 <Text style={styles.heroEyebrow}>
                                     {t('supplier.badge', 'VERIFIED SUPPLIER PORTAL')}
                                 </Text>
-                                <Text style={styles.heroTitle}>{businessName}</Text>
-                                <Text style={styles.heroSub}>{contactLine}</Text>
+                                <TranslatedText style={styles.heroTitle}>{businessName}</TranslatedText>
+                                <Text style={styles.heroSub}>
+                                    {supplier ? (<><TranslatedText style={styles.heroSub}>{supplier.contactName || ''}</TranslatedText> • {supplier.contactPhone || ''}</>) : contactLine}
+                                </Text>
                             </View>
                             <TouchableOpacity
                                 style={styles.refreshBtn}
@@ -248,8 +251,10 @@ const styles = StyleSheet.create({
 
     sectionHeaderRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'baseline',
+        gap: 6,
         paddingHorizontal: 2,
         marginTop: 2,
     },
@@ -260,7 +265,9 @@ const styles = StyleSheet.create({
     actionCard: {
         flexGrow: 1,
         flexShrink: 1,
-        flexBasis: 340,
+        flexBasis: 300,
+        minWidth: 260,
+        maxWidth: '100%',
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: 18,
@@ -275,8 +282,10 @@ const styles = StyleSheet.create({
     },
     cardTopRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 8,
         marginBottom: 6,
     },
     iconBox: { width: 46, height: 46, borderRadius: 13, justifyContent: 'center', alignItems: 'center' },

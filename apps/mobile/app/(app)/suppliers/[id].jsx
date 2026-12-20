@@ -7,6 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { getSupplier } from '../../../src/services/suppliers';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
+import { formatLocaleDate } from '../../../src/i18n';
 
 const STATUS_META = {
     PENDING_REVIEW: { label: 'Pending Review', bg: '#FEF3C7', text: '#B45309', icon: 'clock-outline' },
@@ -67,9 +69,9 @@ export default function SupplierDetailScreen() {
                             </View>
                             <View style={styles.heroTextCol}>
                                 <Text style={styles.heroEyebrow}>{t('BULK ORDERS • SUPPLIER PROFILE')}</Text>
-                                <Text style={styles.heroTitle}>{supplier.businessName}</Text>
+                                <TranslatedText style={styles.heroTitle}>{supplier.businessName}</TranslatedText>
                                 <Text style={styles.heroSub}>
-                                    {supplier.contactName} • {supplier.contactPhone}
+                                    <TranslatedText>{supplier.contactName}</TranslatedText> • {supplier.contactPhone}
                                 </Text>
                             </View>
                             <View style={[styles.statusBadge, { backgroundColor: statusMeta.bg }]}>
@@ -90,11 +92,11 @@ export default function SupplierDetailScreen() {
                         <View style={styles.detailsGrid}>
                             <View style={styles.detailTile}>
                                 <Text style={styles.detailLabel}>{t('Business Name')}</Text>
-                                <Text style={styles.detailValue}>{supplier.businessName}</Text>
+                                <TranslatedText style={styles.detailValue}>{supplier.businessName}</TranslatedText>
                             </View>
                             <View style={styles.detailTile}>
                                 <Text style={styles.detailLabel}>{t('Contact Person')}</Text>
-                                <Text style={styles.detailValue}>{supplier.contactName}</Text>
+                                <TranslatedText style={styles.detailValue}>{supplier.contactName}</TranslatedText>
                             </View>
                             <View style={styles.detailTile}>
                                 <Text style={styles.detailLabel}>{t('Phone')}</Text>
@@ -110,7 +112,7 @@ export default function SupplierDetailScreen() {
                                 <View style={styles.detailTile}>
                                     <Text style={styles.detailLabel}>{t('Onboarded On')}</Text>
                                     <Text style={styles.detailValue}>
-                                        {new Date(supplier.createdAt).toLocaleDateString('en-IN', {
+                                        {formatLocaleDate(supplier.createdAt, {
                                             day: 'numeric',
                                             month: 'short',
                                             year: 'numeric',

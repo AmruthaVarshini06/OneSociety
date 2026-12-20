@@ -6,6 +6,7 @@ import { QrCodeDisplay } from '../../../../src/components/QrCodeDisplay';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, translateIfKnown } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 import { getSecurityEventType } from '../../../../src/utils/security-events';
 export default function EventsIndexScreen() {
     const { t } = useTranslation();
@@ -100,9 +101,9 @@ export default function EventsIndexScreen() {
                 </Text>
               </View>
 
-              <Text style={styles.eventTitle}>{translateIfKnown(ev.title, ev.title)}</Text>
+              <TranslatedText style={styles.eventTitle}>{ev.title}</TranslatedText>
               <Text style={styles.eventType}>
-                {translateIfKnown(getSecurityEventType(ev.eventType), getSecurityEventType(ev.eventType))}{ev.useCommonAreas && ev.commonAreaName ? ` • 📍 ${ev.commonAreaName}` : ''}
+                {translateIfKnown(getSecurityEventType(ev.eventType), getSecurityEventType(ev.eventType))}{ev.useCommonAreas && ev.commonAreaName ? (<> • 📍 <TranslatedText style={styles.eventType}>{ev.commonAreaName}</TranslatedText></>) : ''}
               </Text>
 
               
@@ -147,7 +148,7 @@ export default function EventsIndexScreen() {
               
               {ev.presidentNotes ? (<View style={styles.presBox}>
                   <Text style={styles.presTitle}>{t('President Note:')}</Text>
-                  <Text style={styles.presText}>{ev.presidentNotes}</Text>
+                  <TranslatedText style={styles.presText}>{ev.presidentNotes}</TranslatedText>
                 </View>) : null}
 
               

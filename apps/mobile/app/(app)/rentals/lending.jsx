@@ -20,6 +20,9 @@ import {
     Divider,
 } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 import {
     listLendingItems,
     createLendingItem,
@@ -37,6 +40,7 @@ import {
 const ITEM_CATEGORIES = ['Tools', 'Electronics', 'Kitchen', 'Travel', 'Sports', 'Books', 'Other'];
 
 export default function ItemLendingBoardScreen() {
+    const { t } = useTranslation();
     const [tab, setTab] = useState('browse');
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -69,12 +73,12 @@ export default function ItemLendingBoardScreen() {
             setItems(iRes.data.items || []);
             setDashboard(dRes.data);
         } catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to load sharing board.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to load sharing board.'));
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [search]);
+    }, [search, t]);
 
     useEffect(() => {
         loadAll();
@@ -83,22 +87,22 @@ export default function ItemLendingBoardScreen() {
     const handleListItem = async () => {
         const nameErr = validateTextField(itemName, { required: true, label: 'Item name', min: 2, max: 120 });
         if (nameErr) {
-            Alert.alert('Validation Error', nameErr);
+            Alert.alert(t('Validation Error'), nameErr);
             return;
         }
         const catErr = validateTextField(itemCategory, { required: true, label: 'Category', min: 2, max: 60 });
         if (catErr) {
-            Alert.alert('Validation Error', catErr);
+            Alert.alert(t('Validation Error'), catErr);
             return;
         }
         const fromErr = validateDateStringField(availFrom, { required: false, label: 'Available from date' });
         if (fromErr) {
-            Alert.alert('Validation Error', fromErr);
+            Alert.alert(t('Validation Error'), fromErr);
             return;
         }
         const untilErr = validateDateStringField(availUntil, { required: false, label: 'Available until date' });
         if (untilErr) {
-            Alert.alert('Validation Error', untilErr);
+            Alert.alert(t('Validation Error'), untilErr);
             return;
         }
         setSubmittingItem(true);
@@ -112,7 +116,7 @@ export default function ItemLendingBoardScreen() {
                 availableUntil: availUntil.trim() || undefined,
                 isAvailable: true,
             });
-            Alert.alert('Item Listed!', 'Your item is now live on the Item Sharing Board.');
+            Alert.alert(t('Item Listed!'), t('Your item is now live on the Item Sharing Board.'));
             setItemName('');
             setItemDesc('');
             setItemPhotoUrl('');
@@ -121,8 +125,8 @@ export default function ItemLendingBoardScreen() {
             setTab('browse');
             loadAll();
         } catch (err) {
-            const { message } = extractApiError(err, 'Failed to list item.');
-            Alert.alert('Error', message);
+            const { message } = extractApiError(err, t('Failed to list item.'));
+            Alert.alert(t('Error'), message);
         } finally {
             setSubmittingItem(false);
         }
@@ -133,16 +137,16 @@ export default function ItemLendingBoardScreen() {
             return;
         const startErr = validateDateStringField(startDate, { required: true, label: 'Start date' });
         if (startErr) {
-            Alert.alert('Validation Error', startErr);
+            Alert.alert(t('Validation Error'), startErr);
             return;
         }
         const retErr = validateDateStringField(returnDate, { required: true, label: 'Expected return date' });
         if (retErr) {
-            Alert.alert('Validation Error', retErr);
+            Alert.alert(t('Validation Error'), retErr);
             return;
         }
         if (returnDate.trim() < startDate.trim()) {
-            Alert.alert('Validation Error', 'Expected return date must be on or after the start date.');
+            Alert.alert(t('Validation Error'), t('Expected return date must be on or after the start date.'));
             return;
         }
         setSubmittingReq(true);
@@ -154,12 +158,12 @@ export default function ItemLendingBoardScreen() {
             });
             setBorrowTarget(null);
             setPurpose('');
-            Alert.alert('Request Sent!', `Your request to borrow "${borrowTarget.name}" has been sent to the owner.`);
+            Alert.alert(t('Request Sent!'), t('Your request to borrow "{{name}}" has been sent to the owner.', { name: borrowTarget.name }));
             setTab('mine');
             loadAll();
         } catch (err) {
-            const { message } = extractApiError(err, 'Failed to send request.');
-            Alert.alert('Could Not Request', message);
+            const { message } = extractApiError(err, t('Failed to send request.'));
+            Alert.alert(t('Could Not Request'), message);
         } finally {
             setSubmittingReq(false);
         }
@@ -168,20 +172,23 @@ export default function ItemLendingBoardScreen() {
     const handleRespond = async (requestId, decision) => {
         try {
             await respondToBorrowRequest(requestId, decision);
-            Alert.alert(decision === 'APPROVE' ? 'Approved!' : 'Rejected', `Borrow request ${decision.toLowerCase()}d.`);
+            Alert.alert(
+                decision === 'APPROVE' ? t('Approved!') : t('Rejected'),
+                decision === 'APPROVE' ? t('Borrow request approved.') : t('Borrow request rejected.')
+            );
             loadAll();
         } catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Action failed.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Action failed.'));
         }
     };
 
     const handleConfirmReturn = async (requestId) => {
         try {
             await confirmBorrowItemReturned(requestId, 'Returned in good condition');
-            Alert.alert('Return Confirmed', 'Item return recorded successfully.');
+            Alert.alert(t('Return Confirmed'), t('Item return recorded successfully.'));
             loadAll();
         } catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Could not confirm return.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Could not confirm return.'));
         }
     };
 
@@ -194,17 +201,17 @@ export default function ItemLendingBoardScreen() {
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadAll(); }} />}
             >
                 <View style={styles.heroCard}>
-                    <Text style={styles.heroTitle}>Item Sharing Board</Text>
-                    <Text style={styles.heroSub}>Borrow & lend household items free within your society • Auto 1-day-before return reminders</Text>
+                    <Text style={styles.heroTitle}>{t('Item Sharing Board')}</Text>
+                    <Text style={styles.heroSub}>{t('Borrow & lend household items free within your society • Auto 1-day-before return reminders')}</Text>
                 </View>
 
                 <SegmentedButtons
                     value={tab}
                     onValueChange={setTab}
                     buttons={[
-                        { value: 'browse', label: `Browse (${items.length})` },
-                        { value: 'list', label: 'List Item' },
-                        { value: 'mine', label: `My Board (${(summary.pendingApprovalsCount || 0) + (summary.borrowedCount || 0)})` },
+                        { value: 'browse', label: `${t('Browse')} (${items.length})` },
+                        { value: 'list', label: t('List Item') },
+                        { value: 'mine', label: `${t('My Board')} (${(summary.pendingApprovalsCount || 0) + (summary.borrowedCount || 0)})` },
                     ]}
                     style={{ marginVertical: 6 }}
                 />
@@ -214,7 +221,7 @@ export default function ItemLendingBoardScreen() {
                 ) : tab === 'browse' ? (
                     <View style={{ gap: 10 }}>
                         <TextInput
-                            placeholder="Search drill, ladder, projector..."
+                            placeholder={t('Search drill, ladder, projector...')}
                             value={search}
                             onChangeText={setSearch}
                             mode="outlined"
@@ -225,7 +232,7 @@ export default function ItemLendingBoardScreen() {
                         {items.length === 0 ? (
                             <Card style={styles.card} mode="contained">
                                 <Card.Content style={{ alignItems: 'center', paddingVertical: 24 }}>
-                                    <Text style={{ color: '#64748B' }}>No items shared yet. List the first item!</Text>
+                                    <Text style={{ color: '#64748B' }}>{t('No items shared yet. List the first item!')}</Text>
                                 </Card.Content>
                             </Card>
                         ) : (
@@ -236,18 +243,18 @@ export default function ItemLendingBoardScreen() {
                                     ) : null}
                                     <Card.Content style={{ gap: 6, paddingTop: 12 }}>
                                         <View style={styles.rowBetween}>
-                                            <Text style={styles.itemTitle}>{item.name}</Text>
+                                            <TranslatedText style={styles.itemTitle}>{item.name}</TranslatedText>
                                             <Chip compact style={{ backgroundColor: item.isAvailable ? '#DCFCE7' : '#FEE2E2' }}>
-                                                {item.isAvailable ? 'Available' : 'Unavailable'}
+                                                {item.isAvailable ? t('Available') : t('Unavailable')}
                                             </Chip>
                                         </View>
                                         <Text style={styles.itemMeta}>
-                                            {item.category} • Owner: {item.ownerName} (Flat {item.flatNumber})
+                                            {t(item.category)} • {t('Owner')}: <TranslatedText style={styles.itemMeta}>{item.ownerName}</TranslatedText> ({t('Flat')} {item.flatNumber})
                                         </Text>
-                                        {item.description ? <Text style={styles.itemDesc}>{item.description}</Text> : null}
+                                        {item.description ? <TranslatedText style={styles.itemDesc}>{item.description}</TranslatedText> : null}
                                         {(item.availableFrom || item.availableUntil) && (
                                             <Text style={styles.itemDates}>
-                                                Window: {item.availableFrom || 'Now'} → {item.availableUntil || 'Flexible'}
+                                                {t('Window')}: {item.availableFrom || t('Now')} → {item.availableUntil || t('Flexible')}
                                             </Text>
                                         )}
                                         <Button
@@ -257,7 +264,7 @@ export default function ItemLendingBoardScreen() {
                                             onPress={() => setBorrowTarget(item)}
                                             style={{ marginTop: 4 }}
                                         >
-                                            Request to Borrow
+                                            {t('Request to Borrow')}
                                         </Button>
                                     </Card.Content>
                                 </Card>
@@ -267,24 +274,24 @@ export default function ItemLendingBoardScreen() {
                 ) : tab === 'list' ? (
                     <Card style={styles.card} mode="elevated">
                         <Card.Content style={{ gap: 10 }}>
-                            <Text style={styles.sectionTitle}>Share a Household Item</Text>
-                            <TextInput label="Item Name *" value={itemName} onChangeText={setItemName} mode="outlined" placeholder="e.g. Bosch Drill, Step Ladder" />
-                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>Item Category *</Text>
+                            <Text style={styles.sectionTitle}>{t('Share a Household Item')}</Text>
+                            <TextInput label={t('Item Name *')} value={itemName} onChangeText={setItemName} mode="outlined" placeholder={t('e.g. Bosch Drill, Step Ladder')} />
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>{t('Item Category *')}</Text>
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                                 {ITEM_CATEGORIES.map((cat) => (
                                     <Chip key={cat} selected={itemCategory === cat} onPress={() => setItemCategory(cat)}>
-                                        {cat}
+                                        {t(cat)}
                                     </Chip>
                                 ))}
                             </View>
-                            <TextInput label="Description" value={itemDesc} onChangeText={setItemDesc} mode="outlined" multiline numberOfLines={3} />
-                            <TextInput label="Item Photograph URL (optional)" value={itemPhotoUrl} onChangeText={setItemPhotoUrl} mode="outlined" placeholder="https://..." />
+                            <TextInput label={t('Description')} value={itemDesc} onChangeText={setItemDesc} mode="outlined" multiline numberOfLines={3} />
+                            <TextInput label={t('Item Photograph URL (optional)')} value={itemPhotoUrl} onChangeText={setItemPhotoUrl} mode="outlined" placeholder="https://..." />
                             <View style={{ flexDirection: 'row', gap: 8 }}>
-                                <TextInput label="Available From (YYYY-MM-DD)" value={availFrom} onChangeText={setAvailFrom} mode="outlined" style={{ flex: 1 }} />
-                                <TextInput label="Return By (YYYY-MM-DD)" value={availUntil} onChangeText={setAvailUntil} mode="outlined" style={{ flex: 1 }} />
+                                <TextInput label={t('Available From (YYYY-MM-DD)')} value={availFrom} onChangeText={setAvailFrom} mode="outlined" style={{ flex: 1 }} />
+                                <TextInput label={t('Return By (YYYY-MM-DD)')} value={availUntil} onChangeText={setAvailUntil} mode="outlined" style={{ flex: 1 }} />
                             </View>
                             <Button mode="contained" buttonColor="#16A34A" loading={submittingItem} onPress={handleListItem}>
-                                Publish to Sharing Board
+                                {t('Publish to Sharing Board')}
                             </Button>
                         </Card.Content>
                     </Card>
@@ -293,35 +300,36 @@ export default function ItemLendingBoardScreen() {
                         <View style={styles.kpiRow}>
                             <View style={[styles.kpiCard, { backgroundColor: '#EEF2FF' }]}>
                                 <Text style={styles.kpiVal}>{summary.borrowedCount || 0}</Text>
-                                <Text style={styles.kpiLabel}>Borrowed</Text>
+                                <Text style={styles.kpiLabel}>{t('Borrowed')}</Text>
                             </View>
                             <View style={[styles.kpiCard, { backgroundColor: '#DCFCE7' }]}>
                                 <Text style={styles.kpiVal}>{summary.lentCount || 0}</Text>
-                                <Text style={styles.kpiLabel}>Lent</Text>
+                                <Text style={styles.kpiLabel}>{t('Lent')}</Text>
                             </View>
                             <View style={[styles.kpiCard, { backgroundColor: '#FEF3C7' }]}>
                                 <Text style={styles.kpiVal}>{summary.upcomingReturnsCount || 0}</Text>
-                                <Text style={styles.kpiLabel}>Upcoming</Text>
+                                <Text style={styles.kpiLabel}>{t('Upcoming')}</Text>
                             </View>
                             <View style={[styles.kpiCard, { backgroundColor: '#FEE2E2' }]}>
                                 <Text style={styles.kpiVal}>{summary.overdueCount || 0}</Text>
-                                <Text style={styles.kpiLabel}>Overdue</Text>
+                                <Text style={styles.kpiLabel}>{t('Overdue')}</Text>
                             </View>
                         </View>
 
-                        {/* Pending Approvals */}
                         {(dashboard?.pendingOwnerActions || []).length > 0 && (
                             <Card style={styles.card} mode="elevated">
                                 <Card.Content style={{ gap: 8 }}>
-                                    <Text style={styles.sectionTitle}>Incoming Requests to Approve</Text>
+                                    <Text style={styles.sectionTitle}>{t('Incoming Requests to Approve')}</Text>
                                     {dashboard.pendingOwnerActions.map((r) => (
                                         <View key={r.id} style={styles.subBox}>
-                                            <Text style={styles.subTitle}>{r.itemName}</Text>
-                                            <Text style={styles.subMeta}>Borrower: {r.borrowerName} ({r.borrowerFlatNumber})</Text>
-                                            <Text style={styles.subMeta}>Dates: {r.startDate} → {r.expectedReturnDate}</Text>
+                                            <TranslatedText style={styles.subTitle}>{r.itemName}</TranslatedText>
+                                            <Text style={styles.subMeta}>
+                                                {t('Borrower')}: <TranslatedText>{r.borrowerName}</TranslatedText> ({r.borrowerFlatNumber})
+                                            </Text>
+                                            <Text style={styles.subMeta}>{t('Dates')}: {r.startDate} → {r.expectedReturnDate}</Text>
                                             <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                                                <Button mode="contained" buttonColor="#16A34A" compact onPress={() => handleRespond(r.id, 'APPROVE')}>Approve</Button>
-                                                <Button mode="outlined" textColor="#DC2626" compact onPress={() => handleRespond(r.id, 'REJECT')}>Reject</Button>
+                                                <Button mode="contained" buttonColor="#16A34A" compact onPress={() => handleRespond(r.id, 'APPROVE')}>{t('Approve')}</Button>
+                                                <Button mode="outlined" textColor="#DC2626" compact onPress={() => handleRespond(r.id, 'REJECT')}>{t('Reject')}</Button>
                                             </View>
                                         </View>
                                     ))}
@@ -329,72 +337,76 @@ export default function ItemLendingBoardScreen() {
                             </Card>
                         )}
 
-                        {/* Overdue Items */}
                         {(dashboard?.overdueItems || []).length > 0 && (
                             <Card style={[styles.card, { borderColor: '#FCA5A5', borderWidth: 1 }]} mode="elevated">
                                 <Card.Content style={{ gap: 8 }}>
-                                    <Text style={[styles.sectionTitle, { color: '#B91C1C' }]}>⚠️ Overdue Items</Text>
+                                    <Text style={[styles.sectionTitle, { color: '#B91C1C' }]}>⚠️ {t('Overdue Items')}</Text>
                                     {dashboard.overdueItems.map((r) => (
                                         <View key={r.id} style={[styles.subBox, { backgroundColor: '#FEF2F2' }]}>
-                                            <Text style={styles.subTitle}>{r.itemName}</Text>
-                                            <Text style={styles.subMeta}>Due: {r.expectedReturnDate} • {r.borrowerName} ↔ {r.ownerName}</Text>
+                                            <TranslatedText style={styles.subTitle}>{r.itemName}</TranslatedText>
+                                            <Text style={styles.subMeta}>
+                                                {t('Due')}: {r.expectedReturnDate} • <TranslatedText>{r.borrowerName}</TranslatedText> ↔ <TranslatedText>{r.ownerName}</TranslatedText>
+                                            </Text>
                                         </View>
                                     ))}
                                 </Card.Content>
                             </Card>
                         )}
 
-                        {/* Upcoming Returns */}
                         <Card style={styles.card} mode="elevated">
                             <Card.Content style={{ gap: 8 }}>
-                                <Text style={styles.sectionTitle}>⏰ Upcoming Returns ({dashboard?.upcomingReturns?.length || 0})</Text>
+                                <Text style={styles.sectionTitle}>⏰ {t('Upcoming Returns ({{count}})', { count: dashboard?.upcomingReturns?.length || 0 })}</Text>
                                 {(dashboard?.upcomingReturns || []).length === 0 ? (
-                                    <Text style={styles.emptyText}>No returns due in the next 48 hours.</Text>
+                                    <Text style={styles.emptyText}>{t('No returns due in the next 48 hours.')}</Text>
                                 ) : dashboard.upcomingReturns.map((r) => (
                                     <View key={r.id} style={[styles.subBox, { backgroundColor: '#FFFBEB' }]}>
-                                        <Text style={styles.subTitle}>{r.itemName} {r.isDueTomorrow ? '(Due Tomorrow!)' : ''}</Text>
-                                        <Text style={styles.subMeta}>Return by: {r.expectedReturnDate}</Text>
+                                        <Text style={styles.subTitle}>
+                                            <TranslatedText>{r.itemName}</TranslatedText> {r.isDueTomorrow ? `(${t('Due Tomorrow!')})` : ''}
+                                        </Text>
+                                        <Text style={styles.subMeta}>{t('Return by')}: {r.expectedReturnDate}</Text>
                                     </View>
                                 ))}
                             </Card.Content>
                         </Card>
 
-                        {/* Borrowed Items */}
                         <Card style={styles.card} mode="elevated">
                             <Card.Content style={{ gap: 8 }}>
-                                <Text style={styles.sectionTitle}>📦 Borrowed Items ({dashboard?.borrowedItems?.length || 0})</Text>
+                                <Text style={styles.sectionTitle}>📦 {t('Borrowed Items ({{count}})', { count: dashboard?.borrowedItems?.length || 0 })}</Text>
                                 {(dashboard?.borrowedItems || []).length === 0 ? (
-                                    <Text style={styles.emptyText}>You have not borrowed any items.</Text>
+                                    <Text style={styles.emptyText}>{t('You have not borrowed any items.')}</Text>
                                 ) : dashboard.borrowedItems.map((r) => (
                                     <View key={r.id} style={styles.subBox}>
                                         <View style={styles.rowBetween}>
-                                            <Text style={styles.subTitle}>{r.itemName}</Text>
-                                            <Chip compact>{r.status}</Chip>
+                                            <TranslatedText style={styles.subTitle}>{r.itemName}</TranslatedText>
+                                            <Chip compact>{translateIfKnown(r.status, t(r.status))}</Chip>
                                         </View>
-                                        <Text style={styles.subMeta}>Owner: {r.ownerName} (Flat {r.ownerFlatNumber})</Text>
-                                        <Text style={styles.subMeta}>Dates: {r.startDate} → Due {r.expectedReturnDate}</Text>
+                                        <Text style={styles.subMeta}>
+                                            {t('Owner')}: <TranslatedText>{r.ownerName}</TranslatedText> ({t('Flat {{flat}}', { flat: r.ownerFlatNumber })})
+                                        </Text>
+                                        <Text style={styles.subMeta}>{t('Dates')}: {r.startDate} → {t('Due')} {r.expectedReturnDate}</Text>
                                     </View>
                                 ))}
                             </Card.Content>
                         </Card>
 
-                        {/* Items I Have Lent */}
                         <Card style={styles.card} mode="elevated">
                             <Card.Content style={{ gap: 8 }}>
-                                <Text style={styles.sectionTitle}>🤝 Items I Have Lent ({dashboard?.lentItems?.length || 0})</Text>
+                                <Text style={styles.sectionTitle}>🤝 {t('Items I Have Lent ({{count}})', { count: dashboard?.lentItems?.length || 0 })}</Text>
                                 {(dashboard?.lentItems || []).length === 0 ? (
-                                    <Text style={styles.emptyText}>No active or past lending records.</Text>
+                                    <Text style={styles.emptyText}>{t('No active or past lending records.')}</Text>
                                 ) : dashboard.lentItems.map((r) => (
                                     <View key={r.id} style={styles.subBox}>
                                         <View style={styles.rowBetween}>
-                                            <Text style={styles.subTitle}>{r.itemName}</Text>
-                                            <Chip compact>{r.status}</Chip>
+                                            <TranslatedText style={styles.subTitle}>{r.itemName}</TranslatedText>
+                                            <Chip compact>{translateIfKnown(r.status, t(r.status))}</Chip>
                                         </View>
-                                        <Text style={styles.subMeta}>Borrower: {r.borrowerName} ({r.borrowerFlatNumber})</Text>
-                                        <Text style={styles.subMeta}>Due Date: {r.expectedReturnDate}</Text>
+                                        <Text style={styles.subMeta}>
+                                            {t('Borrower')}: <TranslatedText>{r.borrowerName}</TranslatedText> ({r.borrowerFlatNumber})
+                                        </Text>
+                                        <Text style={styles.subMeta}>{t('Due Date')}: {r.expectedReturnDate}</Text>
                                         {r.status === 'APPROVED' && (
                                             <Button mode="contained" buttonColor="#0284C7" compact style={{ marginTop: 6 }} onPress={() => handleConfirmReturn(r.id)}>
-                                                Confirm Item Returned
+                                                {t('Confirm Item Returned')}
                                             </Button>
                                         )}
                                     </View>
@@ -402,16 +414,15 @@ export default function ItemLendingBoardScreen() {
                             </Card.Content>
                         </Card>
 
-                        {/* Completed Returns */}
                         <Card style={styles.card} mode="elevated">
                             <Card.Content style={{ gap: 8 }}>
-                                <Text style={styles.sectionTitle}>✅ Completed Returns ({dashboard?.completedReturns?.length || 0})</Text>
+                                <Text style={styles.sectionTitle}>✅ {t('Completed Returns ({{count}})', { count: dashboard?.completedReturns?.length || 0 })}</Text>
                                 {(dashboard?.completedReturns || []).length === 0 ? (
-                                    <Text style={styles.emptyText}>No completed returns yet.</Text>
+                                    <Text style={styles.emptyText}>{t('No completed returns yet.')}</Text>
                                 ) : dashboard.completedReturns.map((r) => (
                                     <View key={r.id} style={[styles.subBox, { backgroundColor: '#F0FDF4' }]}>
-                                        <Text style={styles.subTitle}>{r.itemName}</Text>
-                                        <Text style={styles.subMeta}>Returned: {r.returnedAt ? new Date(r.returnedAt).toLocaleDateString('en-IN') : '-'}</Text>
+                                        <TranslatedText style={styles.subTitle}>{r.itemName}</TranslatedText>
+                                        <Text style={styles.subMeta}>{t('Returned')}: {r.returnedAt ? new Date(r.returnedAt).toLocaleDateString('en-IN') : '-'}</Text>
                                     </View>
                                 ))}
                             </Card.Content>
@@ -422,17 +433,17 @@ export default function ItemLendingBoardScreen() {
 
             <Portal>
                 <Dialog visible={!!borrowTarget} onDismiss={() => setBorrowTarget(null)}>
-                    <Dialog.Title>Request to Borrow</Dialog.Title>
+                    <Dialog.Title>{t('Request to Borrow')}</Dialog.Title>
                     <Dialog.Content style={{ gap: 8 }}>
-                        <Text style={{ fontWeight: '700', color: '#0F172A' }}>{borrowTarget?.name}</Text>
-                        <TextInput label="Borrowing Start Date (YYYY-MM-DD) *" value={startDate} onChangeText={setStartDate} mode="outlined" dense />
-                        <TextInput label="Expected Return Date (YYYY-MM-DD) *" value={returnDate} onChangeText={setReturnDate} mode="outlined" dense />
-                        <TextInput label="Purpose (optional)" value={purpose} onChangeText={setPurpose} mode="outlined" dense />
+                        <TranslatedText style={{ fontWeight: '700', color: '#0F172A' }}>{borrowTarget?.name}</TranslatedText>
+                        <TextInput label={t('Borrowing Start Date (YYYY-MM-DD) *')} value={startDate} onChangeText={setStartDate} mode="outlined" dense />
+                        <TextInput label={t('Expected Return Date (YYYY-MM-DD) *')} value={returnDate} onChangeText={setReturnDate} mode="outlined" dense />
+                        <TextInput label={t('Purpose (optional)')} value={purpose} onChangeText={setPurpose} mode="outlined" dense />
                     </Dialog.Content>
                     <Dialog.Actions>
-                        <Button onPress={() => setBorrowTarget(null)}>Cancel</Button>
+                        <Button onPress={() => setBorrowTarget(null)}>{t('Cancel')}</Button>
                         <Button mode="contained" buttonColor="#16A34A" loading={submittingReq} onPress={handleRequestBorrow}>
-                            Send Request
+                            {t('Send Request')}
                         </Button>
                     </Dialog.Actions>
                 </Dialog>

@@ -26,7 +26,8 @@ import {
 import { getProviderRequests, respondToRequest } from '../../../../src/services/service-hub-requests';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
-import { translateServiceCategory } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
+import { translateIfKnown, translateServiceCategory, translateServiceOption } from '../../../../src/i18n';
 
 const RESIDENT_CATEGORIES = [
     'Domestic Help',
@@ -397,7 +398,7 @@ export default function ProviderProfileEditScreen() {
                                                     </View>
                                                     <View style={{ flex: 1 }}>
                                                         <View style={styles.nameRow}>
-                                                            <Text style={styles.seekerName}>{seekerName}</Text>
+                                                            <TranslatedText style={styles.seekerName}>{seekerName}</TranslatedText>
                                                             <View style={styles.flatPill}>
                                                                 <MaterialCommunityIcons
                                                                     name="home-outline"
@@ -405,13 +406,13 @@ export default function ProviderProfileEditScreen() {
                                                                     color="#475569"
                                                                 />
                                                                 <Text style={styles.flatPillText}>
-                                                                    Flat {r.flatNumber || '-'}
+                                                                    {t('Flat {{flat}}', { flat: r.flatNumber || '-' })}
                                                                 </Text>
                                                             </View>
                                                         </View>
-                                                        <Text style={styles.serviceTag}>
-                                                            {r.optionSlug || r.category}
-                                                        </Text>
+                                                        <TranslatedText style={styles.serviceTag}>
+                                                            {r.optionSlug ? translateServiceOption(r.optionSlug) : translateServiceCategory(r.category)}
+                                                        </TranslatedText>
                                                     </View>
                                                     <View style={[styles.statusPill, { backgroundColor: st.bg }]}>
                                                         <Text style={[styles.statusPillText, { color: st.text }]}>
@@ -441,9 +442,9 @@ export default function ProviderProfileEditScreen() {
 
                                                 {r.description || r.requirementsText ? (
                                                     <View style={styles.descBox}>
-                                                        <Text style={styles.descText}>
+                                                        <TranslatedText style={styles.descText}>
                                                             {r.description || r.requirementsText}
-                                                        </Text>
+                                                        </TranslatedText>
                                                     </View>
                                                 ) : null}
 
@@ -731,11 +732,11 @@ export default function ProviderProfileEditScreen() {
                                             <View key={id} style={styles.requestCard}>
                                                 <View style={styles.requestTopRow}>
                                                     <View style={{ flex: 1 }}>
-                                                        <Text style={styles.seekerName}>
-                                                            {off.title || off.category}
-                                                        </Text>
+                                                        <TranslatedText style={styles.seekerName}>
+                                                            {off.title || translateServiceCategory(off.category)}
+                                                        </TranslatedText>
                                                         <Text style={styles.serviceTag}>
-                                                            {off.category} • {off.experienceYears || 0} yrs exp
+                                                            {translateServiceCategory(off.category)} • {t('{{years}} yrs exp', { years: off.experienceYears || 0 })}
                                                         </Text>
                                                     </View>
                                                     <View
@@ -756,7 +757,7 @@ export default function ProviderProfileEditScreen() {
                                                 </View>
 
                                                 {off.description ? (
-                                                    <Text style={styles.descText}>{off.description}</Text>
+                                                    <TranslatedText style={styles.descText}>{off.description}</TranslatedText>
                                                 ) : null}
 
                                                 <View style={styles.metaStrip}>
@@ -766,7 +767,7 @@ export default function ProviderProfileEditScreen() {
                                                             size={14}
                                                             color="#64748B"
                                                         />
-                                                        <Text style={styles.metaText}>{off.availability}</Text>
+                                                        <TranslatedText style={styles.metaText}>{translateIfKnown(off.availability, off.availability)}</TranslatedText>
                                                     </View>
                                                     <View style={styles.metaItem}>
                                                         <MaterialCommunityIcons

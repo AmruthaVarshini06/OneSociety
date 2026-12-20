@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { listProviders } from '../../../../src/services/service-hub-providers';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleNumber, translateIfKnown, translateServiceCategory, translateServiceOption } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 export default function CategoryProvidersScreen() {
     const { t } = useTranslation();
     const { slug } = useLocalSearchParams();
@@ -122,7 +123,7 @@ export default function CategoryProvidersScreen() {
                       <Avatar.Text size={50} label={initials} style={{ backgroundColor: isNeighbour ? '#15803D' : '#1E3A8A' }} color="#FFFFFF"/>
                       <View style={styles.providerInfo}>
                         <View style={styles.nameRow}>
-                          <Text variant="titleMedium" style={styles.providerName}>{p.name}</Text>
+                          <TranslatedText variant="titleMedium" style={styles.providerName}>{p.name}</TranslatedText>
                           <Chip compact icon="check-decagram" textStyle={{ fontSize: 10, fontWeight: '800', color: '#15803D' }} style={styles.verifiedChip}>
                             {t('Verified')}
                           </Chip>
@@ -155,7 +156,12 @@ export default function CategoryProvidersScreen() {
                     </View>
 
                     {p.optionsOffered && p.optionsOffered.length > 0 && (<View style={styles.optionsWrap}>
-                        {p.optionsOffered.slice(0, 3).map((opt, i) => (<Chip key={i} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optionChip}>{translateServiceOption(opt)}</Chip>))}
+                        {p.optionsOffered.slice(0, 3).map((opt, i) => {
+                            const localized = translateServiceOption(opt);
+                            return (<Chip key={i} compact textStyle={{ fontSize: 11, color: '#334155' }} style={styles.optionChip}>
+                                {localized !== opt ? localized : <TranslatedText style={{ fontSize: 11, color: '#334155' }}>{opt}</TranslatedText>}
+                              </Chip>);
+                        })}
                         {p.optionsOffered.length > 3 && (<Text variant="labelSmall" style={styles.moreOpts}>
                             {t('+{{count}} more', { count: p.optionsOffered.length - 3 })}
                           </Text>)}
@@ -191,10 +197,10 @@ const styles = StyleSheet.create({
     filterChipActive: { backgroundColor: '#DBEAFE' },
     emptyCard: { borderRadius: 16, backgroundColor: '#FFFFFF', borderColor: '#E2E8F0' },
     gridWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    card: { flexGrow: 1, flexBasis: '48%', minWidth: 300, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
+    card: { flexGrow: 1, flexBasis: '48%', minWidth: 250, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
     providerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     providerInfo: { flex: 1 },
-    nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     providerName: { fontWeight: '800', color: '#0F172A', flex: 1 },
     verifiedChip: { backgroundColor: '#DCFCE7' },
     neighbourTag: { color: '#15803D', fontWeight: '700', marginTop: 2 },
@@ -204,7 +210,7 @@ const styles = StyleSheet.create({
     reviewCount: { color: '#64748B', fontSize: 12 },
     dot: { color: '#94A3B8' },
     expText: { color: '#475569' },
-    rateRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F8FAFC', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, marginTop: 12, borderWidth: 1, borderColor: '#E2E8F0' },
+    rateRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, backgroundColor: '#F8FAFC', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, marginTop: 12, borderWidth: 1, borderColor: '#E2E8F0' },
     indicativeLabel: { color: '#64748B', fontWeight: '600' },
     rateValue: { color: '#15803D', fontWeight: '800' },
     optionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, alignItems: 'center' },
