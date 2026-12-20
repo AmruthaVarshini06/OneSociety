@@ -135,13 +135,22 @@ flowchart TD
 
 ---
 
-## ⚡ Quick Start (One-Command Docker Setup)
+## ⚡ Quick Start (Setup & Run)
 
-Start **both** the Node.js/Express backend (`backend`) and the Expo / Metro frontend (`mobile`) with a single command:
+You can run OneSociety **with Docker** (recommended, one command) or **without Docker** (local Node.js):
 
-```bash
-docker compose up --build
-```
+- **With Docker (Backend + Expo Frontend together):**
+  ```bash
+  docker compose up --build
+  ```
+- **Without Docker (Local Node.js in two terminals):**
+  ```bash
+  npm install
+  # Terminal 1 — Express backend (port 3000)
+  npm run server
+  # Terminal 2 — Expo mobile / web client (port 8081)
+  npm run mobile
+  ```
 
 ---
 
@@ -181,13 +190,35 @@ Edit `.env` (never commit `.env` — it is listed in `.gitignore` and excluded f
 
 ---
 
-### 3. Start Both Services (One Command)
+### 3. Option A — Run With Docker (Recommended)
 
 ```bash
 docker compose up --build
 ```
 
-Wait until `onesociety-server` reports `healthy` and `onesociety-mobile` displays the Metro QR code and URLs. To run in the background instead:
+Wait until `onesociety-server` reports `healthy` and `onesociety-mobile` displays the Metro QR code and clickable URLs. To run in the background instead:
+
+```bash
+docker compose up -d --build
+docker compose logs -f
+```
+
+### 3B. Option B — Run Without Docker (Local Node.js)
+
+If you prefer running directly on your machine with Node.js >= 20.x:
+
+```bash
+# 1. Install workspace dependencies (once)
+npm install
+
+# 2. Terminal 1 — Start Express backend (http://localhost:3000)
+npm run server
+
+# 3. Terminal 2 — Start Expo frontend (http://localhost:8081)
+npm run mobile
+# Or launch web directly:
+# npm run web --workspace=apps/mobile
+```
 
 ```bash
 docker compose up -d --build
@@ -267,19 +298,6 @@ docker compose logs -f
 - **Expo Go cannot connect on Wi-Fi:** Confirm Windows Firewall allows TCP ports `8081` and `3000`, confirm phone & PC are on the same Wi-Fi without AP isolation, or switch `EXPO_HOST_MODE=tunnel`.
 - **Backend fails to connect to Supabase:** Verify `SUPABASE_URL`, `SUPABASE_KEY`, and `DATABASE_URL` in `.env` or `apps/server/.env`, and check `docker compose logs backend`.
 - **CORS blocks web requests in production:** `docker-compose.yml` defaults `NODE_ENV=development` so CORS allows `http://localhost:8081` during development (`apps/server/src/app.js` sets `origin: false` when `NODE_ENV=production`).
-
-<details>
-<summary>Alternative: Run Without Docker (Host Node.js)</summary>
-
-```bash
-npm install
-# Terminal 1: backend
-npm run server
-# Terminal 2: Expo frontend
-npm run mobile
-```
-
-</details>
 
 ---
 
