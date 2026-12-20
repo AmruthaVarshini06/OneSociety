@@ -1,0 +1,73 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: onesociety-server
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+    env_file:
+      - path: ./.env
+        required: false
+      - path: ./apps/server/.env
+        required: false
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${PORT:-3000}
+    volumes:
+      - onesociety_proofs:/app/apps/server/public/proofs
+      - onesociety_statements:/app/apps/server/generated-statements
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  mobile:
+    build:
+      context: .
+      dockerfile: apps/mobile/Dockerfile
+    container_name: onesociety-mobile
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+      - "19000:19000"
+      - "19001:19001"
+    env_file:
+      - path: ./apps/mobile/.env
+        required: false
+    environment:
+      HOST_EXPO_API_URL: ${EXPO_PUBLIC_API_URL:-}
+      HOST_EXPO_SOCKET_URL: ${EXPO_PUBLIC_SOCKET_URL:-}
+      HOST_PACKAGER_HOSTNAME: ${REACT_NATIVE_PACKAGER_HOSTNAME:-}
+      EXPO_HOST_MODE: ${EXPO_HOST_MODE:-lan}
+      CI: "false"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8081/status').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        ]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  onesociety_proofs:
+  onesociety_statements:
