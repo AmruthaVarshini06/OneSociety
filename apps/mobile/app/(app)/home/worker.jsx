@@ -23,6 +23,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime, translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { useAuthStore } from '../../../src/store/auth';
 import { authService } from '../../../src/services/auth';
 import { getWorkerDashboard, acceptWorkerRequest, rejectWorkerRequest } from '../../../src/services/complaints';
@@ -45,18 +48,24 @@ function fmtDate(val) {
     return d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-function getSeverityBadge(sev) {
+function getSeverityBadge(sev, t) {
     const s = Number(sev) || 3;
     if (s >= 5)
-        return { label: 'Critical (5/5)', color: '#B91C1C', bg: '#FEE2E2' };
+        return { label: t('Critical (5/5)'), color: '#B91C1C', bg: '#FEE2E2' };
     if (s === 4)
-        return { label: 'High (4/5)', color: '#B45309', bg: '#FEF3C7' };
+        return { label: t('High (4/5)'), color: '#B45309', bg: '#FEF3C7' };
     if (s === 3)
-        return { label: 'Medium (3/5)', color: '#1D4ED8', bg: '#DBEAFE' };
-    return { label: `Low (${s}/5)`, color: '#475569', bg: '#F1F5F9' };
+        return { label: t('Medium (3/5)'), color: '#1D4ED8', bg: '#DBEAFE' };
+    return { label: t('Low ({{sev}}/5)', { sev: s }), color: '#475569', bg: '#F1F5F9' };
 }
 
 export default function WorkerDashboardScreen() {
+    const { t, i18n } = useTranslation();
+    const fmtDate = (val) => {
+        if (!val)
+            return '-';
+        return formatLocaleDateTime(val, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, i18n.language) || '-';
+    };
     const router = useRouter();
     const user = useAuthStore((s) => s.user);
     const selectedSociety = useAuthStore((s) => s.selectedSociety);
@@ -85,12 +94,12 @@ export default function WorkerDashboardScreen() {
             const res = await getWorkerDashboard();
             setData(res.data);
         } catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Failed to load worker dashboard.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Failed to load worker dashboard.'));
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
-    }, []);
+    }, [t]);
 
     useEffect(() => {
         fetchDashboard();
@@ -120,14 +129,14 @@ export default function WorkerDashboardScreen() {
         try {
             await acceptWorkerRequest(item.clusterId);
             Alert.alert(
-                'Request Accepted!',
-                `You are now assigned to "${item.title}". Step 1 (Contact) has been automatically completed for the President.`
+                t('Request Accepted!'),
+                t('You are now assigned to "{{title}}". Step 1 (Contact) has been automatically completed for the President.', { title: item.title })
             );
             setTab('active');
             fetchDashboard();
         } catch (err) {
-            const msg = err.response?.data?.error || 'Could not accept request.';
-            Alert.alert(err.response?.status === 409 ? 'Already Assigned' : 'Error', msg);
+            const msg = err.response?.data?.error || t('Could not accept request.');
+            Alert.alert(err.response?.status === 409 ? t('Already Assigned') : t('Error'), msg);
             fetchDashboard();
         } finally {
             setActingId(null);
@@ -138,7 +147,7 @@ export default function WorkerDashboardScreen() {
         if (!rejectTarget)
             return;
         if (!rejectReason.trim()) {
-            Alert.alert('Reason Required', 'Please enter a reason for rejecting this request.');
+            Alert.alert(t('Reason Required'), t('Please enter a reason for rejecting this request.'));
             return;
         }
         setActingId(rejectTarget.clusterId);
@@ -146,10 +155,10 @@ export default function WorkerDashboardScreen() {
             await rejectWorkerRequest(rejectTarget.clusterId, rejectReason.trim());
             setRejectTarget(null);
             setRejectReason('');
-            Alert.alert('Request Rejected', 'Your rejection reason has been recorded. The complaint remains available to other workers.');
+            Alert.alert(t('Request Rejected'), t('Your rejection reason has been recorded. The complaint remains available to other workers.'));
             fetchDashboard();
         } catch (err) {
-            Alert.alert('Error', err.response?.data?.error || 'Could not reject request.');
+            Alert.alert(t('Error'), err.response?.data?.error || t('Could not reject request.'));
         } finally {
             setActingId(null);
         }
@@ -174,13 +183,13 @@ export default function WorkerDashboardScreen() {
                         <MaterialCommunityIcons name={meta.icon} size={28} color="#FFFFFF" />
                     </View>
                     <View style={{ flex: 1 }}>
-                        <Text style={styles.heroTag}>CATEGORY-BASED SERVICE PORTAL</Text>
-                        <Text variant="headlineSmall" style={styles.heroTitle}>{meta.title}</Text>
+                        <Text style={styles.heroTag}>{t('CATEGORY-BASED SERVICE PORTAL')}</Text>
+                        <Text variant="headlineSmall" style={styles.heroTitle}>{t(meta.title)}</Text>
                         <Text style={styles.heroSub}>
-                            {user?.fullName || user?.username} • {meta.category} Specialist
+                            <TranslatedText>{user?.fullName || user?.username}</TranslatedText> • {t('{{category}} Specialist', { category: t(meta.category) })}
                         </Text>
                         {selectedSociety?.name ? (
-                            <Text style={styles.heroSociety}>{selectedSociety.name}</Text>
+                            <TranslatedText style={styles.heroSociety}>{selectedSociety.name}</TranslatedText>
                         ) : null}
                     </View>
                     <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn} activeOpacity={0.8}>
@@ -191,19 +200,19 @@ export default function WorkerDashboardScreen() {
                 <View style={styles.kpiRow}>
                     <View style={[styles.kpiCard, { backgroundColor: '#EEF2FF' }]}>
                         <Text style={styles.kpiVal}>{summary.pendingCount}</Text>
-                        <Text style={styles.kpiLabel}>Pending</Text>
+                        <Text style={styles.kpiLabel}>{t('Pending')}</Text>
                     </View>
                     <View style={[styles.kpiCard, { backgroundColor: '#FEF3C7' }]}>
                         <Text style={styles.kpiVal}>{summary.activeCount}</Text>
-                        <Text style={styles.kpiLabel}>Active</Text>
+                        <Text style={styles.kpiLabel}>{t('Active')}</Text>
                     </View>
                     <View style={[styles.kpiCard, { backgroundColor: '#DCFCE7' }]}>
                         <Text style={styles.kpiVal}>{summary.completedCount}</Text>
-                        <Text style={styles.kpiLabel}>Completed</Text>
+                        <Text style={styles.kpiLabel}>{t('Completed')}</Text>
                     </View>
                     <View style={[styles.kpiCard, { backgroundColor: '#FFFBEB' }]}>
                         <Text style={styles.kpiVal}>{summary.avgRating !== null ? `★ ${summary.avgRating}` : '—'}</Text>
-                        <Text style={styles.kpiLabel}>Rating</Text>
+                        <Text style={styles.kpiLabel}>{t('Rating')}</Text>
                     </View>
                 </View>
 
@@ -211,9 +220,9 @@ export default function WorkerDashboardScreen() {
                     value={tab}
                     onValueChange={setTab}
                     buttons={[
-                        { value: 'pending', label: `Pending (${data?.pendingRequests?.length || 0})` },
-                        { value: 'active', label: `My Jobs (${data?.acceptedJobs?.length || 0})` },
-                        { value: 'history', label: `History (${data?.history?.length || 0})` },
+                        { value: 'pending', label: `${t('Pending')} (${data?.pendingRequests?.length || 0})` },
+                        { value: 'active', label: `${t('My Jobs')} (${data?.acceptedJobs?.length || 0})` },
+                        { value: 'history', label: `${t('History')} (${data?.history?.length || 0})` },
                     ]}
                     style={{ marginVertical: 4 }}
                 />
@@ -225,16 +234,20 @@ export default function WorkerDashboardScreen() {
                         <Card.Content style={{ alignItems: 'center', paddingVertical: 28 }}>
                             <MaterialCommunityIcons name="clipboard-check-outline" size={38} color="#94A3B8" />
                             <Text style={styles.emptyTitle}>
-                                {tab === 'pending' ? `No pending ${meta.category.toLowerCase()} requests` : tab === 'active' ? 'No assigned jobs yet' : 'No past request history'}
+                                {tab === 'pending'
+                                    ? t('No pending {{category}} requests', { category: t(meta.category) })
+                                    : tab === 'active'
+                                        ? t('No assigned jobs yet')
+                                        : t('No past request history')}
                             </Text>
                             <Text style={styles.emptySub}>
-                                Only complaints matching your registered category ({meta.category}) appear here.
+                                {t('Only complaints matching your registered category ({{category}}) appear here.', { category: t(meta.category) })}
                             </Text>
                         </Card.Content>
                     </Card>
                 ) : (
                     list.map((item) => {
-                        const sev = getSeverityBadge(item.severity);
+                        const sev = getSeverityBadge(item.severity, t);
                         const isPending = tab === 'pending' && item.requestStatus === 'PENDING' && !item.assignedProviderName;
                         const busy = actingId === item.clusterId;
                         return (
@@ -244,7 +257,7 @@ export default function WorkerDashboardScreen() {
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                             <Text style={styles.idText}>#{item.complaintNumber}</Text>
                                             <Chip compact style={{ backgroundColor: meta.bg }} textStyle={{ color: meta.color, fontSize: 11, fontWeight: '700' }}>
-                                                {item.category}
+                                                {translateIfKnown(item.category, t(item.category))}
                                             </Chip>
                                             <Chip compact style={{ backgroundColor: sev.bg }} textStyle={{ color: sev.color, fontSize: 11, fontWeight: '700' }}>
                                                 {sev.label}
@@ -252,13 +265,13 @@ export default function WorkerDashboardScreen() {
                                         </View>
                                         <Chip compact style={styles.statusChip}>
                                             {item.requestStatus === 'PENDING' && item.assignedProviderName
-                                                ? 'ALREADY ASSIGNED'
-                                                : item.requestStatus}
+                                                ? t('ALREADY ASSIGNED')
+                                                : translateIfKnown(item.requestStatus, t(item.requestStatus))}
                                         </Chip>
                                     </View>
 
-                                    <Text style={styles.title}>{item.title}</Text>
-                                    <Text style={styles.desc}>{item.description}</Text>
+                                    <TranslatedText style={styles.title}>{item.title}</TranslatedText>
+                                    <TranslatedText style={styles.desc}>{item.description}</TranslatedText>
 
                                     {item.photos && item.photos.length > 0 && (
                                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -269,30 +282,30 @@ export default function WorkerDashboardScreen() {
                                     )}
 
                                     <View style={styles.metaGrid}>
-                                        <Text style={styles.metaLine}>👤 Resident: <Text style={styles.metaBold}>{item.residentName}</Text></Text>
-                                        <Text style={styles.metaLine}>🏠 Flat: <Text style={styles.metaBold}>{item.flatNumber}</Text></Text>
-                                        <Text style={styles.metaLine}>🕒 Submitted: {fmtDate(item.submittedAt)}</Text>
+                                        <Text style={styles.metaLine}>👤 {t('Resident:')}{' '}<TranslatedText style={styles.metaBold}>{item.residentName}</TranslatedText></Text>
+                                        <Text style={styles.metaLine}>🏠 {t('Flat:')}{' '}<Text style={styles.metaBold}>{item.flatNumber}</Text></Text>
+                                        <Text style={styles.metaLine}>🕒 {t('Submitted:')} {fmtDate(item.submittedAt)}</Text>
                                         {item.slaDeadlineAt && (
-                                            <Text style={styles.metaLine}>⏱️ SLA Deadline: {fmtDate(item.slaDeadlineAt)}</Text>
+                                            <Text style={styles.metaLine}>⏱️ {t('SLA Deadline:')} {fmtDate(item.slaDeadlineAt)}</Text>
                                         )}
                                         {item.acceptedAt && (
                                             <Text style={[styles.metaLine, { color: '#15803D', fontWeight: '700' }]}>
-                                                ✅ Accepted: {fmtDate(item.acceptedAt)} • Status: {item.complaintStatus}
+                                                ✅ {t('Accepted:')} {fmtDate(item.acceptedAt)} • {t('Status:')} {translateIfKnown(item.complaintStatus, t(item.complaintStatus))}
                                             </Text>
                                         )}
                                         {item.requestStatus === 'TAKEN_BY_OTHER' && item.assignedProviderName && (
                                             <Text style={[styles.metaLine, { color: '#64748B', fontStyle: 'italic' }]}>
-                                                Assigned to {item.assignedProviderName}
+                                                {t('Assigned to')} <TranslatedText>{item.assignedProviderName}</TranslatedText>
                                             </Text>
                                         )}
                                         {item.requestStatus === 'REJECTED' && item.rejectionReason && (
                                             <Text style={[styles.metaLine, { color: '#B91C1C' }]}>
-                                                Rejection Reason: {item.rejectionReason}
+                                                {t('Rejection Reason:')} <TranslatedText>{item.rejectionReason}</TranslatedText>
                                             </Text>
                                         )}
                                         {item.residentRating !== null && (
                                             <Text style={[styles.metaLine, { color: '#B45309', fontWeight: '700' }]}>
-                                                ⭐ Resident Rating: {item.residentRating}/5 {item.residentReview ? `— "${item.residentReview}"` : ''}
+                                                ⭐ {t('Resident Rating:')} {item.residentRating}/5 {item.residentReview ? <>— "<TranslatedText>{item.residentReview}</TranslatedText>"</> : ''}
                                             </Text>
                                         )}
                                     </View>
@@ -308,7 +321,7 @@ export default function WorkerDashboardScreen() {
                                                     onPress={() => handleAccept(item)}
                                                 >
                                                     <MaterialCommunityIcons name="check-circle-outline" size={18} color="#FFFFFF" />
-                                                    <Text style={styles.acceptText}>{busy ? 'Assigning...' : 'Accept Request'}</Text>
+                                                    <Text style={styles.acceptText}>{busy ? t('Assigning...') : t('Accept Request')}</Text>
                                                 </TouchableOpacity>
                                                 <TouchableOpacity
                                                     activeOpacity={0.85}
@@ -317,7 +330,7 @@ export default function WorkerDashboardScreen() {
                                                     onPress={() => { setRejectTarget(item); setRejectReason(''); }}
                                                 >
                                                     <MaterialCommunityIcons name="close-circle-outline" size={18} color="#DC2626" />
-                                                    <Text style={styles.rejectText}>Reject</Text>
+                                                    <Text style={styles.rejectText}>{t('Reject')}</Text>
                                                 </TouchableOpacity>
                                             </View>
                                         </>
@@ -331,25 +344,25 @@ export default function WorkerDashboardScreen() {
 
             <Portal>
                 <Dialog visible={!!rejectTarget} onDismiss={() => setRejectTarget(null)}>
-                    <Dialog.Title>Reject Complaint Request</Dialog.Title>
+                    <Dialog.Title>{t('Reject Complaint Request')}</Dialog.Title>
                     <Dialog.Content>
                         <Text style={{ fontSize: 13, color: '#475569', marginBottom: 10 }}>
-                            Request: {rejectTarget?.title}. Other eligible {meta.category.toLowerCase()} workers will still be able to accept it.
+                            {t('Request:')} <TranslatedText>{rejectTarget?.title}</TranslatedText>. {t('Other eligible {{category}} workers will still be able to accept it.', { category: t(meta.category) })}
                         </Text>
                         <TextInput
-                            label="Rejection Reason *"
+                            label={t('Rejection Reason *')}
                             value={rejectReason}
                             onChangeText={setRejectReason}
                             mode="outlined"
                             multiline
                             numberOfLines={3}
-                            placeholder="e.g. Unavailable today, outside tool scope"
+                            placeholder={t('e.g. Unavailable today, outside tool scope')}
                         />
                     </Dialog.Content>
                     <Dialog.Actions>
-                        <Button onPress={() => setRejectTarget(null)}>Cancel</Button>
+                        <Button onPress={() => setRejectTarget(null)}>{t('Cancel')}</Button>
                         <Button mode="contained" buttonColor="#DC2626" onPress={handleConfirmReject} loading={!!actingId}>
-                            Confirm Reject
+                            {t('Confirm Reject')}
                         </Button>
                     </Dialog.Actions>
                 </Dialog>

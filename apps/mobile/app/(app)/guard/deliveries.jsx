@@ -892,7 +892,7 @@ const styles = StyleSheet.create({
     cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     pickupCard: {
         flex: 1,
-        minWidth: 290,
+        minWidth: 250,
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         borderWidth: 1,

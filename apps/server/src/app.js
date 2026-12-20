@@ -70,14 +70,10 @@ function resolveRequestUser(req) {
 }
 app.use((req, res, next) => {
     const user = resolveRequestUser(req);
+    const isCommonPath = ['/api/v1/auth', '/api/v1/notifications', '/api/v1/uploads', '/api/v1/translate', '/api/v1/society/me', '/proofs', '/health']
+        .some((prefix) => req.path.startsWith(prefix));
     if (user && roles_1.WORKER_ROLES.includes(user.role)) {
-        const allowed =
-            req.path.startsWith('/api/v1/complaints/worker') ||
-            req.path.startsWith('/api/v1/auth') ||
-            req.path.startsWith('/api/v1/notifications') ||
-            req.path.startsWith('/api/v1/uploads') ||
-            req.path.startsWith('/api/v1/translate') ||
-            req.path.startsWith('/health');
+        const allowed = req.path.startsWith('/api/v1/complaints/worker') || isCommonPath;
         if (!allowed) {
             res.status(403).json({
                 error: `Access denied. ${user.role} accounts can only access their assigned service dashboard.`,
@@ -88,9 +84,7 @@ app.use((req, res, next) => {
     if (user && roles_1.EXTERNAL_PROVIDER_ROLES.includes(user.role) &&
         !req.path.startsWith('/api/v1/services') &&
         !req.path.startsWith('/api/v1/society-help/gate/passes/provider') &&
-        !req.path.startsWith('/api/v1/auth') &&
-        !req.path.startsWith('/api/v1/notifications') &&
-        !req.path.startsWith('/health')) {
+        !isCommonPath) {
         res.status(403).json({ error: 'External providers can only access the ServiceHub.' });
         return;
     }

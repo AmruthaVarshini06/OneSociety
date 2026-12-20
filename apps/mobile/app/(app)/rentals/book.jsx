@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { useAuthStore } from '../../../src/store/auth';
 import { getRentalItem } from '../../../src/services/rentals';
 import { previewBookingCharge, createBooking, } from '../../../src/services/rental-bookings';
@@ -183,11 +185,12 @@ export default function BookItemScreen() {
     }
 
     const ownerId = typeof item.ownerId === 'object' && item.ownerId ? (item.ownerId._id || item.ownerId.id) : item.ownerId;
-    const isOwnItem = Boolean(user?.id && ownerId && String(user.id) === String(ownerId));
+    const currentUserId = user?.userId || user?.id;
+    const isOwnItem = Boolean(currentUserId && ownerId && String(currentUserId) === String(ownerId));
     const hasHourly = !!item.chargeHourlyPaise;
     const hasDaily = !!item.chargeDailyPaise;
     const photoUri = resolvePhotoUri(item.photos?.[0]);
-    const pickupText = item.pickupLocation || (item.flatId?.number ? `Flat ${item.flatId.number}` : 'Owner Flat');
+    const pickupText = item.pickupLocation || (item.flatId?.number ? t('Flat {{flat}}', { flat: item.flatId.number }) : t('Owner Flat'));
     const ownerName = typeof item.ownerId === 'object' && item.ownerId ? (item.ownerId.username || item.ownerId.fullName) : null;
     const durationPresets = billingUnit === 'HOUR' ? ['2', '4', '8', '12'] : ['1', '2', '3', '7'];
     const canSubmit = !isOwnItem && item.isAvailable && scheduleWindow.valid && !!liveCalc && !bookMutation.isPending;
@@ -211,20 +214,21 @@ export default function BookItemScreen() {
                   )}
                 </View>
                 <View style={{ flex: 1, gap: 4 }}>
-                  <Text variant="titleLarge" style={styles.itemTitle}>{item.name}</Text>
+                  <TranslatedText variant="titleLarge" style={styles.itemTitle}>{item.name}</TranslatedText>
                   <View style={styles.metaRow}>
                     <View style={styles.catPill}>
-                      <Text style={styles.catPillText}>{(item.category || 'GENERAL').toUpperCase()}</Text>
+                      <Text style={styles.catPillText}>{translateIfKnown(item.category || 'GENERAL', t(item.category || 'General'))}</Text>
                     </View>
                     {!!item.condition && (
                       <View style={styles.condPill}>
-                        <Text style={styles.condPillText}>{item.condition.replace(/_/g, ' ')}</Text>
+                        <Text style={styles.condPillText}>{translateIfKnown(item.condition, t(item.condition.replace(/_/g, ' ')))}</Text>
                       </View>
                     )}
                     <View style={styles.pickupPill}>
                       <MaterialCommunityIcons name="map-marker-outline" size={14} color="#475569"/>
                       <Text style={styles.pickupText}>
-                        {pickupText}{ownerName ? ` • ${ownerName}` : ''}
+                        <TranslatedText>{pickupText}</TranslatedText>
+                        {ownerName ? <> • <TranslatedText>{ownerName}</TranslatedText></> : null}
                       </Text>
                     </View>
                   </View>
@@ -257,7 +261,9 @@ export default function BookItemScreen() {
                   <MaterialCommunityIcons name="clipboard-check-outline" size={16} color="#15803D"/>
                   <Text style={styles.rulesText} numberOfLines={2}>
                     <Text style={{ fontWeight: '700' }}>{t('Owner Rules:')} </Text>
-                    {item.usageRules.join(' • ')}
+                    {item.usageRules.map((rule, idx) => (
+                      <Text key={idx}>{idx > 0 ? ' • ' : ''}<TranslatedText>{rule}</TranslatedText></Text>
+                    ))}
                   </Text>
                 </View>
               )}
@@ -528,7 +534,7 @@ export default function BookItemScreen() {
                 </View>
                 <View style={styles.modalHeaderText}>
                   <Text style={styles.modalTitle}>{t('Confirm Booking Request')}</Text>
-                  <Text style={styles.modalItemName} numberOfLines={1}>{item.name}</Text>
+                  <TranslatedText style={styles.modalItemName} numberOfLines={1}>{item.name}</TranslatedText>
                 </View>
               </View>
 

@@ -62,19 +62,34 @@ async function listIssues(orderId, societyId, role, userId) {
     return { issues: res.rows.map(mapIssue) };
 }
 async function supplierRespondIssue(issueId, supplierUserId, societyId, data) {
-    const updateRes = await (0, supabase_1.query)(`UPDATE group_buy_issues SET status = $1, resolution = $2 WHERE id = $3 RETURNING *`, [data.action === 'REFUND' ? 'RESOLVED' : 'DISPUTED', data.note || '', issueId]);
+    const updateRes = await (0, supabase_1.query)(`UPDATE group_buy_issues SET status = $1, resolution = $2 WHERE id = $3 AND society_id = $4 RETURNING *`, [data.action === 'REFUND' ? 'RESOLVED' : 'DISPUTED', data.note || '', issueId, societyId]);
+    if (updateRes.rows.length === 0) {
+        const err = new Error('Issue not found');
+        err.statusCode = 404;
+        throw err;
+    }
     if (!updateRes.rows[0])
         throw httpError(404, 'Issue not found');
     return mapIssue(updateRes.rows[0]);
 }
 async function escalateIssue(issueId, userId, societyId) {
-    const updateRes = await (0, supabase_1.query)(`UPDATE group_buy_issues SET status = 'ESCALATED' WHERE id = $1 RETURNING *`, [issueId]);
+    const updateRes = await (0, supabase_1.query)(`UPDATE group_buy_issues SET status = 'ESCALATED' WHERE id = $1 AND society_id = $2 RETURNING *`, [issueId, societyId]);
+    if (updateRes.rows.length === 0) {
+        const err = new Error('Issue not found');
+        err.statusCode = 404;
+        throw err;
+    }
     if (!updateRes.rows[0])
         throw httpError(404, 'Issue not found');
     return mapIssue(updateRes.rows[0]);
 }
 async function presidentResolveIssue(issueId, presidentId, societyId, data) {
-    const updateRes = await (0, supabase_1.query)(`UPDATE group_buy_issues SET status = 'RESOLVED', resolution = $1 WHERE id = $2 RETURNING *`, [data.note || data.decision, issueId]);
+    const updateRes = await (0, supabase_1.query)(`UPDATE group_buy_issues SET status = 'RESOLVED', resolution = $1 WHERE id = $2 AND society_id = $3 RETURNING *`, [data.note || data.decision, issueId, societyId]);
+    if (updateRes.rows.length === 0) {
+        const err = new Error('Issue not found');
+        err.statusCode = 404;
+        throw err;
+    }
     if (!updateRes.rows[0])
         throw httpError(404, 'Issue not found');
     return mapIssue(updateRes.rows[0]);

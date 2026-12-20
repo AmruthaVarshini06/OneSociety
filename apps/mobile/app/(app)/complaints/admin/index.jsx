@@ -6,6 +6,8 @@ import { useRouter } from 'expo-router';
 import { getPresidentDashboard, getComplaintsFeed, getClusterDetails } from '../../../../src/services/complaints';
 import apiClient from '../../../../src/api/client';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 
 const PRIORITY_STYLES = {
     CRITICAL: { color: '#B91C1C', bg: '#FEE2E2', border: '#FECACA' },
@@ -40,7 +42,7 @@ const sortByPriority = (a, b) => {
 };
 
 export default function PresidentComplaintsCenter() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -77,7 +79,7 @@ export default function PresidentComplaintsCenter() {
             setMetrics(dashRes.data);
             setIssues(feedRes.data.feed || []);
         } catch (err) {
-            console.error('Failed to load president data:', err);
+            console.warn('Failed to load president data:', err?.message || err);
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -152,7 +154,7 @@ export default function PresidentComplaintsCenter() {
     const totalIssuesCount = metrics?.totalIssuesCount || issues.length;
     const slaBreachedCount = metrics?.overdueCount ?? metrics?.pastTargetTimeCount ?? issues.filter((i) => i.slaStatus === 'ESCALATED' || (i.status !== 'SOLVED' && i.status !== 'CLOSED' && getDaysOpen(i) >= 5)).length;
     const spentThisMonthRupees = Math.round((metrics?.totalSpentThisMonthPaise || 0) / 100).toLocaleString();
-    const avgResolveLabel = metrics?.avgResolutionHours > 0 ? `${metrics.avgResolutionHours}h` : `${metrics?.avgSolvingTimeDays || 0}d`;
+    const avgResolveLabel = metrics?.avgResolutionHours > 0 ? `${metrics.avgResolutionHours}${t('h')}` : `${metrics?.avgSolvingTimeDays || 0}${t('d')}`;
 
     const kanbanColumns = [
         { key: 'NEW', label: t('New'), color: '#6366F1', bg: '#EEF2FF' },
@@ -388,51 +390,51 @@ export default function PresidentComplaintsCenter() {
                                             </View>
                                         </View>
 
-                                        <Text style={styles.issueTitle}>{item.title}</Text>
+                                        <TranslatedText style={styles.issueTitle}>{item.title}</TranslatedText>
 
                                         <View style={styles.locationRow}>
                                             <MaterialCommunityIcons name="map-marker-outline" size={15} color="#64748B" />
                                             <Text style={styles.locationText}>
-                                                {item.residentName ? `${item.residentName} • ` : ''}
-                                                {item.flatCode ? `Flat ${item.flatCode} • ` : ''}
-                                                {item.location?.specificArea}
+                                                {item.residentName ? <><TranslatedText>{item.residentName}</TranslatedText> • </> : ''}
+                                                {item.flatCode ? `${t('Flat {{flat}}', { flat: item.flatCode })} • ` : ''}
+                                                <TranslatedText>{item.location?.specificArea}</TranslatedText>
                                             </Text>
                                         </View>
                                         {item.description && item.description !== item.title ? (
-                                            <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }} numberOfLines={2}>
+                                            <TranslatedText style={{ fontSize: 12, color: '#475569', marginTop: 2 }} numberOfLines={2}>
                                                 {item.description}
-                                            </Text>
+                                            </TranslatedText>
                                         ) : null}
 
                                         <View style={styles.reasonBox}>
                                             <MaterialCommunityIcons name="robot-outline" size={15} color="#B45309" />
                                             <Text style={styles.reasonText}>
-                                                AI: {item.aiCategory || item.category}
+                                                {t('AI')}: {translateIfKnown(item.aiCategory || item.category, t(item.aiCategory || item.category))}
                                                 {item.aiConfidence !== null && item.aiConfidence !== undefined ? ` (${Math.round(item.aiConfidence * 100)}%)` : ''}
-                                                {item.slaDeadlineAt ? ` • SLA: ${new Date(item.slaDeadlineAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                                                {item.slaDeadlineAt ? ` • ${t('SLA')}: ${formatLocaleDateTime(item.slaDeadlineAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, i18n.language)}` : ''}
                                             </Text>
                                         </View>
 
                                         {item.assignedProviderName ? (
                                             <View style={{ backgroundColor: item.step1AutoCompleted ? '#DCFCE7' : '#E0F2FE', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
                                                 <Text style={{ fontSize: 12, fontWeight: '700', color: item.step1AutoCompleted ? '#15803D' : '#0369A1' }}>
-                                                    {item.step1AutoCompleted ? '✅ Step 1 Auto-Completed • ' : 'Assigned: '}
-                                                    {item.assignedProviderName}
+                                                    {item.step1AutoCompleted ? `✅ ${t('Step 1 Auto-Completed')} • ` : `${t('Assigned:')}`}{' '}
+                                                    <TranslatedText>{item.assignedProviderName}</TranslatedText>
                                                     {item.assignedProviderPhone ? ` (${item.assignedProviderPhone})` : ''}
-                                                    {item.acceptedAt ? ` • Accepted ${new Date(item.acceptedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                                                    {item.acceptedAt ? ` • ${t('Accepted')} ${formatLocaleDateTime(item.acceptedAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, i18n.language)}` : ''}
                                                 </Text>
                                             </View>
                                         ) : item.slaStatus === 'ESCALATED' ? (
                                             <View style={{ backgroundColor: '#FEE2E2', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
                                                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>
-                                                    ⚠️ SLA Escalated — Manual assignment required in Step 1 (Contact)
+                                                    ⚠️ {t('SLA Escalated — Manual assignment required in Step 1 (Contact)')}
                                                 </Text>
                                             </View>
                                         ) : null}
 
                                         {item.avgRating !== null && item.avgRating !== undefined ? (
                                             <Text style={{ fontSize: 12, fontWeight: '700', color: '#B45309' }}>
-                                                ⭐ Resident Rating: {item.avgRating}/5 ({item.ratingCount})
+                                                ⭐ {t('Resident Rating:')} {item.avgRating}/5 ({item.ratingCount})
                                             </Text>
                                         ) : null}
 
@@ -895,8 +897,10 @@ const styles = StyleSheet.create({
     },
     stageHeader: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 8,
         borderLeftWidth: 4,
         paddingLeft: 10,
     },
@@ -925,7 +929,7 @@ const styles = StyleSheet.create({
         borderTopWidth: 3,
         gap: 6,
     },
-    kanbanCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    kanbanCardHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
     kanbanId: { fontSize: 11, fontWeight: '800', color: '#64748B' },
     kanbanPrioBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
     kanbanPrioText: { fontSize: 10, fontWeight: '800' },
@@ -934,8 +938,10 @@ const styles = StyleSheet.create({
     kanbanLocation: { fontSize: 12, color: '#64748B', flex: 1 },
     kanbanFooterRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 8,
         marginTop: 4,
         paddingTop: 8,
         borderTopWidth: 1,

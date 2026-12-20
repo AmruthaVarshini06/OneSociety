@@ -11,6 +11,8 @@ import {
     useWindowDimensions,
 } from 'react-native';
 import { Text } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
+import TranslatedText from './TranslatedText';
 
 const BUILDING_PHOTO_DESKTOP = require('../../assets/welcome-building.jpg');
 const BUILDING_PHOTO_MOBILE = require('../../assets/welcome-building-mobile.jpg');
@@ -178,6 +180,7 @@ function getWebAssetUri(assetModule) {
 }
 
 function WebApartment3DStage({ reducedMotion, selectedLabel, isActive, asBackground, compact, stageWidth, stageHeight, desktopAnchorX }) {
+    const { t } = useTranslation();
     const hostRef = useRef(null);
     const pointerRef = useRef({ x: 0, y: 0 });
     const [fallbackMode, setFallbackMode] = useState(false);
@@ -583,12 +586,12 @@ function WebApartment3DStage({ reducedMotion, selectedLabel, isActive, asBackgro
         <View ref={hostRef} style={[styles.webCanvasHost, { width: stageWidth, height: stageHeight }]} pointerEvents="none"/>
         {!asBackground && lowPowerMode ? (
           <View style={styles.powerBadge}>
-            <Text style={styles.powerBadgeText}>Eco View</Text>
+            <Text style={styles.powerBadgeText}>{t('Eco View')}</Text>
           </View>
         ) : null}
         {!asBackground && selectedLabel ? (
           <View style={styles.locationPill}>
-            <Text style={styles.locationPillText} numberOfLines={1}>{selectedLabel}</Text>
+            <TranslatedText style={styles.locationPillText} numberOfLines={1}>{selectedLabel}</TranslatedText>
           </View>
         ) : null}
       </View>

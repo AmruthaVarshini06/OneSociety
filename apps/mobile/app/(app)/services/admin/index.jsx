@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
     actionCard: {
         flex: 1,
-        minWidth: 300,
+        minWidth: 250,
         backgroundColor: '#FFFFFF',
         borderRadius: 18,
         borderWidth: 1,

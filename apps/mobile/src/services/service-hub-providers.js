@@ -7,10 +7,10 @@ export const uploadDocument = (id, data) => apiClient.post(`/api/v1/services/pro
 export const getDocuments = (id) => apiClient.get(`/api/v1/services/providers/${id}/documents`);
 export const reviewDocument = (docId, data) => apiClient.patch(`/api/v1/services/providers/documents/${docId}/review`, data);
 export const reviewProvider = (id, data) => apiClient.post(`/api/v1/services/providers/${id}/review`, data);
-export const suspendProvider = (id, reason) => apiClient.post(`/api/v1/services/providers/${id}/suspend`, { reason });
-export const reactivateProvider = (id) => apiClient.post(`/api/v1/services/providers/${id}/reactivate`);
+export const suspendProvider = (id, reason) => apiClient.patch(`/api/v1/services/admin/providers/${id}/active`, { isActive: false, reason });
+export const reactivateProvider = (id) => apiClient.patch(`/api/v1/services/admin/providers/${id}/active`, { isActive: true });
 export const convertToPermanent = (id) => apiClient.post(`/api/v1/services/providers/${id}/convert-permanent`);
-export const createExternalProvider = (data) => apiClient.post('/api/v1/services/providers/create-external', data);
+export const createExternalProvider = (data) => apiClient.post('/api/v1/services/providers/external', data);
 export const getMyOfferings = () => apiClient.get('/api/v1/services/providers/my-offerings');
 export const createOffering = (data) => apiClient.post('/api/v1/services/providers/offerings', data);
 export const updateOffering = (id, data) => apiClient.patch(`/api/v1/services/providers/offerings/${id}`, data);

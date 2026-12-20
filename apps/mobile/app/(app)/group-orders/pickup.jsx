@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getMyDeliveryPass, verifyDeliveryQr } from '../../../src/services/delivery';
 import { formatLocaleDateTime, translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 export default function ResidentPickupScreen() {
     const { t } = useTranslation();
     const { id } = useLocalSearchParams();
@@ -71,7 +72,7 @@ export default function ResidentPickupScreen() {
 
             <View style={styles.row}>
               <Text style={styles.label}>{t('Storage Location:')}</Text>
-              <Text style={styles.value}>{pass.storageLocation}</Text>
+              <TranslatedText style={styles.value}>{pass.storageLocation}</TranslatedText>
             </View>
 
             <View style={styles.row}>
@@ -89,7 +90,7 @@ export default function ResidentPickupScreen() {
             {pass.items.map((item, idx) => (<View key={idx} style={styles.itemRow}>
                 <Text style={styles.itemBullet}>✓</Text>
                 <Text style={styles.itemName}>
-                  {item.productName} — {item.quantity} {translateIfKnown(`unit.${item.unit}`, item.unit)}
+                  <TranslatedText style={styles.itemName}>{item.productName}</TranslatedText> — {item.quantity} {translateIfKnown(`unit.${item.unit}`, item.unit)}
                 </Text>
               </View>))}
           </Card.Content>

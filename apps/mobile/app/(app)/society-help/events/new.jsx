@@ -57,14 +57,14 @@ export default function NewEventScreen() {
         }
         if (Platform.OS !== 'web') {
             try {
-                await Share.share({ message: `OneSociety Event Guest Pass (${createdEvent.title}): ${url}`, url });
+                await Share.share({ message: t('OneSociety Event Guest Pass ({{title}}): {{url}}', { title: createdEvent.title, url }), url });
                 return;
             }
             catch {
             }
         }
         if (Platform.OS === 'web' && typeof window !== 'undefined') {
-            window.prompt('Copy guest pass link:', url);
+            window.prompt(t('Copy guest pass link:'), url);
         }
     };
     const isQuietHoursWarning = hasLoudSound &&

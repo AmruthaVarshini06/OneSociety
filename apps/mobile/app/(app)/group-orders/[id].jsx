@@ -26,6 +26,7 @@ import {
 } from '../../../src/services/group-orders';
 import { getSocket } from '../../../src/services/socket';
 import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 
 const STATUS_META = {
     DEMAND_OPEN: { bg: '#DBEAFE', text: '#1D4ED8', label: 'Demand Open' },
@@ -195,11 +196,11 @@ export default function GroupOrderDetailScreen() {
                         <View style={styles.heroTopRow}>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.heroEyebrow}>
-                                    {t('GROUP BUYING')} • {order.productCategory}
+                                    {t('GROUP BUYING')} • <TranslatedText style={styles.heroEyebrow}>{order.productCategory}</TranslatedText>
                                 </Text>
-                                <Text style={styles.heroTitle}>{order.productName}</Text>
+                                <TranslatedText style={styles.heroTitle}>{order.productName}</TranslatedText>
                                 {order.description ? (
-                                    <Text style={styles.heroSub}>{order.description}</Text>
+                                    <TranslatedText style={styles.heroSub}>{order.description}</TranslatedText>
                                 ) : null}
                             </View>
                             <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
@@ -633,7 +634,7 @@ const styles = StyleSheet.create({
         shadowRadius: 12,
         elevation: 4,
     },
-    heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+    heroTopRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
     heroEyebrow: { fontSize: 11, fontWeight: '800', color: '#93C5FD', letterSpacing: 1 },
     heroTitle: { fontSize: 23, fontWeight: '900', color: '#FFFFFF', marginTop: 2 },
     heroSub: { fontSize: 13, color: '#DBEAFE', marginTop: 4, lineHeight: 19 },
@@ -696,7 +697,7 @@ const styles = StyleSheet.create({
     },
     metPillText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
 
-    progressLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+    progressLabelRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 },
     boldText: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
     mutedText: { fontSize: 12, fontWeight: '600', color: '#64748B' },
     progressTrack: {
@@ -712,7 +713,10 @@ const styles = StyleSheet.create({
     tierTitle: { fontSize: 13, fontWeight: '800', color: '#334155' },
     tierRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 6,
         paddingVertical: 8,
         paddingHorizontal: 12,
         borderRadius: 10,

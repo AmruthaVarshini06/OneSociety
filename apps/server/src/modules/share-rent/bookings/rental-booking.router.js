@@ -43,6 +43,7 @@ const auth = [auth_1.authenticate, (0, requireRole_1.requireRole)('resident', 'p
 const residentOnly = [auth_1.authenticate, (0, requireRole_1.requireRole)('resident')];
 router.post('/preview', ...residentOnly, bookingController.previewBooking);
 router.get('/', ...auth, bookingController.listBookings);
+router.get('/:id/receipt', ...auth, bookingController.downloadBookingReceipt);
 router.get('/:id', ...auth, bookingController.getBookingById);
 router.post('/', ...residentOnly, writeApiLimiter, bookingController.createBooking);
 router.post('/:id/create-order', ...residentOnly, paymentLimiter, bookingController.createBookingOrder);

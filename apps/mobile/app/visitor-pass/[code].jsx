@@ -6,6 +6,7 @@ import { QrCodeDisplay } from '../../src/components/QrCodeDisplay';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDateTime, translateIfKnown, translateServerMessage } from '../../src/i18n';
+import TranslatedText from '../../src/components/TranslatedText';
 export default function PublicVisitorPassScreen() {
     const { t } = useTranslation();
     const { code } = useLocalSearchParams();
@@ -58,7 +59,7 @@ export default function PublicVisitorPassScreen() {
           <Text style={styles.passType}>{translateIfKnown(`passType.${passType}`, String(passType).replace(/_/g, ' '))}</Text>
         </View>
 
-        <Text style={styles.visitorName}>{pass.visitorName ?? pass.visitor_name ?? pass.ownerName ?? pass.owner_name}</Text>
+        <TranslatedText style={styles.visitorName}>{pass.visitorName ?? pass.visitor_name ?? pass.ownerName ?? pass.owner_name}</TranslatedText>
         <Text style={styles.visitingFlat}>{t('Visiting Flat {{flatCode}}', { flatCode: pass.flatCode ?? pass.flat_code ?? '' })}</Text>
 
         <QrCodeDisplay code={passCode} size={200} sublabel={t('Show this QR code or code text to the security guard at the gate')}/>
@@ -66,7 +67,11 @@ export default function PublicVisitorPassScreen() {
         <View style={styles.detailsTable}>
           <View style={styles.tableRow}>
             <Text style={styles.tableLabel}>{t('Purpose')}</Text>
-            <Text style={styles.tableVal}>{pass.purpose || t('Visit')}</Text>
+            {pass.purpose ? (
+              <TranslatedText style={styles.tableVal}>{pass.purpose}</TranslatedText>
+            ) : (
+              <Text style={styles.tableVal}>{t('Visit')}</Text>
+            )}
           </View>
           <View style={styles.tableRow}>
             <Text style={styles.tableLabel}>{t('People Allowed')}</Text>

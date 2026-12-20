@@ -275,12 +275,13 @@ async function verifyDuePaymentHandler(req, res) {
 
 async function downloadDueReceiptHandler(req, res) {
     try {
+        const { resolveRequestLang } = require('../../../shared/pdf/pdf-i18n');
+        const { sendPdfResponse } = require('../../../shared/pdf/pdf-builder');
         const user = req.user;
         const { dueId } = req.params;
-        const { filename, pdfBuffer } = await (0, maintenance_service_1.getDueReceiptPdf)(dueId, user.societyId, user);
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-        res.send(pdfBuffer);
+        const lang = resolveRequestLang(req);
+        const { filename, pdfBuffer } = await (0, maintenance_service_1.getDueReceiptPdf)(dueId, user.societyId, user, lang);
+        sendPdfResponse(res, filename, pdfBuffer);
     }
     catch (err) {
         res.status(400).json({ error: err.message || 'Failed to generate receipt PDF.' });
@@ -289,12 +290,13 @@ async function downloadDueReceiptHandler(req, res) {
 
 async function downloadMonthlyStatementHandler(req, res) {
     try {
+        const { resolveRequestLang } = require('../../../shared/pdf/pdf-i18n');
+        const { sendPdfResponse } = require('../../../shared/pdf/pdf-builder');
         const user = req.user;
         const { month } = req.query;
-        const { filename, pdfBuffer } = await (0, maintenance_service_1.getMonthlyStatementPdf)(user.societyId, month);
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-        res.send(pdfBuffer);
+        const lang = resolveRequestLang(req);
+        const { filename, pdfBuffer } = await (0, maintenance_service_1.getMonthlyStatementPdf)(user.societyId, month, lang);
+        sendPdfResponse(res, filename, pdfBuffer);
     }
     catch (err) {
         res.status(500).json({ error: err.message || 'Failed to generate monthly statement PDF.' });

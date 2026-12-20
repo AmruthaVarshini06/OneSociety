@@ -9,6 +9,7 @@ import { getGroupOrder } from '../../../src/services/group-orders';
 import { getCommitmentSummary } from '../../../src/services/commitments';
 import { listIssues, presidentResolveIssue, settleOrderEscrow, } from '../../../src/services/disputes';
 import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 function formatPaise(paise) {
     return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
@@ -162,7 +163,7 @@ export default function PresidentSettlementScreen() {
                   {translateIfKnown(`groupOrders.issueType.${iss.issueType}`, iss.issueType.replace('_', ' '))} • {t('Claim: {{amount}}', { amount: formatPaise(iss.refundAmountPaise) })}
                 </Text>
                 <Text style={[styles.subtext, { marginTop: 4, fontStyle: 'italic' }]}>
-                  "{iss.description}"
+                  "<TranslatedText style={[styles.subtext, { fontStyle: 'italic' }]}>{iss.description}</TranslatedText>"
                 </Text>
 
                 {iss.status === 'ESCALATED' && (<Button mode="contained" style={styles.ruleBtn} onPress={() => {

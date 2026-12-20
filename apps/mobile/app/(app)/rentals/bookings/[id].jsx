@@ -6,10 +6,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime, formatLocaleNumber, formatLocaleTime, translateIfKnown } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 import { useAuthStore } from '../../../../src/store/auth';
-import { getBookingById, respondToBooking, createBookingPaymentOrder, payForBooking, cancelBooking, uploadPickupPhotos, confirmHandover, requestExtension, respondExtension, payExtension, uploadReturnPhotos, confirmReturn, payOvertime, renterConfirmReturn, settleBooking, } from '../../../../src/services/rental-bookings';
+import { getBookingById, respondToBooking, createBookingPaymentOrder, payForBooking, cancelBooking, uploadPickupPhotos, confirmHandover, requestExtension, respondExtension, payExtension, uploadReturnPhotos, confirmReturn, payOvertime, renterConfirmReturn, settleBooking, downloadRentalReceiptPdf, } from '../../../../src/services/rental-bookings';
 import { getRatingsForBooking, submitRating, } from '../../../../src/services/rental-ratings';
 import { openRazorpayCheckout } from '../../../../src/utils/razorpayCheckout';
+import { downloadAuthenticatedPdf, getActivePdfLanguage } from '../../../../src/utils/downloadPdf';
 const STATUS_COLORS = {
     REQUESTED: { bg: '#E3F2FD', text: '#1565C0' },
     ACCEPTED: { bg: '#E8EAF6', text: '#283593' },
@@ -25,7 +28,7 @@ const STATUS_COLORS = {
     EXPIRED: { bg: '#F5F5F5', text: '#9E9E9E' },
 };
 function formatDate(d) {
-    return new Date(d).toLocaleDateString('en-IN', {
+    return formatLocaleDateTime(d, {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
@@ -35,7 +38,7 @@ function formatDate(d) {
     });
 }
 function formatTime(d) {
-    return new Date(d).toLocaleTimeString('en-IN', {
+    return formatLocaleTime(d, {
         hour: '2-digit',
         minute: '2-digit',
     });
@@ -54,7 +57,22 @@ export default function BookingDetailScreen() {
     const [ratingDialogVisible, setRatingDialogVisible] = useState(false);
     const [ratingStars, setRatingStars] = useState(5);
     const [ratingComment, setRatingComment] = useState('');
+    const [downloadingReceipt, setDownloadingReceipt] = useState(false);
     const [actionFeedback, setActionFeedback] = useState({ type: '', text: '' });
+
+    const handleDownloadReceipt = async () => {
+        try {
+            setDownloadingReceipt(true);
+            const lang = getActivePdfLanguage();
+            await downloadAuthenticatedPdf({
+                requestFn: () => downloadRentalReceiptPdf(id, lang),
+                fallbackFilename: `rental-receipt-${String(id).slice(0, 8)}.pdf`,
+                fallbackError: t('Failed to download receipt PDF.'),
+            });
+        } finally {
+            setDownloadingReceipt(false);
+        }
+    };
     const { data: booking, isLoading, refetch } = useQuery({
         queryKey: ['booking', id],
         queryFn: () => getBookingById(id),
@@ -322,13 +340,17 @@ export default function BookingDetailScreen() {
           <View style={styles.heroTopRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.heroEyebrow}>
-                {t('NEIGHBOURHOOD SHARING')} • {item?.category?.toUpperCase() || t('RENTAL')}
+                {t('NEIGHBOURHOOD SHARING')} • {item?.category ? translateIfKnown(`rentalCategory.${String(item.category).toUpperCase()}`, t(item.category)) : t('RENTAL')}
               </Text>
-              <Text style={styles.heroTitle}>{item?.name ?? t('Rental Item')}</Text>
+              {item?.name ? (
+                <TranslatedText style={styles.heroTitle}>{item.name}</TranslatedText>
+              ) : (
+                <Text style={styles.heroTitle}>{t('Rental Item')}</Text>
+              )}
             </View>
             <View style={[styles.heroStatusPill, { backgroundColor: statusStyle.bg }]}>
               <Text style={[styles.heroStatusText, { color: statusStyle.text }]}>
-                {booking.status.replace(/_/g, ' ')}
+                {translateIfKnown(`rentalBookingStatus.${booking.status}`, t(booking.status.replace(/_/g, ' ')))}
               </Text>
             </View>
           </View>
@@ -336,13 +358,13 @@ export default function BookingDetailScreen() {
           <View style={styles.heroPartiesRow}>
             <View style={styles.heroPartyBox}>
               <Text style={styles.heroPartyLabel}>{t('RENTER')}</Text>
-              <Text style={styles.heroPartyName}>{renter?.username ?? '—'}</Text>
+              <TranslatedText style={styles.heroPartyName}>{renter?.username ?? '—'}</TranslatedText>
               <Text style={styles.heroPartyFlat}>{t('Flat')} {renterFlat?.number ?? '—'}</Text>
             </View>
             <MaterialCommunityIcons name="arrow-right-circle-outline" size={22} color="#BBF7D0" />
             <View style={styles.heroPartyBox}>
               <Text style={styles.heroPartyLabel}>{t('OWNER')}</Text>
-              <Text style={styles.heroPartyName}>{owner?.username ?? '—'}</Text>
+              <TranslatedText style={styles.heroPartyName}>{owner?.username ?? '—'}</TranslatedText>
               <Text style={styles.heroPartyFlat}>{t('Flat')} {ownerFlat?.number ?? '—'}</Text>
             </View>
           </View>
@@ -814,15 +836,15 @@ export default function BookingDetailScreen() {
               {ratings.length > 0 ? (ratings.map((r, idx) => (<View key={idx} style={styles.ratingRow}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <Text variant="bodyMedium" style={{ fontWeight: '700' }}>
-                        {typeof r.raterId === 'object' ? r.raterId.username : t('Neighbour')} ({r.raterRole})
+                        <TranslatedText>{typeof r.raterId === 'object' ? r.raterId.username : t('Neighbour')}</TranslatedText> ({translateIfKnown(r.raterRole, t(r.raterRole))})
                       </Text>
                       <Text style={{ color: '#F57F17', fontWeight: '800' }}>
                         {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}
                       </Text>
                     </View>
-                    {r.comment ? (<Text variant="bodySmall" style={{ color: '#616161', marginTop: 2 }}>
+                    {r.comment ? (<TranslatedText variant="bodySmall" style={{ color: '#616161', marginTop: 2 }}>
                         "{r.comment}"
-                      </Text>) : null}
+                      </TranslatedText>) : null}
                   </View>))) : (<Text variant="bodySmall" style={{ color: '#9E9E9E', fontStyle: 'italic' }}>
                   {t('No reviews submitted yet. Rate your neighbour to build community trust!')}
                 </Text>)}
@@ -1024,37 +1046,50 @@ export default function BookingDetailScreen() {
             </View>
             <View style={styles.chargeRow}>
               <Text variant="bodyMedium" style={styles.scheduleLabel}>
-                ₹{(booking.ratePerUnitPaise / 100).toLocaleString('en-IN')} ×{' '}
+                ₹{formatLocaleNumber(booking.ratePerUnitPaise / 100)} ×{' '}
                 {booking.bookedUnits}{' '}
                 {booking.billingUnit === 'HOUR' ? t('hr') : t('day')}
               </Text>
               <Text variant="bodyMedium" style={styles.chargeAmt}>
-                ₹{(booking.chargeCalculation.chargePaise / 100).toLocaleString('en-IN')}
+                ₹{formatLocaleNumber(booking.chargeCalculation.chargePaise / 100)}
               </Text>
             </View>
             <View style={styles.chargeRow}>
-              <Text variant="bodyMedium" style={{ color: '#15803D' }}>
+              <Text variant="bodyMedium" style={{ color: '#15803D', flexShrink: 1 }}>
                 {t('+ Refundable Safe Deposit')}
               </Text>
               <Text variant="bodyMedium" style={[styles.chargeAmt, { color: '#15803D' }]}>
-                ₹{(booking.chargeCalculation.depositPaise / 100).toLocaleString('en-IN')}
+                ₹{formatLocaleNumber(booking.chargeCalculation.depositPaise / 100)}
               </Text>
             </View>
             <Divider style={{ marginVertical: 6 }}/>
             <View style={styles.chargeRow}>
-              <Text variant="titleSmall" style={{ fontWeight: '800', color: '#0F172A' }}>
+              <Text variant="titleSmall" style={{ fontWeight: '800', color: '#0F172A', flexShrink: 1 }}>
                 {booking.status === 'REQUESTED' || booking.status === 'ACCEPTED'
                   ? t('Total Escrow Amount')
                   : t('Total Held in Escrow')}
               </Text>
               <Text variant="titleSmall" style={[styles.chargeAmt, { fontWeight: '800', color: '#15803D' }]}>
-                ₹{(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')}
+                ₹{formatLocaleNumber(booking.chargeCalculation.totalPaise / 100)}
               </Text>
             </View>
 
             {booking.escrowHoldKey && (<Chip icon="shield-lock" compact style={{ marginTop: 8, backgroundColor: '#DCFCE7', alignSelf: 'flex-start' }}>
                 {t('Held Securely in Escrow')}
               </Chip>)}
+            {['PAID_IN_ESCROW', 'PICKUP_PENDING', 'IN_USE', 'RETURN_PENDING', 'RETURNED', 'SETTLED', 'OVERDUE'].includes(booking.status) && (
+              <Button
+                mode="outlined"
+                icon="file-pdf-box"
+                loading={downloadingReceipt}
+                disabled={downloadingReceipt}
+                style={{ marginTop: 10, borderColor: '#15803D' }}
+                textColor="#15803D"
+                onPress={handleDownloadReceipt}
+              >
+                {t('Download Payment Receipt (PDF)')}
+              </Button>
+            )}
           </Card.Content>
         </Card>
         </View>
@@ -1072,7 +1107,7 @@ export default function BookingDetailScreen() {
                 </Text>
               </View>
               <Text variant="bodySmall" style={{ color: '#166534', marginBottom: 14, lineHeight: 19 }}>
-                {`${t('Accepting locks this slot. The renter will then pay')} ₹${(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')} ${t('into escrow before pickup.')}`}
+                {`${t('Accepting locks this slot. The renter will then pay')} ₹${formatLocaleNumber(booking.chargeCalculation.totalPaise / 100)} ${t('into escrow before pickup.')}`}
               </Text>
               <View style={styles.actionRow}>
                 <TouchableOpacity
@@ -1146,7 +1181,7 @@ export default function BookingDetailScreen() {
                 {t('Owner Accepted — Complete Payment')}
               </Text>
               <Text variant="bodySmall" style={{ color: '#2E7D32', marginBottom: 10 }}>
-                {`₹${(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')} ${t('will be held safely in escrow until the item is returned and verified.')}`}
+                {`₹${formatLocaleNumber(booking.chargeCalculation.totalPaise / 100)} ${t('will be held safely in escrow until the item is returned and verified.')}`}
               </Text>
               <TouchableOpacity
                 style={{
@@ -1167,7 +1202,7 @@ export default function BookingDetailScreen() {
                       payMutation.mutate();
                       return;
                   }
-                  Alert.alert(t('Confirm Payment'), `${t('Pay')} ₹${(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')} ${t('into escrow to confirm your slot?')}`, [
+                  Alert.alert(t('Confirm Payment'), `${t('Pay')} ₹${formatLocaleNumber(booking.chargeCalculation.totalPaise / 100)} ${t('into escrow to confirm your slot?')}`, [
                       { text: t('Cancel'), style: 'cancel' },
                       { text: t('Pay & Confirm'), onPress: () => payMutation.mutate() },
                   ]);
@@ -1179,7 +1214,7 @@ export default function BookingDetailScreen() {
                   <MaterialCommunityIcons name="cash-lock" size={18} color="#FFFFFF" />
                 )}
                 <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14 }}>
-                  {`${t('Pay')} ₹${(booking.chargeCalculation.totalPaise / 100).toLocaleString('en-IN')} ${t('Into Escrow')}`}
+                  {`${t('Pay')} ₹${formatLocaleNumber(booking.chargeCalculation.totalPaise / 100)} ${t('Into Escrow')}`}
                 </Text>
               </TouchableOpacity>
             </Card.Content>
@@ -1360,6 +1395,7 @@ const styles = StyleSheet.create({
     heroPartyFlat: { fontSize: 12, color: '#DCFCE7' },
     stepperCard: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         backgroundColor: '#FFFFFF',
         borderRadius: 14,
@@ -1367,9 +1403,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: 10,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        gap: 4,
+        gap: 6,
     },
-    stepperItem: { flex: 1, alignItems: 'center', gap: 5 },
+    stepperItem: { flex: 1, minWidth: 56, alignItems: 'center', gap: 5 },
     stepperDot: {
         width: 24,
         height: 24,
@@ -1385,7 +1421,7 @@ const styles = StyleSheet.create({
     stepperLabel: { fontSize: 11, fontWeight: '600', color: '#64748B', textAlign: 'center' },
     stepperLabelActive: { color: '#0F172A', fontWeight: '700' },
     twoColGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    gridCard: { flexGrow: 1, flexBasis: 340 },
+    gridCard: { flexGrow: 1, flexBasis: 300, minWidth: 260, maxWidth: '100%' },
     cardIconHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 4 },
     miniIconBadge: { width: 32, height: 32, borderRadius: 9, justifyContent: 'center', alignItems: 'center' },
     deadlineBox: {
@@ -1413,29 +1449,31 @@ const styles = StyleSheet.create({
     cancelBtnText: { fontSize: 13, fontWeight: '700', color: '#DC2626' },
     card: { borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
     topCard: { borderLeftWidth: 4, borderLeftColor: '#16A34A' },
-    headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    headerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     itemName: { fontWeight: '800', color: '#0F172A' },
     catText: { color: '#757575', marginTop: 2 },
     partiesRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-around',
         alignItems: 'center',
+        gap: 10,
     },
     party: { alignItems: 'center' },
     partyLabel: { color: '#9E9E9E', fontWeight: '800', letterSpacing: 1 },
     partyName: { fontWeight: '700', color: '#212121', marginTop: 4 },
     partyFlat: { color: '#757575' },
     sectionTitle: { fontWeight: '700', color: '#424242', marginBottom: 4 },
-    scheduleRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 2 },
-    scheduleLabel: { color: '#616161', fontWeight: '500' },
-    scheduleVal: { fontWeight: '600', color: '#212121' },
-    chargeRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 2 },
+    scheduleRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginVertical: 2 },
+    scheduleLabel: { color: '#616161', fontWeight: '500', flexShrink: 1 },
+    scheduleVal: { fontWeight: '600', color: '#212121', flexShrink: 1 },
+    chargeRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginVertical: 2 },
     chargeAmt: { fontWeight: '700' },
-    actionRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
+    actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 8 },
     activeTimerCard: { backgroundColor: '#E8F5E9', borderWidth: 1, borderColor: '#A5D6A7' },
     warningCard: { backgroundColor: '#FFF3E0', borderWidth: 1, borderColor: '#FFCC80' },
     overdueCard: { backgroundColor: '#FFEBEE', borderWidth: 1, borderColor: '#EF9A9A' },
-    timerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    timerHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     timerSubtitle: { fontWeight: '800', letterSpacing: 0.5 },
     timerDigits: {
         fontWeight: '800',

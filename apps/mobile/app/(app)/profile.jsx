@@ -10,6 +10,7 @@ import i18n, { hydrateLanguage, normalizeLocale, setAppLanguage } from '../../sr
 import { useAuthStore } from '../../src/store/auth';
 import { authService } from '../../src/services/auth';
 import { disconnectSocket } from '../../src/services/socket';
+import OnboardingModal from '../../src/components/OnboardingModal';
 import {
     validatePhoneField,
     validateFlatCodeField,
@@ -78,6 +79,7 @@ export default function ProfileScreen() {
     );
     const [snackbarVisible, setSnackbarVisible] = useState(false);
     const [snackbarMessage, setSnackbarMessage] = useState('');
+    const [guideVisible, setGuideVisible] = useState(false);
 
     useEffect(() => {
         let mounted = true;
@@ -607,6 +609,18 @@ export default function ProfileScreen() {
                                 );
                             })}
                         </View>
+
+                        <Divider style={styles.cardDivider} />
+
+                        <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel={t('Replay Guide')}
+                            onPress={() => setGuideVisible(true)}
+                            style={[styles.primaryBtn, { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' }]}
+                        >
+                            <MaterialCommunityIcons name="help-circle-outline" size={18} color="#1E3A8A" />
+                            <Text style={[styles.primaryBtnText, { color: '#1E3A8A' }]}>{t('Replay Guide')}</Text>
+                        </TouchableOpacity>
                     </Surface>
 
                     {user?.role === 'president' && (
@@ -780,6 +794,12 @@ export default function ProfileScreen() {
             <Snackbar visible={snackbarVisible} onDismiss={() => setSnackbarVisible(false)} duration={3500}>
                 {snackbarMessage}
             </Snackbar>
+
+            <OnboardingModal
+                visible={guideVisible}
+                onClose={() => setGuideVisible(false)}
+                userId={user?.userId}
+            />
         </SafeAreaView>
     );
 }
@@ -866,7 +886,7 @@ const styles = StyleSheet.create({
     },
     gridCard: {
         flex: 1,
-        minWidth: 300,
+        minWidth: 250,
     },
     sectionCard: {
         backgroundColor: '#FFFFFF',

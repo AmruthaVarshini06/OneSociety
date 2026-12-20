@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { checkComplaintScope, getSimilarComplaints, submitComplaint, previewClassification } from '../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { validateTextField, extractApiError } from '../../../src/utils/validation';
 
 const CATEGORIES = [
@@ -228,7 +229,13 @@ export default function NewComplaintScreen() {
             const routedCnt = res.data.routing?.notifiedCount ?? 0;
             Alert.alert(
                 t('Complaint Submitted'),
-                `Complaint #${res.data.complaint.complaintNumber} logged! AI classified as ${aiCat}${confPct ? ` (${confPct}%)` : ''} • Routed to ${routedCnt} active ${aiCat.toLowerCase()} worker(s).`,
+                t('Complaint #{{num}} logged! AI classified as {{cat}}{{conf}} • Routed to {{count}} active {{role}} worker(s).', {
+                    num: res.data.complaint.complaintNumber,
+                    cat: t(aiCat),
+                    conf: confPct ? ` (${confPct}%)` : '',
+                    count: routedCnt,
+                    role: t(aiCat),
+                }),
                 [
                     {
                         text: t('View Issue'),
@@ -526,7 +533,13 @@ export default function NewComplaintScreen() {
                 <MaterialCommunityIcons name="robot-outline" size={16} color="#0284C7"/>
                 <Text style={styles.aiHintText}>
                   {aiPreview
-                    ? `AI Detected: ${aiPreview.category} (${Math.round(aiPreview.confidence * 100)}% confidence) • Severity ${aiPreview.severity}/5 • ${aiPreview.priority} priority → routes to ${aiPreview.workerRole}s`
+                    ? t('AI Detected: {{cat}} ({{conf}}% confidence) • Severity {{sev}}/5 • {{priority}} priority → routes to {{role}} workers', {
+                        cat: t(aiPreview.category),
+                        conf: Math.round(aiPreview.confidence * 100),
+                        sev: aiPreview.severity,
+                        priority: t(aiPreview.priority),
+                        role: t(aiPreview.workerRole),
+                    })
                     : checkingSimilar
                         ? t('Checking for similar open issues...')
                         : hasCheckedSimilar && similarMatches.length === 0
@@ -551,15 +564,19 @@ export default function NewComplaintScreen() {
                       return (
                         <View key={idx} style={styles.matchItem}>
                           <View style={styles.matchRow}>
-                            <Text style={styles.matchTitle}>#{m.cluster.clusterNumber} {m.cluster.title}</Text>
+                            <Text style={styles.matchTitle}>#{m.cluster.clusterNumber} <TranslatedText style={styles.matchTitle}>{m.cluster.title}</TranslatedText></Text>
                             <Chip style={styles.matchChip} compact>
                               {t('{{count}} reports', { count: m.cluster.reportCount })}
                             </Chip>
                           </View>
                           <Text style={styles.matchReason}>
-                            {t('Match: {{reason}}', {
-                              reason: m.matchReason || `${Math.round((m.similarityScore || 0) * 100)}% similar`,
-                            })}
+                            {m.matchReason ? (
+                              <>
+                                {t('Match:')} <TranslatedText style={styles.matchReason}>{m.matchReason}</TranslatedText>
+                              </>
+                            ) : (
+                              t('{{pct}}% similar', { pct: Math.round((m.similarityScore || 0) * 100) })
+                            )}
                             {m.similarityScore ? ` (${Math.round(m.similarityScore * 100)}%)` : ''}
                           </Text>
                           <TouchableOpacity

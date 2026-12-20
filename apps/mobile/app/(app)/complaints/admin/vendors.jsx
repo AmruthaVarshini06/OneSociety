@@ -5,6 +5,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLocalVendors, createLocalVendor, updateLocalVendor } from '../../../../src/services/complaints';
 import { useTranslation } from 'react-i18next';
+import { translateIfKnown } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 import {
     validateTextField,
     validatePhoneField,
@@ -193,7 +195,7 @@ export default function LocalVendorsDirectoryScreen() {
             <View style={styles.heroCard}>
               <View style={styles.heroTop}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.heroEyebrow}>{t('PRESIDENT â€¢ VENDOR DIRECTORY')}</Text>
+                  <Text style={styles.heroEyebrow}>{t('PRESIDENT • VENDOR DIRECTORY')}</Text>
                   <Text style={styles.heroTitle}>{t('Vendors & Rates')}</Text>
                   <Text style={styles.heroSub}>
                     {t('Saved vendors can be immediately assigned to common-area repairs when no resident provider is available.')}
@@ -276,7 +278,7 @@ export default function LocalVendorsDirectoryScreen() {
 
                         <View style={{ flex: 1, gap: 4 }}>
                           <View style={styles.nameRow}>
-                            <Text style={styles.vendorName}>{v.name}</Text>
+                            <TranslatedText style={styles.vendorName}>{v.name}</TranslatedText>
                             <View style={[styles.statusBadge, { backgroundColor: isActive ? '#DCFCE7' : '#F1F5F9' }]}>
                               <Text style={[styles.statusBadgeText, { color: isActive ? '#15803D' : '#64748B' }]}>
                                 {isActive ? t('Active') : t('Inactive')}
@@ -286,7 +288,7 @@ export default function LocalVendorsDirectoryScreen() {
 
                           <View style={styles.metaRow}>
                             <View style={styles.tradePill}>
-                              <Text style={styles.tradePillText}>{String(tradeLabel).toUpperCase()}</Text>
+                              <Text style={styles.tradePillText}>{translateIfKnown(tradeLabel, t(tradeLabel))}</Text>
                             </View>
                             {v.rating ? (
                               <View style={styles.ratingPill}>
@@ -312,7 +314,7 @@ export default function LocalVendorsDirectoryScreen() {
                           <View style={[styles.detailChip, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
                             <MaterialCommunityIcons name="cash" size={14} color="#B45309"/>
                             <Text style={[styles.detailText, { color: '#B45309' }]}>
-                              â‚¹{Math.round(ratePaise / 100)} {t('visit fee')}
+                              ₹{Math.round(ratePaise / 100)} {t('visit fee')}
                             </Text>
                           </View>
                         )}
@@ -325,7 +327,7 @@ export default function LocalVendorsDirectoryScreen() {
                       </View>
 
                       {!!v.notes && (
-                        <Text style={styles.vendorNotes}>â€œ{v.notes}â€</Text>
+                        <Text style={styles.vendorNotes}>“<TranslatedText>{v.notes}</TranslatedText>”</Text>
                       )}
                     </View>
                   );
@@ -379,7 +381,7 @@ export default function LocalVendorsDirectoryScreen() {
                 style={styles.dialogInput}
               />
               <TextInput
-                label={t('Base Visit / Inspection Fee (â‚¹)')}
+                label={t('Base Visit / Inspection Fee (₹)')}
                 value={visitRate}
                 onChangeText={(v) => setVisitRate(v.replace(/[^0-9]/g, ''))}
                 keyboardType="numeric"

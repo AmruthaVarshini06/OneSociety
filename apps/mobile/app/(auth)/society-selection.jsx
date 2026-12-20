@@ -16,10 +16,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { normalizeLocale, setAppLanguage } from '../../src/i18n';
+import { normalizeLocale, setAppLanguage, translateIfKnown } from '../../src/i18n';
 import { societyService } from '../../src/services/society';
 import { useAuthStore } from '../../src/store/auth';
 import { Apartment3DScene } from '../../src/components/Apartment3DScene';
+import TranslatedText from '../../src/components/TranslatedText';
 
 const LANGUAGES = [
     { code: 'en', label: 'English', short: 'EN' },
@@ -228,7 +229,7 @@ export default function SocietySelectionScreen() {
     function continueToLogin() {
         const selectedSociety = societies.find((society) => society.id === selectedSocietyId);
         if (!selectedSociety) {
-            setHelperBanner('Select your State, City, and Apartment to continue.');
+            setHelperBanner(t('Select your State, City, and Apartment to continue.'));
             return;
         }
         setIsSceneActive(false);
@@ -241,8 +242,8 @@ export default function SocietySelectionScreen() {
     }
 
     const selectedSociety = societies.find((society) => society.id === selectedSocietyId);
-    const sceneLabel = selectedSociety?.name
-        || [selectedCity, selectedState].filter(Boolean).join(', ')
+    const sceneLabel = (selectedSociety?.name ? translateIfKnown(selectedSociety.name, selectedSociety.name) : '')
+        || [selectedCity, selectedState].filter(Boolean).map((p) => translateIfKnown(p, p)).join(', ')
         || t('societySelection.subtitle');
 
     const filteredSocieties = useMemo(() => {
@@ -251,9 +252,11 @@ export default function SocietySelectionScreen() {
             return societies;
         return societies.filter((society) => (
             society.name?.toLowerCase().includes(query)
+            || translateIfKnown(society.name, society.name).toLowerCase().includes(query)
             || society.address?.toLowerCase().includes(query)
+            || translateIfKnown(society.address, society.address).toLowerCase().includes(query)
         ));
-    }, [societies, societyQuery]);
+    }, [societies, societyQuery, currentLang]);
 
     // Fits header + visible tower window + frosted card + bottom dock inside one phone screen without scrolling
     const mobileTowerWindow = isShortPhone
@@ -333,7 +336,7 @@ export default function SocietySelectionScreen() {
               size={19}
               color={isWide ? '#93C5FD' : '#475569'}
             />
-            <Text
+            <TranslatedText
               style={[
                   isWide ? styles.dropdownTextDark : styles.dropdownTextLight,
                   !selectedState && (isWide ? styles.dropdownPlaceholderDark : styles.dropdownPlaceholderLight),
@@ -341,7 +344,7 @@ export default function SocietySelectionScreen() {
               numberOfLines={1}
             >
               {selectedState || (loadingStates ? t('societySelection.loadingStates') : t('societySelection.chooseState'))}
-            </Text>
+            </TranslatedText>
             {loadingStates
               ? <ActivityIndicator size="small" color={isWide ? '#93C5FD' : '#2563EB'}/>
               : <MaterialCommunityIcons name="chevron-down" size={20} color={isWide ? '#94A3B8' : '#64748B'}/>}
@@ -369,7 +372,7 @@ export default function SocietySelectionScreen() {
               size={19}
               color={isWide ? '#93C5FD' : '#475569'}
             />
-            <Text
+            <TranslatedText
               style={[
                   isWide ? styles.dropdownTextDark : styles.dropdownTextLight,
                   !selectedCity && (isWide ? styles.dropdownPlaceholderDark : styles.dropdownPlaceholderLight),
@@ -377,7 +380,7 @@ export default function SocietySelectionScreen() {
               numberOfLines={1}
             >
               {selectedCity || (loadingCities ? t('societySelection.loadingCities') : t('societySelection.chooseCity'))}
-            </Text>
+            </TranslatedText>
             {loadingCities
               ? <ActivityIndicator size="small" color={isWide ? '#93C5FD' : '#2563EB'}/>
               : <MaterialCommunityIcons name="chevron-down" size={20} color={isWide ? '#94A3B8' : '#64748B'}/>}
@@ -471,8 +474,10 @@ export default function SocietySelectionScreen() {
                     const isSelected = society.id === selectedSocietyId;
                     const cityAndState = [society.city, society.state].filter(Boolean).join(', ');
                     const addressIsLocation = society.address?.trim().toLowerCase() === cityAndState.toLowerCase();
-                    const location = (addressIsLocation ? [cityAndState] : [society.address, society.city, society.state])
+                    const locationParts = addressIsLocation ? [society.city, society.state] : [society.address, society.city, society.state];
+                    const location = locationParts
                         .filter((part) => part)
+                        .map((part) => translateIfKnown(part, part))
                         .join(', ');
                     return (
                       <Pressable
@@ -502,12 +507,12 @@ export default function SocietySelectionScreen() {
                           />
                         </View>
                         <View style={styles.societyCopy}>
-                          <Text style={isWide ? styles.societyNameDark : styles.societyNameLight} numberOfLines={1}>
+                          <TranslatedText style={isWide ? styles.societyNameDark : styles.societyNameLight} numberOfLines={1}>
                             {society.name}
-                          </Text>
-                          <Text style={isWide ? styles.societyLocDark : styles.societyLocLight} numberOfLines={1}>
+                          </TranslatedText>
+                          <TranslatedText style={isWide ? styles.societyLocDark : styles.societyLocLight} numberOfLines={1}>
                             {location}
-                          </Text>
+                          </TranslatedText>
                         </View>
                         <MaterialCommunityIcons
                           name={isSelected ? 'check-circle' : 'circle-outline'}
@@ -608,7 +613,7 @@ export default function SocietySelectionScreen() {
 
               <View style={styles.desktopHeroContent}>
                 <View style={styles.desktopLeftCol}>
-                  <Text style={styles.heroHeadline}>{'Your Community,\nAll in One Place.'}</Text>
+                  <Text style={styles.heroHeadline}>{t('Your Community,\nAll in One Place.')}</Text>
                   <Text style={styles.heroSubheadline}>{t('societySelection.description')}</Text>
 
                   <View style={[styles.desktopGlassCard, webBlur(18)]}>
@@ -635,7 +640,7 @@ export default function SocietySelectionScreen() {
                               ]}
                             >
                               <MaterialCommunityIcons name={item.icon} size={17} color="#E2E8F0"/>
-                              <Text style={styles.calloutText}>{item.label}</Text>
+                              <Text style={styles.calloutText}>{t(item.label)}</Text>
                             </Animated.View>
                           );
                       })}
@@ -657,7 +662,7 @@ export default function SocietySelectionScreen() {
                               ]}
                             >
                               <MaterialCommunityIcons name={item.icon} size={17} color="#E2E8F0"/>
-                              <Text style={styles.calloutText}>{item.label}</Text>
+                              <Text style={styles.calloutText}>{t(item.label)}</Text>
                             </Animated.View>
                           );
                       })}
@@ -750,22 +755,22 @@ export default function SocietySelectionScreen() {
                           continueToLogin();
                       }
                       else {
-                          handleQuickHint('Choose your State, City & Apartment above to open Login.');
+                          handleQuickHint(t('Choose your State, City & Apartment above to open Login.'));
                       }
                   }}
                   style={styles.dockTile}
                   accessibilityRole="button"
                 >
                   <MaterialCommunityIcons name="lock-outline" size={18} color="#E2E8F0"/>
-                  <Text style={styles.dockTileLabel} numberOfLines={1}>Login</Text>
+                  <Text style={styles.dockTileLabel} numberOfLines={1}>{t('Login')}</Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => handleQuickHint('Tap Choose State, pick City, then select your Apartment to get started.')}
+                  onPress={() => handleQuickHint(t('Tap Choose State, pick City, then select your Apartment to get started.'))}
                   style={styles.dockTile}
                   accessibilityRole="button"
                 >
                   <MaterialCommunityIcons name="headset" size={18} color="#E2E8F0"/>
-                  <Text style={styles.dockTileLabel} numberOfLines={1}>Support</Text>
+                  <Text style={styles.dockTileLabel} numberOfLines={1}>{t('Support')}</Text>
                 </Pressable>
               </View>
             </View>
@@ -779,7 +784,7 @@ export default function SocietySelectionScreen() {
               <ScrollView>
                 {states.map((state) => (
                   <Pressable key={state} onPress={() => selectState(state)} style={styles.optionRow}>
-                    <Text style={styles.optionText}>{state}</Text>
+                    <TranslatedText style={styles.optionText}>{state}</TranslatedText>
                     {selectedState === state ? <MaterialCommunityIcons name="check" size={20} color="#2563EB"/> : null}
                   </Pressable>
                 ))}
@@ -792,7 +797,7 @@ export default function SocietySelectionScreen() {
               <ScrollView>
                 {cities.map((city) => (
                   <Pressable key={city} onPress={() => selectCity(city)} style={styles.optionRow}>
-                    <Text style={styles.optionText}>{city}</Text>
+                    <TranslatedText style={styles.optionText}>{city}</TranslatedText>
                     {selectedCity === city ? <MaterialCommunityIcons name="check" size={20} color="#2563EB"/> : null}
                   </Pressable>
                 ))}

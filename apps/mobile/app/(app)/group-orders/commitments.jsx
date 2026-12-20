@@ -14,6 +14,7 @@ import {
     closePaymentWindow,
 } from '../../../src/services/commitments';
 import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 
 function formatPaise(paise) {
     return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
@@ -146,7 +147,7 @@ export default function GroupOrderCommitmentsScreen() {
                                 <Text style={styles.heroEyebrow}>
                                     {t('GROUP BUYING • COMMITMENTS & ESCROW')}
                                 </Text>
-                                <Text style={styles.heroTitle}>{order.productName}</Text>
+                                <TranslatedText style={styles.heroTitle}>{order.productName}</TranslatedText>
                             </View>
                             <View style={styles.heroRight}>
                                 <View style={styles.heroStatusPill}>
@@ -386,9 +387,15 @@ export default function GroupOrderCommitmentsScreen() {
                                             </View>
                                         </View>
 
-                                        <Text style={styles.residentName}>
-                                            {c.residentName || t('Resident')}
-                                        </Text>
+                                        {c.residentName ? (
+                                            <TranslatedText style={styles.residentName}>
+                                                {c.residentName}
+                                            </TranslatedText>
+                                        ) : (
+                                            <Text style={styles.residentName}>
+                                                {t('Resident')}
+                                            </Text>
+                                        )}
 
                                         <View style={styles.amountRow}>
                                             <Text style={styles.qtyPriceText}>
@@ -566,7 +573,7 @@ const styles = StyleSheet.create({
     cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     commitmentCard: {
         flex: 1,
-        minWidth: 280,
+        minWidth: 250,
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         borderWidth: 1,

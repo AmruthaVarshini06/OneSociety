@@ -14,6 +14,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSeekerRequests, cancelRequest } from '../../../src/services/service-hub-requests';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
 import {
     formatLocaleDate,
     formatLocaleNumber,
@@ -273,9 +274,9 @@ export default function MyActiveServicesScreen() {
                                                 color="#FFFFFF"
                                             />
                                             <View style={styles.headerMeta}>
-                                                <Text style={styles.providerName} numberOfLines={1}>
+                                                <TranslatedText style={styles.providerName}>
                                                     {providerName}
-                                                </Text>
+                                                </TranslatedText>
                                                 <View style={styles.subBadgeRow}>
                                                     <MaterialCommunityIcons
                                                         name={isNeighbour ? 'home-heart' : 'briefcase-check-outline'}
@@ -303,14 +304,14 @@ export default function MyActiveServicesScreen() {
                                             <View style={styles.detailRow}>
                                                 <MaterialCommunityIcons name="wrench-outline" size={15} color="#1E3A8A" />
                                                 <Text style={styles.detailLabel}>{t('Service')}:</Text>
-                                                <Text style={styles.detailValue} numberOfLines={1}>
+                                                <Text style={styles.detailValue}>
                                                     {serviceLabel}
                                                 </Text>
                                             </View>
                                             <View style={styles.detailRow}>
                                                 <MaterialCommunityIcons name="clock-outline" size={15} color="#475569" />
                                                 <Text style={styles.detailLabel}>{t('Slot')}:</Text>
-                                                <Text style={styles.detailValue} numberOfLines={1}>
+                                                <Text style={styles.detailValue}>
                                                     {slotText}
                                                     {daysText ? ` • ${daysText}` : ''}
                                                 </Text>
@@ -318,7 +319,7 @@ export default function MyActiveServicesScreen() {
                                             <View style={styles.detailRow}>
                                                 <MaterialCommunityIcons name="calendar-outline" size={15} color="#475569" />
                                                 <Text style={styles.detailLabel}>{t('Date')}:</Text>
-                                                <Text style={styles.detailValue} numberOfLines={1}>
+                                                <Text style={styles.detailValue}>
                                                     {preferredDateLabel}
                                                 </Text>
                                             </View>
@@ -518,7 +519,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     filterPillActive: { backgroundColor: '#1E3A8A' },
-    filterText: { fontSize: 12, fontWeight: '700', color: '#64748B' },
+    filterText: { fontSize: 12, fontWeight: '700', color: '#64748B', textAlign: 'center' },
     filterTextActive: { color: '#FFFFFF', fontWeight: '800' },
 
     stateCard: {
@@ -554,7 +555,9 @@ const styles = StyleSheet.create({
     card: {
         flexGrow: 1,
         flexShrink: 1,
-        flexBasis: 360,
+        flexBasis: 320,
+        minWidth: 270,
+        maxWidth: '100%',
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: 16,
@@ -563,8 +566,8 @@ const styles = StyleSheet.create({
         borderLeftWidth: 4,
         gap: 12,
     },
-    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    headerMeta: { flex: 1, gap: 2 },
+    cardHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+    headerMeta: { flex: 1, minWidth: 150, gap: 2 },
     providerName: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
     subBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     roleText: { fontSize: 12, fontWeight: '700' },

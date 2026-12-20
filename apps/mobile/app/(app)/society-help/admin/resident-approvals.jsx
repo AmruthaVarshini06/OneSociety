@@ -14,6 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { authService } from '../../../../src/services/auth';
 import { formatLocaleDate } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 
 const STATUS_TABS = [
     { key: 'PENDING', label: 'Pending' },
@@ -243,9 +244,15 @@ export default function ResidentApprovalsScreen() {
                                             </Text>
                                         </View>
                                         <View style={{ flex: 1 }}>
-                                            <Text style={styles.nameText} numberOfLines={1}>
-                                                {reqItem.fullName || t('Resident')}
-                                            </Text>
+                                            {reqItem.fullName ? (
+                                                <TranslatedText style={styles.nameText} numberOfLines={1}>
+                                                    {reqItem.fullName}
+                                                </TranslatedText>
+                                            ) : (
+                                                <Text style={styles.nameText} numberOfLines={1}>
+                                                    {t('Resident')}
+                                                </Text>
+                                            )}
                                             <View style={styles.flatBadge}>
                                                 <MaterialCommunityIcons name="home-outline" size={13} color="#1E40AF" />
                                                 <Text style={styles.flatSubText}>
@@ -292,7 +299,7 @@ export default function ResidentApprovalsScreen() {
                                         <View style={styles.reasonBox}>
                                             <MaterialCommunityIcons name="alert-circle-outline" size={15} color="#B91C1C" />
                                             <Text style={styles.reasonText}>
-                                                {`${t('Rejection Note:')} ${reqItem.rejectionReason}`}
+                                                {t('Rejection Note:')} <TranslatedText style={styles.reasonText}>{reqItem.rejectionReason}</TranslatedText>
                                             </Text>
                                         </View>
                                     ) : null}
@@ -487,7 +494,7 @@ const styles = StyleSheet.create({
     cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
     requestCard: {
         flex: 1,
-        minWidth: 300,
+        minWidth: 250,
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         borderWidth: 1,

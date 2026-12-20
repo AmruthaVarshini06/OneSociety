@@ -21,6 +21,8 @@ import {
 } from '../../../../../src/services/complaints';
 import { openRazorpayCheckout } from '../../../../../src/utils/razorpayCheckout';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleDateTime, translateIfKnown } from '../../../../../src/i18n';
+import TranslatedText from '../../../../../src/components/TranslatedText';
 const PRIORITY_STYLES = {
     CRITICAL: { color: '#B91C1C', bg: '#FEE2E2' },
     HIGH: { color: '#B45309', bg: '#FEF3C7' },
@@ -42,7 +44,7 @@ const formatDateOffset = (days) => {
     return d.toISOString().slice(0, 10);
 };
 export default function PresidentIssueActionScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
     const { id } = useLocalSearchParams();
     const [loading, setLoading] = useState(true);
@@ -520,13 +522,13 @@ export default function PresidentIssueActionScreen() {
                         </View>
                     </View>
 
-                    <Text style={styles.heroTitle}>{issue.title}</Text>
+                    <TranslatedText style={styles.heroTitle}>{issue.title}</TranslatedText>
 
                     <View style={styles.heroMetaRow}>
                         {issue.location?.specificArea ? (
                             <View style={styles.heroMetaItem}>
                                 <MaterialCommunityIcons name="map-marker-outline" size={14} color="#FDE68A" />
-                                <Text style={styles.heroMetaText}>{issue.location.specificArea}</Text>
+                                <TranslatedText style={styles.heroMetaText}>{issue.location.specificArea}</TranslatedText>
                             </View>
                         ) : null}
                         {issue.category ? (
@@ -550,16 +552,12 @@ export default function PresidentIssueActionScreen() {
                             <View style={styles.assignedBanner}>
                                 <MaterialCommunityIcons name="account-hard-hat" size={16} color="#0369A1" />
                                 <Text style={styles.assignedBannerText}>
-                                    {t('Assigned Vendor: {{name}} ({{trade}}) • {{phone}}', {
-                                        name: issue.assignedVendors[0].vendorName,
-                                        trade: issue.assignedVendors[0].trade,
-                                        phone: issue.assignedVendors[0].vendorPhone,
-                                    })}
+                                    {t('Assigned Vendor')}: <TranslatedText style={styles.assignedBannerText}>{issue.assignedVendors[0].vendorName}</TranslatedText> ({translateIfKnown(`vendor.trade.${issue.assignedVendors[0].trade}`, t(issue.assignedVendors[0].trade))}) • {issue.assignedVendors[0].vendorPhone}
                                 </Text>
                             </View>
                         ) : null}
                         {issue.description ? (
-                            <Text style={styles.contextDesc}>{issue.description}</Text>
+                            <TranslatedText style={styles.contextDesc}>{issue.description}</TranslatedText>
                         ) : null}
                         {issue.photos?.length > 0 ? (
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoRow}>
@@ -600,35 +598,38 @@ export default function PresidentIssueActionScreen() {
                         {issue.step1AutoCompleted && issue.assignedProvider ? (
                             <View style={{ backgroundColor: '#DCFCE7', borderRadius: 12, padding: 12, gap: 4, borderWidth: 1, borderColor: '#86EFAC' }}>
                                 <Text style={{ fontSize: 14, fontWeight: '800', color: '#15803D' }}>
-                                    ✅ Step 1 – Contact Automatically Completed
+                                    ✅ {t('Step 1 – Contact Automatically Completed')}
                                 </Text>
                                 <Text style={{ fontSize: 12, color: '#166534' }}>
-                                    Assigned Worker: {issue.assignedProvider.name} ({issue.assignedProvider.category})
+                                    {t('Assigned Worker:')}{' '}
+                                    <TranslatedText>{issue.assignedProvider.name}</TranslatedText> ({t(issue.assignedProvider.category)})
                                     {issue.assignedProvider.phone ? ` • ${issue.assignedProvider.phone}` : ''}
                                 </Text>
                                 <Text style={{ fontSize: 12, color: '#166534' }}>
-                                    Accepted At: {issue.assignedProvider.acceptedAt ? new Date(issue.assignedProvider.acceptedAt).toLocaleString('en-IN') : '-'} • SLA: {issue.slaStatus}
+                                    {t('Accepted At:')}{' '}{issue.assignedProvider.acceptedAt ? formatLocaleDateTime(issue.assignedProvider.acceptedAt, undefined, i18n.language) : '-'} • {t('SLA:')} {t(issue.slaStatus)}
                                 </Text>
                                 <Text style={{ fontSize: 11, color: '#15803D' }}>
-                                    No manual contact step required. Proceed directly to Step 2 (WIP).
+                                    {t('No manual contact step required. Proceed directly to Step 2 (WIP).')}
                                 </Text>
                             </View>
                         ) : issue.slaStatus === 'ESCALATED' && !issue.assignedProvider ? (
                             <View style={{ backgroundColor: '#FEE2E2', borderRadius: 12, padding: 12, gap: 4, borderWidth: 1, borderColor: '#FCA5A5' }}>
                                 <Text style={{ fontSize: 14, fontWeight: '800', color: '#B91C1C' }}>
-                                    ⚠️ SLA Overdue Escalation — Manual Assignment Active
+                                    ⚠️ {t('SLA Overdue Escalation — Manual Assignment Active')}
                                 </Text>
                                 <Text style={{ fontSize: 12, color: '#991B1B' }}>
-                                    No {issue.effectiveCategory || issue.category} worker accepted within the SLA window. Please select a vendor below to complete Step 1 manually.
+                                    {t('No {{category}} worker accepted within the SLA window. Please select a vendor below to complete Step 1 manually.', {
+                                        category: t(issue.effectiveCategory || issue.category),
+                                    })}
                                 </Text>
                             </View>
                         ) : null}
 
                         <View style={{ backgroundColor: '#EEF2FF', borderRadius: 12, padding: 10, gap: 6, borderWidth: 1, borderColor: '#C7D2FE' }}>
                             <Text style={{ fontSize: 12, fontWeight: '700', color: '#3730A3' }}>
-                                🤖 AI Category: {issue.effectiveCategory || issue.category}
-                                {issue.aiConfidence !== null && issue.aiConfidence !== undefined ? ` (${Math.round(issue.aiConfidence * 100)}% confidence)` : ''}
-                                {issue.slaDeadlineAt ? ` • SLA: ${new Date(issue.slaDeadlineAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                                🤖 {t('AI Category:')} {t(issue.effectiveCategory || issue.category)}
+                                {issue.aiConfidence !== null && issue.aiConfidence !== undefined ? ` (${Math.round(issue.aiConfidence * 100)}% ${t('confidence')})` : ''}
+                                {issue.slaDeadlineAt ? ` • ${t('SLA:')} ${formatLocaleDateTime(issue.slaDeadlineAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, i18n.language)}` : ''}
                             </Text>
                             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                                 {['Plumbing', 'Electrical', 'Security', 'Housekeeping', 'Other'].map((cat) => {
@@ -647,15 +648,15 @@ export default function PresidentIssueActionScreen() {
                                             onPress={async () => {
                                                 try {
                                                     await correctAiCategory(id, cat, true);
-                                                    Alert.alert('Category Updated', `AI category corrected to ${cat}.`);
+                                                    Alert.alert(t('Category Updated'), t('AI category corrected to {{category}}.', { category: t(cat) }));
                                                     fetchDetails();
                                                 } catch (err) {
-                                                    Alert.alert('Error', err.response?.data?.error || 'Failed to update category.');
+                                                    Alert.alert(t('Error'), err.response?.data?.error || t('Failed to update category.'));
                                                 }
                                             }}
                                         >
                                             <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#3730A3' }}>
-                                                {cat}
+                                                {t(cat)}
                                             </Text>
                                         </TouchableOpacity>
                                     );
@@ -707,12 +708,12 @@ export default function PresidentIssueActionScreen() {
                                             onPress={() => handleSelectVendor(v)}
                                         >
                                             <View style={styles.vendorCardTop}>
-                                                <Text style={styles.vendorName} numberOfLines={1}>{v.name}</Text>
+                                                <TranslatedText style={styles.vendorName} numberOfLines={1}>{v.name}</TranslatedText>
                                                 {selected ? (
                                                     <MaterialCommunityIcons name="check-circle" size={16} color="#D97706" />
                                                 ) : null}
                                             </View>
-                                            <Text style={styles.vendorTrade} numberOfLines={1}>{v.trade}</Text>
+                                            <Text style={styles.vendorTrade} numberOfLines={1}>{translateIfKnown(`vendor.trade.${v.trade}`, t(v.trade))}</Text>
                                             <View style={styles.vendorBadgesRow}>
                                                 <View style={styles.vendorSourceBadge}>
                                                     <Text style={styles.vendorSourceText}>
@@ -1230,14 +1231,14 @@ export default function PresidentIssueActionScreen() {
                                             ✅ {t('You rated this repair')} {'★'.repeat(issue.myRating.rating)}{'☆'.repeat(5 - issue.myRating.rating)} ({issue.myRating.rating}/5)
                                         </Text>
                                         {issue.myRating.review ? (
-                                            <Text style={{ fontSize: 12, color: '#166534', marginTop: 3 }}>"{issue.myRating.review}"</Text>
+                                            <Text style={{ fontSize: 12, color: '#166534', marginTop: 3 }}>"<TranslatedText style={{ fontSize: 12, color: '#166534' }}>{issue.myRating.review}</TranslatedText>"</Text>
                                         ) : null}
                                     </View>
                                 ) : (
                                     <View style={{ backgroundColor: '#FFFBEB', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#FDE68A', gap: 8 }}>
                                         <Text style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>
                                             {t('Rate Vendor / Service Quality')}
-                                            {issue.assignedProvider?.name ? ` (${issue.assignedProvider.name})` : (vendorName ? ` (${vendorName})` : '')}
+                                            {issue.assignedProvider?.name ? (<> (<TranslatedText style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>{issue.assignedProvider.name}</TranslatedText>)</>) : (vendorName ? (<> (<TranslatedText style={{ fontSize: 13, fontWeight: '800', color: '#92400E' }}>{vendorName}</TranslatedText>)</>) : '')}
                                         </Text>
                                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                             {[1, 2, 3, 4, 5].map((star) => (
@@ -1295,9 +1296,9 @@ export default function PresidentIssueActionScreen() {
                                             {'★'.repeat(rt.rating)}{'☆'.repeat(5 - rt.rating)} ({rt.rating}/5)
                                         </Text>
                                         <Text style={{ fontSize: 12, color: '#334155', marginTop: 2 }}>
-                                            By {rt.residentName}{issue.assignedProvider ? ` • Provider: ${issue.assignedProvider.name}` : ''}
+                                            {t('By')} <TranslatedText>{rt.residentName}</TranslatedText>{issue.assignedProvider ? <> • {t('Provider:')}{' '}<TranslatedText>{issue.assignedProvider.name}</TranslatedText></> : ''}
                                         </Text>
-                                        {rt.review ? <Text style={{ fontSize: 12, color: '#475569', fontStyle: 'italic', marginTop: 3 }}>"{rt.review}"</Text> : null}
+                                        {rt.review ? <Text style={{ fontSize: 12, color: '#475569', fontStyle: 'italic', marginTop: 3 }}>"<TranslatedText>{rt.review}</TranslatedText>"</Text> : null}
                                     </View>
                                 ))
                             ) : (
@@ -1308,17 +1309,17 @@ export default function PresidentIssueActionScreen() {
                         </View>
 
                         <View style={{ marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 6 }}>
-                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>⏱️ Working & Resolution Time</Text>
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>⏱️ {t('Working & Resolution Time')}</Text>
                             <View style={{ backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, gap: 4, borderWidth: 1, borderColor: '#E2E8F0' }}>
-                                <Text style={{ fontSize: 12, color: '#334155' }}>Complaint Created: {issue.firstReportedAt ? new Date(issue.firstReportedAt).toLocaleString('en-IN') : '-'}</Text>
-                                <Text style={{ fontSize: 12, color: '#334155' }}>Worker Accepted: {issue.assignedProvider?.acceptedAt ? new Date(issue.assignedProvider.acceptedAt).toLocaleString('en-IN') : 'Pending / Manual'}</Text>
-                                <Text style={{ fontSize: 12, color: '#334155' }}>Work Started: {issue.workStartedAt ? new Date(issue.workStartedAt).toLocaleString('en-IN') : 'Not started'}</Text>
-                                <Text style={{ fontSize: 12, color: '#334155' }}>Work Completed: {issue.workCompletedAt ? new Date(issue.workCompletedAt).toLocaleString('en-IN') : (issue.solvedAt ? new Date(issue.solvedAt).toLocaleString('en-IN') : 'Pending')}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>{t('Complaint Created:')} {issue.firstReportedAt ? formatLocaleDateTime(issue.firstReportedAt, undefined, i18n.language) : '-'}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>{t('Worker Accepted:')} {issue.assignedProvider?.acceptedAt ? formatLocaleDateTime(issue.assignedProvider.acceptedAt, undefined, i18n.language) : t('Pending / Manual')}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>{t('Work Started:')} {issue.workStartedAt ? formatLocaleDateTime(issue.workStartedAt, undefined, i18n.language) : t('Not started')}</Text>
+                                <Text style={{ fontSize: 12, color: '#334155' }}>{t('Work Completed:')} {issue.workCompletedAt ? formatLocaleDateTime(issue.workCompletedAt, undefined, i18n.language) : (issue.solvedAt ? formatLocaleDateTime(issue.solvedAt, undefined, i18n.language) : t('Pending'))}</Text>
                                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#0369A1', marginTop: 4 }}>
-                                    Active Working Time: {issue.activeWorkMinutes !== null && issue.activeWorkMinutes !== undefined ? `${(issue.activeWorkMinutes / 60).toFixed(2)} hrs (${issue.activeWorkMinutes} min)` : 'Not recorded yet'}
+                                    {t('Active Working Time:')} {issue.activeWorkMinutes !== null && issue.activeWorkMinutes !== undefined ? `${(issue.activeWorkMinutes / 60).toFixed(2)} ${t('hrs')} (${issue.activeWorkMinutes} ${t('min')})` : t('Not recorded yet')}
                                 </Text>
                                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#15803D' }}>
-                                    Total Elapsed Resolution Time: {issue.totalResolutionMinutes !== null && issue.totalResolutionMinutes !== undefined ? `${(issue.totalResolutionMinutes / 60).toFixed(2)} hrs (${issue.totalResolutionMinutes} min)` : 'Not resolved yet'}
+                                    {t('Total Elapsed Resolution Time:')} {issue.totalResolutionMinutes !== null && issue.totalResolutionMinutes !== undefined ? `${(issue.totalResolutionMinutes / 60).toFixed(2)} ${t('hrs')} (${issue.totalResolutionMinutes} ${t('min')})` : t('Not resolved yet')}
                                 </Text>
                             </View>
                         </View>

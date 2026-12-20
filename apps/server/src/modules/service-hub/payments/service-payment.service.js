@@ -8,6 +8,7 @@ exports.confirmReceipt = confirmReceipt;
 exports.markOverdue = markOverdue;
 exports.getProviderEarnings = getProviderEarnings;
 exports.getSeekerPayments = getSeekerPayments;
+exports.getServicePaymentReceiptPdf = getServicePaymentReceiptPdf;
 const supabase_1 = require("../../../config/supabase");
 const notification_service_1 = require("../../../shared/notifications/notification.service");
 const razorpay_adapter_1 = require("../../group-buying/payment/razorpay.adapter");
@@ -207,4 +208,48 @@ async function getProviderEarnings(providerUserId) {
 async function getSeekerPayments(seekerId) {
     const res = await (0, supabase_1.query)('SELECT * FROM service_payments WHERE seeker_id = $1 ORDER BY window_start DESC', [seekerId]);
     return res.rows.map(mapPayment);
+}
+async function getServicePaymentReceiptPdf(paymentId, userId, societyId, role, lang = 'en') {
+    const { normalizePdfLang } = require('../../../shared/pdf/pdf-i18n');
+    const { generateServicePaymentReceiptPdf } = require('../../../shared/pdf/receipt-pdfs.service');
+    const resolvedLang = normalizePdfLang(lang);
+    const res = await (0, supabase_1.query)(`SELECT sp.*, sa.category as agreement_category,
+        seeker.full_name as seeker_full_name, seeker.username as seeker_username,
+        prov.full_name as provider_full_name, prov.username as provider_username,
+        s.name as society_name
+      FROM service_payments sp
+      LEFT JOIN service_agreements sa ON sa.id = sp.agreement_id
+      LEFT JOIN users seeker ON seeker.id = sp.seeker_id
+      LEFT JOIN users prov ON prov.id = sp.provider_user_id
+      LEFT JOIN societies s ON s.id = sp.society_id
+      WHERE sp.id = $1 AND sp.society_id = $2`, [paymentId, societyId]);
+    const row = res.rows[0];
+    if (!row)
+        throw Object.assign(new Error('Payment not found'), { statusCode: 404 });
+    const isParticipant = String(row.seeker_id) === String(userId) || String(row.provider_user_id) === String(userId);
+    if (role !== 'president' && !isParticipant) {
+        throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
+    }
+    if (!['CONFIRMED', 'PAID_PENDING_CONFIRMATION'].includes(String(row.status || '').toUpperCase())) {
+        throw Object.assign(new Error('Receipt is only available after payment'), { statusCode: 400 });
+    }
+    const pdfBuffer = await generateServicePaymentReceiptPdf({
+        receiptNumber: `SRV-${String(row.id).slice(0, 8).toUpperCase()}`,
+        societyName: row.society_name || 'Green Valley Apartments',
+        seekerName: row.seeker_full_name || row.seeker_username || 'Resident',
+        providerName: row.provider_full_name || row.provider_username || 'Service Provider',
+        category: row.agreement_category || 'Service',
+        cycleMonth: row.cycle_month,
+        amountPaise: Number(row.amount_paise || 0),
+        mode: row.mode || 'IN_APP',
+        status: row.status,
+        offlineReference: row.offline_reference,
+        paidAt: row.paid_at || row.created_at,
+        confirmedAt: row.confirmed_at,
+    }, resolvedLang);
+    const suffix = resolvedLang === 'en' ? '' : `-${resolvedLang}`;
+    return {
+        filename: `service-receipt-${String(paymentId).slice(0, 8)}${suffix}.pdf`,
+        pdfBuffer,
+    };
 }

@@ -54,6 +54,7 @@ exports.payOvertime = payOvertime;
 exports.renterConfirmReturn = renterConfirmReturn;
 exports.settleBooking = settleBooking;
 exports.createBookingPaymentOrder = createBookingPaymentOrder;
+exports.getBookingReceiptPdf = getBookingReceiptPdf;
 const supabase_1 = require("../../../config/supabase");
 const escrowService = __importStar(require("../../../shared/escrow/escrow.service"));
 const auditService = __importStar(require("../../../shared/audit/audit.service"));
@@ -676,4 +677,58 @@ async function settleBooking(bookingId, userId, societyId) {
         (0, notification_service_1.sendNotification)(booking.renter_id.toString(), 'Deposit Refunded & Booking Closed', `Your safe deposit of ₹${(depositRefund / 100).toFixed(0)} has been refunded.`, 'BOOKING_SETTLED', bookingId, { bookingId }),
     ]);
     return updated;
+}
+
+async function getBookingReceiptPdf(bookingId, userId, role, societyId, lang = 'en') {
+    const { normalizePdfLang } = require('../../../shared/pdf/pdf-i18n');
+    const { generateRentalReceiptPdf } = require('../../../shared/pdf/receipt-pdfs.service');
+    const resolvedLang = normalizePdfLang(lang);
+    const res = await (0, supabase_1.query)(`SELECT rb.*, ri.name as item_name, ri.category as item_category,
+        u_r.full_name as renter_full_name, u_r.username as renter_username,
+        u_o.full_name as owner_full_name, u_o.username as owner_username,
+        s.name as society_name
+      FROM rental_bookings rb
+      LEFT JOIN rental_items ri ON ri.id = rb.item_id
+      LEFT JOIN users u_r ON u_r.id = rb.renter_id
+      LEFT JOIN users u_o ON u_o.id = rb.owner_id
+      LEFT JOIN societies s ON s.id = rb.society_id
+      WHERE rb.id = $1 AND rb.society_id = $2`, [bookingId, societyId]);
+    const row = res.rows[0];
+    if (!row)
+        throw Object.assign(new Error('Rental booking not found'), { statusCode: 404 });
+    const isParty = String(row.renter_id) === String(userId) || String(row.owner_id) === String(userId);
+    if (role !== 'president' && !isParty)
+        throw Object.assign(new Error('Forbidden'), { statusCode: 403 });
+    const paidStatuses = ['PAID_IN_ESCROW', 'PICKUP_PENDING', 'IN_USE', 'RETURN_PENDING', 'RETURNED', 'SETTLED', 'OVERDUE'];
+    if (!paidStatuses.includes(String(row.status || '').toUpperCase())) {
+        throw Object.assign(new Error('Receipt is only available after escrow payment'), { statusCode: 400 });
+    }
+    const rate = Number(row.rate_per_unit_paise || 0);
+    const units = Number(row.booked_units || 1);
+    const chargePaise = Number(row.charge_paise || rate * units);
+    const depositPaise = Number(row.safe_deposit_paise || 0);
+    const totalEscrowPaise = Number(row.total_escrow_paise || (chargePaise + depositPaise));
+    const pdfBuffer = await generateRentalReceiptPdf({
+        receiptNumber: `RNT-${String(row.id).slice(0, 8).toUpperCase()}`,
+        societyName: row.society_name || 'Green Valley Apartments',
+        itemName: row.item_name || row.item_category || 'Rental Item',
+        renterName: row.renter_full_name || row.renter_username || 'Renter',
+        ownerName: row.owner_full_name || row.owner_username || 'Owner',
+        billingUnit: row.billing_unit || 'HOURS',
+        bookedUnits: units,
+        chargePaise,
+        depositPaise,
+        totalEscrowPaise,
+        extraChargePaise: Number(row.extra_charge_paise || 0),
+        depositRefundedPaise: Number(row.deposit_refunded_paise || 0),
+        finalChargeReleasedPaise: Number(row.final_charge_released_paise || 0),
+        status: row.status,
+        settledAt: row.settled_at,
+        createdAt: row.created_at,
+    }, resolvedLang);
+    const suffix = resolvedLang === 'en' ? '' : `-${resolvedLang}`;
+    return {
+        filename: `rental-receipt-${String(bookingId).slice(0, 8)}${suffix}.pdf`,
+        pdfBuffer,
+    };
 }

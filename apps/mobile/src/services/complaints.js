@@ -1,4 +1,6 @@
+import { Platform } from 'react-native';
 import apiClient from '../api/client';
+import { getActivePdfLanguage } from '../utils/downloadPdf';
 export const checkComplaintScope = (data) => apiClient.post('/api/v1/complaints/scope-check', data);
 export const getSimilarComplaints = (data) => apiClient.post('/api/v1/complaints/similar', data);
 export const submitComplaint = (data) => apiClient.post('/api/v1/complaints', data);
@@ -10,6 +12,10 @@ export const reopenIssue = (clusterId, data) => apiClient.post(`/api/v1/complain
 export const confirmIssueFixed = (clusterId) => apiClient.post(`/api/v1/complaints/cluster/${clusterId}/confirm-fixed`);
 export const getPresidentDashboard = () => apiClient.get('/api/v1/complaints/admin/dashboard');
 export const getPresidentReports = () => apiClient.get('/api/v1/complaints/admin/reports');
+export const downloadPresidentAuditReportPdf = (lang = getActivePdfLanguage()) => apiClient.get('/api/v1/complaints/admin/reports/pdf', {
+    params: { lang },
+    responseType: Platform.OS === 'web' ? 'blob' : 'arraybuffer',
+});
 export const markContacted = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/contacted`, data);
 export const startWorkInProgress = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/work-in-progress`, data);
 export const addProgressUpdate = (clusterId, data) => apiClient.post(`/api/v1/complaints/admin/cluster/${clusterId}/progress-update`, data);

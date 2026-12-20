@@ -47,6 +47,18 @@ export function getIntlLocale(lang) {
     return INTL_LOCALES[normalizeLocale(lang || i18next.language)] || 'en-IN';
 }
 
+function localizeMeridiem(formatted, locale) {
+    if (typeof formatted !== 'string' || !formatted) {
+        return formatted;
+    }
+    if (String(locale).startsWith('te')) {
+        return formatted.replace(/\b(am|pm)\b/gi, (m) => (m.toLowerCase() === 'am' ? 'ఉదయం' : 'సాయంత్రం'));
+    }
+    if (String(locale).startsWith('hi')) {
+        return formatted.replace(/\b(am|pm)\b/gi, (m) => (m.toLowerCase() === 'am' ? 'सुबह' : 'शाम'));
+    }
+    return formatted;
+}
 function formatDateWithMethod(method, value, options, lang) {
     if (!value) {
         return '';
@@ -57,10 +69,10 @@ function formatDateWithMethod(method, value, options, lang) {
     }
     const locale = getIntlLocale(lang);
     try {
-        return d[method](locale, options);
+        return localizeMeridiem(d[method](locale, options), locale);
     }
     catch {
-        return d[method]('en-IN', options);
+        return localizeMeridiem(d[method]('en-IN', options), locale);
     }
 }
 
@@ -175,6 +187,9 @@ export async function setAppLanguage(lang) {
     const next = normalizeLocale(lang);
     hydrationPromise = Promise.resolve(next);
     await i18next.changeLanguage(next);
+    if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.lang = next;
+    }
     await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, next).catch(() => undefined);
     return next;
 }

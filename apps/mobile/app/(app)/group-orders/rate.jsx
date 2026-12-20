@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
 import { submitRating, getMyRating } from '../../../src/services/disputes';
+import TranslatedText from '../../../src/components/TranslatedText';
 
 export default function RateOrderScreen() {
     const { t } = useTranslation();
@@ -98,7 +99,7 @@ export default function RateOrderScreen() {
           <View style={styles.innerWrap}>
             <View style={styles.heroCard}>
               <Text style={styles.heroEyebrow}>{t('RATE & REVIEW')}</Text>
-              <Text variant="headlineSmall" style={styles.heroTitle}>{order.productName}</Text>
+              <TranslatedText variant="headlineSmall" style={styles.heroTitle}>{order.productName}</TranslatedText>
               <Text style={styles.heroSub}>
                 {t('Help your society neighbours by rating the product quality and supplier reliability.')}
               </Text>

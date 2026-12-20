@@ -14,6 +14,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { useAuthStore } from '../../../src/store/auth';
 import { authService } from '../../../src/services/auth';
 import { formatLocaleDate } from '../../../src/i18n';
@@ -199,7 +200,7 @@ export default function FamilyMembersScreen() {
                                     </Text>
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={styles.memberName}>{m.fullName}</Text>
+                                    <TranslatedText style={styles.memberName}>{m.fullName}</TranslatedText>
                                     <Text style={styles.memberMeta}>
                                         @{m.username} • {t('Flat')} {m.flatCode || user?.flatCode}
                                     </Text>

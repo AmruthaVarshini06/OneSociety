@@ -79,7 +79,7 @@ export default function ProviderProfileScreen() {
         <Card style={styles.heroCard} mode="elevated">
           <Card.Content style={styles.headerContent}>
             <Avatar.Text size={76} label={initials} style={{ backgroundColor: isNeighbour ? '#15803D' : '#1E3A8A' }} color="#FFFFFF"/>
-            <Text variant="headlineSmall" style={styles.name}>{provider.name}</Text>
+            <TranslatedText variant="headlineSmall" style={styles.name}>{provider.name}</TranslatedText>
 
             <View style={styles.badgeRow}>
               <Chip icon="check-decagram" textStyle={{ fontWeight: '700', color: '#15803D', fontSize: 12 }} style={styles.verifiedChip}>
@@ -121,9 +121,12 @@ export default function ProviderProfileScreen() {
           <Card.Content style={{ gap: 10 }}>
             <Text variant="titleMedium" style={styles.sectionTitle}>{t('Services Offered')}</Text>
             <View style={styles.optionsWrap}>
-              {provider.optionsOffered?.map((opt, i) => (<Chip key={i} style={styles.optionChip} textStyle={{ fontWeight: '700', color: '#0F766E' }} icon="check-circle">
-                  {translateServiceOption(opt)}
-                </Chip>))}
+              {provider.optionsOffered?.map((opt, i) => {
+                  const localized = translateServiceOption(opt);
+                  return (<Chip key={i} style={styles.optionChip} textStyle={{ fontWeight: '700', color: '#0F766E' }} icon="check-circle">
+                      {localized !== opt ? localized : <TranslatedText style={{ fontWeight: '700', color: '#0F766E' }}>{opt}</TranslatedText>}
+                    </Chip>);
+              })}
             </View>
           </Card.Content>
         </Card>

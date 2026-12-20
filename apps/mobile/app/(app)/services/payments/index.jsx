@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { StyleSheet, ScrollView, View, Alert, RefreshControl, Platform } from 'react-native';
 import { Card, Text, Button, Chip, SegmentedButtons, Dialog, Portal, TextInput, ActivityIndicator } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getSeekerPayments, recordPayment, createServicePaymentOrder } from '../../../../src/services/service-hub-payments';
+import { getSeekerPayments, recordPayment, createServicePaymentOrder, downloadServicePaymentReceiptPdf } from '../../../../src/services/service-hub-payments';
 import { openRazorpayCheckout } from '../../../../src/utils/razorpayCheckout';
+import { downloadAuthenticatedPdf, getActivePdfLanguage } from '../../../../src/utils/downloadPdf';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleDateTime, translateIfKnown, translateServiceOption } from '../../../../src/i18n';
@@ -16,6 +17,21 @@ export default function SeekerPaymentsScreen() {
     const [selectedPayment, setSelectedPayment] = useState(null);
     const [paymentMode, setPaymentMode] = useState('IN_APP');
     const [offlineRef, setOfflineRef] = useState('');
+    const [downloadingId, setDownloadingId] = useState(null);
+
+    const handleDownloadReceipt = async (paymentId) => {
+        try {
+            setDownloadingId(paymentId);
+            const lang = getActivePdfLanguage();
+            await downloadAuthenticatedPdf({
+                requestFn: () => downloadServicePaymentReceiptPdf(paymentId, lang),
+                fallbackFilename: `service-receipt-${String(paymentId).slice(0, 8)}.pdf`,
+                fallbackError: t('Failed to download receipt PDF.'),
+            });
+        } finally {
+            setDownloadingId(null);
+        }
+    };
     const { data: payments = [], isLoading, refetch } = useQuery({
         queryKey: ['seeker-payments'],
         queryFn: async () => {
@@ -36,10 +52,10 @@ export default function SeekerPaymentsScreen() {
                         keyId: order.keyId,
                         orderId: order.orderId,
                         amountPaise: order.amountPaise,
-                        name: 'OneSociety • Service Hub',
+                        name: t('OneSociety • Service Hub'),
                         description: selectedPayment.cycleMonth
-                            ? `Service Payment (${selectedPayment.cycleMonth})`
-                            : 'Service Provider Payment',
+                            ? t('Service Payment ({{month}})', { month: selectedPayment.cycleMonth })
+                            : t('Service Provider Payment'),
                         prefill: {
                             name: user?.fullName || user?.username || 'Resident',
                             email: user?.email || '',
@@ -139,6 +155,18 @@ export default function SeekerPaymentsScreen() {
               {isConfirmed && p.paidAt && (<Text variant="labelSmall" style={{ color: '#2E7D32' }}>
                   {t('✓ Paid & confirmed on {{date}}', { date: formatLocaleDate(p.paidAt) })}
                 </Text>)}
+
+              {(isConfirmed || isWaitingConfirm) && (<Button
+                  mode="outlined"
+                  icon="file-pdf-box"
+                  loading={downloadingId === p._id}
+                  disabled={downloadingId === p._id}
+                  style={{ marginTop: 4, borderColor: '#15803D' }}
+                  textColor="#15803D"
+                  onPress={() => handleDownloadReceipt(p._id)}
+                >
+                  {t('Download Payment Receipt (PDF)')}
+                </Button>)}
 
               {(isPending || isOverdue) && (<Button mode="contained" buttonColor={isOverdue ? '#D32F2F' : '#1565C0'} style={{ marginTop: 6 }} onPress={() => {
                         setSelectedPayment(p);

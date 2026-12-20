@@ -15,6 +15,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { listSuppliers, deleteSupplier } from '../../../src/services/suppliers';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
 
 const AVATAR_TONES = [
     { bg: '#DBEAFE', text: '#1D4ED8' },
@@ -220,9 +221,9 @@ export default function SuppliersListScreen() {
                                                 </Text>
                                             </View>
                                             <View style={styles.rowTitleWrap}>
-                                                <Text style={styles.businessName} numberOfLines={1}>
+                                                <TranslatedText style={styles.businessName} numberOfLines={1}>
                                                     {supplier.businessName}
-                                                </Text>
+                                                </TranslatedText>
                                                 <View style={styles.activeTagRow}>
                                                     <View style={styles.activeDot} />
                                                     <Text style={styles.activeSubText}>{t('Active Partner')}</Text>

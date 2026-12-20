@@ -11,8 +11,11 @@ import { openRazorpayCheckout } from '../../../../src/utils/razorpayCheckout';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
+import SpeakButton from '../../../../src/components/SpeakButton';
+import { speakText } from '../../../../src/utils/voice';
+import { downloadAuthenticatedPdf, getActivePdfLanguage } from '../../../../src/utils/downloadPdf';
 export default function PayMaintenanceScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const router = useRouter();
     const [dues, setDues] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -45,8 +48,8 @@ export default function PayMaintenanceScreen() {
                     orderId: order.orderId,
                     amountPaise: order.amountPaise || due.amountPaise,
                     currency: order.currency || 'INR',
-                    name: 'OneSociety • Green Valley Apartments',
-                    description: `Maintenance Due (${due.billingMonth}) - Flat ${due.flatCode}`,
+                    name: t('OneSociety • Green Valley Apartments'),
+                    description: t('Maintenance Due ({{month}}) - Flat {{flat}}', { month: due.billingMonth, flat: due.flatCode }),
                 });
                 paymentPayload = {
                     ...rzpRes,
@@ -62,6 +65,7 @@ export default function PayMaintenanceScreen() {
             }
             const res = await verifyMaintenanceRazorpayPayment(due._id, paymentPayload);
             const receipt = res.data.receiptNumber;
+            speakText(`${t('Official Payment Receipt')}. ₹${formatLocaleNumber((paymentPayload.amountPaise || due.amountPaise) / 100)} ${t('PAID')}. ${t('Receipt Number:')} ${receipt}`, i18n.language);
             setReceiptDue({
                 ...due,
                 status: 'PAID',
@@ -72,7 +76,14 @@ export default function PayMaintenanceScreen() {
                 razorpayPaymentId: paymentPayload.razorpayPaymentId,
             });
             if (Platform.OS !== 'web') {
-                Alert.alert(t('Payment Successful! 🎉'), `Maintenance fee of ₹${due.amountPaise / 100} for ${due.billingMonth} paid via Razorpay!\n\nReceipt #${receipt}`);
+                Alert.alert(
+                    t('Payment Successful! 🎉'),
+                    t('Maintenance fee of ₹{{amount}} for {{month}} paid via Razorpay!\n\nReceipt #{{receipt}}', {
+                        amount: due.amountPaise / 100,
+                        month: due.billingMonth,
+                        receipt,
+                    })
+                );
             }
             loadDues();
         }
@@ -90,42 +101,29 @@ export default function PayMaintenanceScreen() {
     };
 
     const handleDownloadReceipt = async (due) => {
-        try {
-            if (Platform.OS === 'web') {
-                const res = await downloadDueReceiptPdf(due._id);
-                const blob = res.data instanceof Blob
-                    ? res.data
-                    : new Blob([res.data], { type: 'application/pdf' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `receipt-${due.flatCode}-${due.billingMonth}.pdf`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 1500);
-                return;
-            }
+        const lang = getActivePdfLanguage();
+        const res = await downloadAuthenticatedPdf({
+            requestFn: () => downloadDueReceiptPdf(due._id, lang),
+            fallbackFilename: `receipt-${due.flatCode}-${due.billingMonth}.pdf`,
+            fallbackError: t('Failed to download receipt PDF.'),
+        });
+        if (res.ok && Platform.OS !== 'web') {
             setReceiptDue(due);
-        }
-        catch (err) {
-            let errMsg = err.response?.data?.error || err.message || t('Failed to download receipt PDF.');
-            if (Platform.OS === 'web' && err.response?.data instanceof Blob) {
-                try {
-                    const parsed = JSON.parse(await err.response.data.text());
-                    if (parsed?.error) errMsg = parsed.error;
-                } catch {
-                }
-            }
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                window.alert(errMsg);
-            } else {
-                Alert.alert(t('Download Error'), errMsg);
-            }
         }
     };
     return (<ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{t('Flat Maintenance Dues')}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 4 }}>
+        <Text style={[styles.title, { flex: 1 }]}>{t('Flat Maintenance Dues')}</Text>
+        <SpeakButton
+          text={
+            dues.some((d) => d.status !== 'PAID')
+              ? `${t('Flat Maintenance Dues')}. ${dues.filter((d) => d.status !== 'PAID').length} ${t('pending bill')}. ${t('Total Due:')} ₹${formatLocaleNumber(dues.filter((d) => d.status !== 'PAID').reduce((s, d) => s + Number(d.amountPaise || 0) / 100, 0))}.`
+              : `${t('Flat Maintenance Dues')}. ${t('Paid')}.`
+          }
+          label={t('Listen')}
+          compact
+        />
+      </View>
       <Text style={styles.subtitle}>
         {t('Pay monthly maintenance dues (₹2,500) online. Digital receipts are stored permanently.')}
       </Text>
@@ -200,6 +198,13 @@ export default function PayMaintenanceScreen() {
                   <MaterialCommunityIcons name="check-decagram" size={28} color="#16A34A"/>
                   <Text style={styles.receiptBannerText}>₹{formatLocaleNumber(receiptDue.amountPaise / 100)} {t('PAID')}</Text>
                 </View>
+                <View style={{ alignItems: 'center', marginBottom: 10 }}>
+                  <SpeakButton
+                    text={`${t('Official Payment Receipt')}. ₹${formatLocaleNumber(receiptDue.amountPaise / 100)} ${t('PAID')}. ${t('Flat')} ${receiptDue.flatCode}. ${t('Receipt Number:')} ${receiptDue.receiptNumber || ''}`}
+                    label={t('Listen')}
+                    compact
+                  />
+                </View>
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>{t('Society')}</Text>
                   <Text style={styles.receiptVal}>{t('Green Valley Apartments')}</Text>
@@ -214,7 +219,11 @@ export default function PayMaintenanceScreen() {
                 </View>
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>{t('Billing Month')}</Text>
-                  <Text style={styles.receiptVal}>{receiptDue.billingMonth}</Text>
+                  <Text style={styles.receiptVal}>
+                    {/^\d{4}-\d{2}$/.test(String(receiptDue.billingMonth || ''))
+                      ? formatLocaleDate(`${receiptDue.billingMonth}-01`, { month: 'long', year: 'numeric' }, i18n.language)
+                      : receiptDue.billingMonth}
+                  </Text>
                 </View>
                 <View style={styles.receiptRow}>
                   <Text style={styles.receiptLabel}>{t('Paid At:')}</Text>
@@ -255,14 +264,14 @@ const styles = StyleSheet.create({
     },
     cardDue: { borderColor: '#FDE68A' },
     cardPaid: { borderColor: '#BBF7D0' },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     monthTitle: { fontSize: 18, fontWeight: '800', color: '#1E293B' },
     flatCode: { fontSize: 13, color: '#64748B', marginTop: 2 },
     statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
     badgeDue: { backgroundColor: '#FEF3C7' },
     badgePaid: { backgroundColor: '#DCFCE7' },
     statusText: { fontSize: 12, fontWeight: '800' },
-    amountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
+    amountRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 14 },
     amountLabel: { fontSize: 14, color: '#475569' },
     amountVal: { fontSize: 24, fontWeight: '900', color: '#0F172A' },
     receiptBox: {
@@ -273,7 +282,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    receiptRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
+    receiptRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6, marginBottom: 4 },
     receiptLabel: { fontSize: 12, color: '#64748B' },
     receiptVal: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
     downloadReceiptBtn: {

@@ -5,6 +5,7 @@ import { getCurrentlyInside, markManualVisitorExit, confirmVisitorExit } from '.
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleNumber, formatLocaleTime } from '../../../src/i18n/index';
+import TranslatedText from '../../../src/components/TranslatedText';
 export default function CurrentlyInsideScreen() {
     const { t, i18n } = useTranslation();
     const translateKnown = (val) => (val && i18n.exists(val) ? t(val) : val);
@@ -119,9 +120,9 @@ export default function CurrentlyInsideScreen() {
                       <MaterialCommunityIcons name="account-check" size={22} color="#0F766E"/>
                     </View>
                     <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Text style={styles.cardName}>{v.visitorName}</Text>
+                      <TranslatedText style={styles.cardName}>{v.visitorName}</TranslatedText>
                       <Text style={styles.cardSubtitle}>
-                        {v.purpose} • {v.requestCode}
+                        <TranslatedText style={styles.cardSubtitle}>{v.purpose}</TranslatedText> • {v.requestCode}
                       </Text>
                     </View>
                     <View style={styles.flatPill}>
@@ -154,7 +155,7 @@ export default function CurrentlyInsideScreen() {
                       <MaterialCommunityIcons name={m.visitorType === 'DELIVERY' ? 'moped' : 'account'} size={22} color="#1E3A8A"/>
                     </View>
                     <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Text style={styles.cardName}>{m.visitorName}</Text>
+                      <TranslatedText style={styles.cardName}>{m.visitorName}</TranslatedText>
                       <Text style={styles.cardSubtitle}>
                         {m.visitorType === 'DELIVERY' ? t('Delivery ({{company}})', { company: translateKnown(m.deliveryCompany) || t('Courier') }) : translateKnown(m.purpose)}
                       </Text>
@@ -189,7 +190,7 @@ export default function CurrentlyInsideScreen() {
                       <MaterialCommunityIcons name="qrcode" size={22} color="#1E40AF"/>
                     </View>
                     <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Text style={styles.cardName}>{p.visitorName || p.ownerName}</Text>
+                      <TranslatedText style={styles.cardName}>{p.visitorName || p.ownerName}</TranslatedText>
                       <Text style={[styles.cardSubtitle, { color: '#1E40AF' }]}>
                         {(p.passType && i18n.exists(p.passType) ? t(p.passType) : p.passType.replace('_', ' '))} • {t('Code')}: {p.passCode}
                       </Text>

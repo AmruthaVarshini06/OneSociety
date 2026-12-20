@@ -170,7 +170,7 @@ export default function CreateItemRequestScreen() {
                         setCategory(req.cat);
                     }}
                   >
-                    <Text style={styles.pillText}>{req.name}</Text>
+                    <Text style={styles.pillText}>{t(req.name)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>

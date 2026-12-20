@@ -5,6 +5,7 @@ import { getEventsDashboard } from '../../../src/services/society-help';
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleNumber } from '../../../src/i18n/index';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { getSecurityEventType, isSecurityEvent, isSecurityRelevantEvent } from '../../../src/utils/security-events';
 export default function GuardEventsScreen() {
     const { t, i18n } = useTranslation();
@@ -64,7 +65,7 @@ export default function GuardEventsScreen() {
               </Text>
             </View>
 
-            <Text style={styles.eventTitle}>{translateKnown(ev.title)}</Text>
+            <TranslatedText style={styles.eventTitle}>{translateKnown(ev.title)}</TranslatedText>
             <View style={[styles.relevanceBadge, isSecurityEvent(ev.eventType) && styles.securityBadge]}>
               <Text style={[styles.relevanceBadgeText, isSecurityEvent(ev.eventType) && styles.securityBadgeText]}>
                 {isSecurityEvent(ev.eventType) ? t('Security Duty') : t('Gate & Visitor Event')}
@@ -103,7 +104,7 @@ export default function GuardEventsScreen() {
 
             {ev.presidentNotes ? (<View style={styles.presNote}>
                 <Text style={styles.presNoteTitle}>{t('President Instruction:')}</Text>
-                <Text style={styles.presNoteText}>{ev.presidentNotes}</Text>
+                <TranslatedText style={styles.presNoteText}>{ev.presidentNotes}</TranslatedText>
               </View>) : null}
           </View>))) : (<View style={styles.emptyCard}>
           <Text style={styles.emptyText}>{t('No events scheduled for today')}</Text>
@@ -128,7 +129,7 @@ export default function GuardEventsScreen() {
               {formatLocaleDate(ev.startDate, { month: 'short', day: 'numeric' }, i18n.language)}
             </Text>
           </View>
-          <Text style={styles.upcomingTitle}>{translateKnown(ev.title)}</Text>
+          <TranslatedText style={styles.upcomingTitle}>{translateKnown(ev.title)}</TranslatedText>
           <View style={[styles.relevanceBadge, isSecurityEvent(ev.eventType) && styles.securityBadge]}>
             <Text style={[styles.relevanceBadgeText, isSecurityEvent(ev.eventType) && styles.securityBadgeText]}>
               {isSecurityEvent(ev.eventType) ? t('Security Duty') : t('Gate & Visitor Event')}

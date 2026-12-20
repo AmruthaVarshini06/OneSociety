@@ -11,6 +11,7 @@ import { resolveNotificationRoute } from '../../src/services/pushNotifications';
 import { useAuthStore } from '../../src/store/auth';
 import TranslatedText from '../../src/components/TranslatedText';
 import { ModuleHeader } from '../../src/components/ModuleHeader';
+import SpeakButton from '../../src/components/SpeakButton';
 
 const CATEGORY_FILTERS = [
     { key: 'ALL', label: 'All Topics' },
@@ -216,6 +217,15 @@ export default function NotificationsScreen() {
             </View>
 
             <View style={styles.controlsCard}>
+              {notifications.length > 0 ? (
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+                  <SpeakButton
+                    text={`${notifications[0].title || ''}. ${notifications[0].body || ''}`}
+                    label={t('Read Latest Alert')}
+                    compact
+                  />
+                </View>
+              ) : null}
               <View style={styles.tabsRow}>
                 <TouchableOpacity
                   style={[styles.tabPill, !filterUnreadOnly && styles.tabPillActive]}
@@ -385,7 +395,7 @@ const styles = StyleSheet.create({
         shadowRadius: 10,
         elevation: 3,
     },
-    heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+    heroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
     heroTitle: { color: '#FFFFFF', fontWeight: '800' },
     heroSub: { color: '#DBEAFE', fontSize: 13, marginTop: 4 },
     markAllBtn: {
@@ -406,15 +416,18 @@ const styles = StyleSheet.create({
         borderColor: '#E2E8F0',
         gap: 10,
     },
-    tabsRow: { flexDirection: 'row', gap: 6, backgroundColor: '#F1F5F9', padding: 4, borderRadius: 12 },
+    tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, backgroundColor: '#F1F5F9', padding: 4, borderRadius: 12 },
     tabPill: {
         flex: 1,
+        minWidth: 110,
         paddingVertical: 9,
+        paddingHorizontal: 8,
         borderRadius: 9,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     tabPillActive: { backgroundColor: '#1E40AF' },
-    tabText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    tabText: { fontSize: 13, fontWeight: '700', color: '#475569', textAlign: 'center' },
     tabTextActive: { color: '#FFFFFF' },
     catRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
     catPill: {
@@ -455,15 +468,15 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     notifContent: { flex: 1, gap: 4 },
-    titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-    title: { fontWeight: '700', color: '#1E293B', flex: 1 },
+    titleRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+    title: { fontWeight: '700', color: '#1E293B', flex: 1, minWidth: 140 },
     unreadTitle: { fontWeight: '800', color: '#0F172A' },
     timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1D4ED8' },
     timeText: { fontSize: 11, color: '#64748B', fontWeight: '600' },
     bodyText: { color: '#475569', fontSize: 13, lineHeight: 19 },
     unreadBody: { color: '#1E293B' },
-    footerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
+    footerRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 },
     ctaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     tapNotice: { fontSize: 12, fontWeight: '700' },
     inlineReadBtn: {
