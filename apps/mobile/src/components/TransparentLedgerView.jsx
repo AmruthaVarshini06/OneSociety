@@ -36,6 +36,7 @@ export default function TransparentLedgerView({
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [loadError, setLoadError] = useState('');
     const [filterType, setFilterType] = useState('ALL');
     const [proofModalPhoto, setProofModalPhoto] = useState(null);
     const [queryModalEntry, setQueryModalEntry] = useState(null);
@@ -51,9 +52,11 @@ export default function TransparentLedgerView({
 
     const loadData = useCallback(async () => {
         try {
+            setLoadError('');
             const res = await getMaintenanceAccounts();
             setData(res.data);
-        } catch {
+        } catch (err) {
+            setLoadError(err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Failed to load maintenance accounts');
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -411,6 +414,25 @@ export default function TransparentLedgerView({
                   );
               })()}
             </View>
+          </View>
+        ) : null}
+
+        {loadError ? (
+          <View style={styles.anomalyBanner}>
+            <MaterialCommunityIcons name="alert-circle-outline" size={20} color="#B91C1C"/>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.anomalyBannerTitle}>{t('Could not load data')}</Text>
+              <Text style={styles.anomalyBannerSub}>{loadError}</Text>
+            </View>
+            <TouchableOpacity
+              style={{ backgroundColor: '#1E3A8A', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
+              onPress={() => {
+                setLoading(true);
+                loadData();
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{t('Retry')}</Text>
+            </TouchableOpacity>
           </View>
         ) : null}
 

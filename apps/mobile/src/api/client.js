@@ -3,8 +3,8 @@ import { Platform } from 'react-native';
 import { useAuthStore } from '../store/auth';
 import { translateServerMessage } from '../i18n';
 const BASE_URL = Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname === 'localhost'
-    ? 'http://localhost:4000'
-    : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000');
+    ? 'http://localhost:3000'
+    : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000');
 const apiClient = axios.create({
     baseURL: BASE_URL,
     timeout: 15000,
