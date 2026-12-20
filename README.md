@@ -135,43 +135,162 @@ flowchart TD
 
 ---
 
-## ⚡ Quick Start
+## ⚡ Quick Start (One-Command Docker Setup)
 
-### 1. Prerequisites
-- **Node.js** >= 20.x
-- **npm** >= 10.x
-- **Expo Go** app on your phone
+Start **both** the Node.js/Express backend (`backend`) and the Expo / Metro frontend (`mobile`) with a single command:
 
-### 2. Setup & Installation
+```bash
+docker compose up --build
+```
+
+---
+
+### 1. Prerequisites & Docker Desktop Requirements
+- **Docker Desktop** (Docker Engine & Docker Compose v2+):
+  - **Windows:** Docker Desktop with **WSL 2 backend** enabled (`4 GB+` RAM recommended). Ensure Docker Desktop is running before running Compose commands.
+  - **macOS / Linux:** Docker Desktop (macOS) or Docker Engine + Compose plugin (Linux).
+- **Supabase Cloud Project** (PostgreSQL database + schema from [supabase_schema.sql](supabase_schema.sql))
+- **Expo Go** on Android/iOS (optional, for testing on a physical phone)
+- **Node.js >= 20.x & npm >= 10.x** (optional — only needed if running backend Jest tests or Expo commands directly on your host)
+
+---
+
+### 2. Clone & Configure Environment Variables
 
 ```bash
 git clone https://github.com/AmruthaVarshini06/OneSociety.git
 cd OneSociety
-
-# Install dependencies
-npm install
-cd apps/server && npm install
-cd ../mobile && npm install
+cp .env.example .env
 ```
 
-### 3. Run Application
+Edit `.env` (never commit `.env` — it is listed in `.gitignore` and excluded from Docker images via `.dockerignore`):
+
+- **Required (Backend — Supabase Cloud & Auth):**
+  - `SUPABASE_URL`, `SUPABASE_KEY`, `DATABASE_URL` (connects directly to your **existing Supabase cloud PostgreSQL** database; no extra local PostgreSQL container is created)
+  - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`
+- **Public Frontend Variables (Mobile / Expo Web):**
+  - `EXPO_PUBLIC_API_URL` (defaults to `http://localhost:3000` for web; set to `http://<YOUR_LAN_IP>:3000` for Android Expo Go on Wi-Fi)
+  - `EXPO_PUBLIC_SOCKET_URL` (same host/port as `EXPO_PUBLIC_API_URL`)
+  - `REACT_NATIVE_PACKAGER_HOSTNAME` (optional — automatically derived from `EXPO_PUBLIC_API_URL` if it contains your LAN IP)
+  - `EXPO_HOST_MODE` (`lan` by default; set to `tunnel` if LAN access is blocked)
+  - *(You may optionally configure these in `apps/mobile/.env` instead — see [apps/mobile/.env.example](apps/mobile/.env.example). Private server secrets are passed only to `backend`, never to `mobile`.)*
+- **Optional Integrations (Backend):**
+  - `SARVAM_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`, `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET`, `CLOUDINARY_*`, `FIREBASE_*` / `FCM_ENABLED`, `WHATSAPP_ENABLED`, `SMS_ENABLED`
+
+> **New Supabase Project?** Run [supabase_schema.sql](supabase_schema.sql) in the Supabase SQL Editor before starting the containers.
+
+---
+
+### 3. Start Both Services (One Command)
 
 ```bash
-# Start backend server
-cd apps/server
-npm run dev
-
-# Start mobile client (in another terminal)
-cd apps/mobile
-npx expo start
+docker compose up --build
 ```
+
+Wait until `onesociety-server` reports `healthy` and `onesociety-mobile` displays the Metro QR code and URLs. To run in the background instead:
+
+```bash
+docker compose up -d --build
+docker compose logs -f
+```
+
+---
+
+### 4. Access Backend & Expo Development Server
+
+- **Backend API & Socket.IO:** `http://localhost:3000`
+  - **Health Check:** `GET http://localhost:3000/health` (returns `{"status":"ok",...}`)
+  - **Static Proof Images:** `http://localhost:3000/proofs/...`
+  - **Persistent Docker Volumes:** `onesociety_proofs` (local `/proofs` uploads + seeded images) and `onesociety_statements` (generated PDF statements).
+- **Expo Web App & Metro Bundler:** `http://localhost:8081`
+  - Open `http://localhost:8081` in your browser to run the Expo Web client (requests automatically target `http://localhost:3000` when opened on `localhost`).
+  - Metro status endpoint: `http://localhost:8081/status`
+
+---
+
+### 5. Connect Android Expo Go on a Physical Phone
+
+1. Find your computer's Wi-Fi IPv4 address (`ipconfig` on Windows, e.g. `192.168.1.50`).
+2. Set `EXPO_PUBLIC_API_URL=http://<YOUR_LAN_IP>:3000` and `EXPO_PUBLIC_SOCKET_URL=http://<YOUR_LAN_IP>:3000` in `.env` (or `apps/mobile/.env`).
+3. Start (or recreate) the containers with `docker compose up --build`.
+4. View the Expo QR code and Metro URL (`exp://<YOUR_LAN_IP>:8081`) in `docker compose logs mobile`.
+5. Ensure your Android phone is on the **same Wi-Fi network** and scan the QR code with **Expo Go**.
+6. On Windows, allow inbound TCP traffic on ports `8081` and `3000` in Windows Defender Firewall (Private profile) if the phone cannot reach your PC over Wi-Fi. If your Wi-Fi network blocks device-to-device connections, set `EXPO_HOST_MODE=tunnel` in `.env` and restart.
+
+---
+
+### 6. Testing Commands
+
+- **Backend Automated Test Suite (Jest — run on host or CI):**
+  ```bash
+  npm test
+  ```
+- **Frontend (`apps/mobile`) Verification:**
+  `apps/mobile` does not currently include an automated unit test script (`apps/mobile/package.json`). Verify live endpoints and Metro bundling directly:
+  ```bash
+  curl http://localhost:3000/health
+  curl http://localhost:8081/status
+  ```
+- **Verify Container Status & Logs:**
+  ```bash
+  docker compose ps
+  docker compose logs -f backend
+  docker compose logs -f mobile
+  ```
+
+---
+
+### 7. Stop & Rebuild Containers
+
+- **Stop running containers (keeps named volumes):**
+  ```bash
+  docker compose down
+  ```
+- **Stop and remove volumes (clears local `/proofs` uploads & generated statements):**
+  ```bash
+  docker compose down -v
+  ```
+- **Rebuild images and restart after code or dependency changes:**
+  ```bash
+  docker compose up --build
+  # Or force recreation of all containers:
+  docker compose up -d --build --force-recreate
+  ```
+
+---
+
+### 8. Troubleshooting
+
+- **Port `8081` or `3000` already in use (`bind: Only one usage of each socket address`):** Stop any local host `npm run server` or `npm run mobile` (`expo start`) terminal processes before running `docker compose up --build`.
+- **`docker` not recognized in Windows PowerShell:** Open a fresh terminal after installing Docker Desktop, or reload your session `PATH` (`$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")`).
+- **Expo Go shows a `172.x.x.x` Docker internal IP in the QR code:** Set `EXPO_PUBLIC_API_URL=http://<YOUR_LAN_IP>:3000` or `REACT_NATIVE_PACKAGER_HOSTNAME=<YOUR_LAN_IP>` in `.env` (or `apps/mobile/.env`) and recreate the `mobile` container (`docker compose up -d --force-recreate mobile`).
+- **Expo Go cannot connect on Wi-Fi:** Confirm Windows Firewall allows TCP ports `8081` and `3000`, confirm phone & PC are on the same Wi-Fi without AP isolation, or switch `EXPO_HOST_MODE=tunnel`.
+- **Backend fails to connect to Supabase:** Verify `SUPABASE_URL`, `SUPABASE_KEY`, and `DATABASE_URL` in `.env` or `apps/server/.env`, and check `docker compose logs backend`.
+- **CORS blocks web requests in production:** `docker-compose.yml` defaults `NODE_ENV=development` so CORS allows `http://localhost:8081` during development (`apps/server/src/app.js` sets `origin: false` when `NODE_ENV=production`).
+
+<details>
+<summary>Alternative: Run Without Docker (Host Node.js)</summary>
+
+```bash
+npm install
+# Terminal 1: backend
+npm run server
+# Terminal 2: Expo frontend
+npm run mobile
+```
+
+</details>
+
+---
 
 ### Society Selection Demo Data
 
-The app loads states, cities, and apartments from `societies`. Apply the safe, repeatable demo seed to add or update the six sample societies:
+The app loads states, cities, and apartments from `societies`. Run the idempotent demo seed inside the running container (or locally):
 
 ```bash
-npm run seed:societies --workspace=apps/server
+docker compose exec backend npm run seed:societies
+# Or locally without Docker:
+# npm run seed:societies --workspace=apps/server
 ```
 
 The seed adds the `state` column when needed, preserves existing society IDs, and does not remove existing records. Login requests must include the selected `societyId`; demo accounts are shown only when their user rows belong to that society.
