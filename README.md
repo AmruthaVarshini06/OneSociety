@@ -1,12 +1,13 @@
 # OneSociety: One App for Every Apartment Need
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 [![React Native](https://img.shields.io/badge/React_Native-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactnative.dev/)
-[![Expo](https://img.shields.io/badge/Expo_SDK_52-000020?style=for-the-badge&logo=expo&logoColor=white)](https://expo.dev/)
+[![Expo](https://img.shields.io/badge/Expo_SDK_58-000020?style=for-the-badge&logo=expo&logoColor=white)](https://expo.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-43853D?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
 [![Socket.io](https://img.shields.io/badge/Socket.io-010101?style=for-the-badge&logo=socket.io&logoColor=white)](https://socket.io/)
+[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 
 > **OneSociety** brings every apartment need into one place, with separate role-tailored logins for residents, the president, security guards, suppliers, service providers, and delivery partners.
 
@@ -71,7 +72,7 @@ OneSociety is a unified mobile application that consolidates every apartment nee
 
 ---
 
-The app is built with **React Native**, **TypeScript**, **Node.js**, **Express.js**, **Supabase PostgreSQL**, and **Socket.IO** for live updates, and uses AI for price checks and complaint prioritisation.
+The app is built with **React Native (Expo SDK 58)**, **Node.js**, **Express.js**, **Supabase PostgreSQL**, and **Socket.IO** for live updates, with **Razorpay** sandbox payments, **PDFKit** multilingual receipts/statements, **i18next + Sarvam AI** (English, Telugu, Hindi) with text-to-speech voice output, and AI-assisted complaint clustering and maintenance anomaly detection.
 
 OneSociety lowers household costs, reduces waste through sharing, gives local suppliers and service providers steady customers, and builds a safer, more transparent community.
 
@@ -86,20 +87,54 @@ OneSociety lowers household costs, reduces waste through sharing, gives local su
 • **ServiceHub & Grievance System**: Service discovery, booking requests with daily time slots and schedule conflict prevention, provider acceptance/negotiation, active agreement gate passes, and a dedicated provider issue reporting workflow.  
 • **Smart Complaints Desk**: Complaint lodging with photo proof, category categorization (including staff grievances), status progression, and vendor assignment.  
 • **Gatekeeper Guard Console**: "Nobody at Home" resident presence warnings, manual visitor notary, and live in-society headcount tracking.  
-• **Transparent Society Ledger**: Integer-paise double-entry accounting ledger with mandatory receipt image attachment for expense transparency.  
+• **Transparent Society Ledger & Anomaly Flags**: Integer-paise double-entry accounting ledger with mandatory receipt image attachment, Razorpay sandbox/mock maintenance payments, automated monthly PDF statements, and anomaly flagging for expenses exceeding 30% above the 6-month category average.  
+• **Multilingual & Accessible Experience**: Full runtime support for **English, Telugu (`te-IN`), and Hindi (`hi-IN`)** across UI screens, dynamic content translation (Sarvam AI + built-in fallback), localized PDF receipts/statements, text-to-speech voice output, mobile-friendly responsive layout, and a replayable onboarding guide.  
 
-### Limitations & Next Steps:
-• **Push notifications**: Deep-linking and push delivery are tested through Expo on real devices, not through production iOS and Android push credentials.  
-• **QR scanning**: The guard console scans QR passes using the device camera (Expo Camera) on mobile. On desktop, it falls back to manual token entry so the flow can still be tested. *Next step:* None needed for the target use case, since guards use phones or tablets.  
-• **Background scheduling**: Auto-closing of expired tenders and the 24-hour return windows run on server-side Node.js timers, which is enough for a single-instance deployment. *Next step:* Move to a distributed job queue so deadlines survive restarts and scale across servers.  
-• **Localization**: UI language switches at runtime across English, Hindi, and Telugu, but user-written content such as complaints, listings, and reviews is shown as typed. *Next step:* Machine translation of user content.  
+---
+
+## 💳 Razorpay Payment Gateway & Rate Limiting
+
+### Razorpay Payment Gateway (`razorpay.adapter.js`)
+- **Unified Payment Integration:** Used across Group Buying orders, Share & Rent escrow/deposits, Society Maintenance dues, and ServiceHub payments in integer paise (`INR`).
+- **Test Mode & Built-in Mock Fallback:**
+  - When `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set in `.env`, the backend creates real Razorpay Test Mode orders (`rz.orders.create`) and verifies payment signatures using **HMAC-SHA256** (`crypto.timingSafeEqual`).
+  - When keys are left blank in `development`, it automatically uses the built-in Razorpay mock adapter (`mock_order_*` orders and `MOCK_SIG_*` signatures) so demos and tests work without external credentials. In `production`, both keys are required.
+- **Safeguards:** Protected with idempotency tracking (`IDEMPOTENCY_KEY_TTL_SECONDS`) and per-user payment rate limiting.
+
+### API Rate Limiting (`express-rate-limit`)
+Configured in [apps/server/src/middleware/rateLimiter.js](apps/server/src/middleware/rateLimiter.js) using 1-minute sliding windows, `draft-7` standard headers, and structured `429 Too Many Requests` responses (`retryAfterSeconds`):
+- **Per-IP Limiters:** `login` (5/min), `registration` (5/min), `token-refresh` (20/min), `public-directory` (60/min).
+- **Per-User Limiters:** `password-reset` (3/min), `payment-creation` (5/min), `emergency-alert` (5/min), `complaint-submission` (10/min), `visitor-entry` (20/min), `media-upload` (20/min), `qr-service` (30/min), `write-operations` (40/min), `translation` (60/min).
 
 ---
 
 ## 🛠️ Tech Stack & Dependencies
 
-- **Tech Stack**: React-Native, TypeScript, Node.js, Express.js, Supabase PostgreSQL
-- **Dependencies**: Supabase (PostgreSQL), Cloudinary (Image CDN), Socket.IO (WebSockets), Expo Services
+- **Frontend:** React Native, Expo SDK 58, Expo Router, React Native Paper, Zustand, TanStack React Query, `i18next`
+- **Backend:** Node.js, Express.js, Socket.IO, Argon2, JWT, PDFKit, Multer, Zod
+- **Database & Storage:** Supabase (Cloud PostgreSQL), Cloudinary (optional image CDN; local `/proofs` volume fallback)
+- **Integrations:** Razorpay (test mode / mock adapter), Sarvam AI (translation), Firebase Admin (optional FCM), Docker & Docker Compose
+
+---
+
+## 📁 Project Structure
+
+```text
+OneSociety/
+├── apps/
+│   ├── mobile/                 # Expo React Native + Web client (port 8081)
+│   │   ├── app/                # Expo Router screens (resident, president, guard, supplier, provider)
+│   │   ├── src/                # API client, Socket.IO, i18n locales (en/hi/te), stores
+│   │   └── Dockerfile          # Expo / Metro development container
+│   └── server/                 # Node.js / Express REST & Socket.IO server (port 3000)
+│       ├── src/                # Modules (group-buying, share-rent, service-hub, complaints, society-help, salary)
+│       ├── scripts/            # Seed scripts (seed-supabase.js, seed-demo-societies.js)
+│       └── tests/              # Jest automated test suites
+├── Dockerfile                  # Backend multi-stage container
+├── docker-compose.yml          # One-command backend + mobile orchestration
+├── .env.example                # Environment variable template
+└── supabase_schema.sql         # Supabase PostgreSQL schema
+```
 
 ---
 
@@ -115,7 +150,7 @@ flowchart TD
         ProvUI["Provider Workspace"]
     end
 
-    subgraph API["Backend API (Node.js / Express / TypeScript)"]
+    subgraph API["Backend API (Node.js / Express)"]
         AuthMid["Auth & RBAC Middleware"]
         Mod1["1. Group Buying Engine"]
         Mod2["2. Share & Rent Escrow"]
@@ -220,11 +255,6 @@ npm run mobile
 # npm run web --workspace=apps/mobile
 ```
 
-```bash
-docker compose up -d --build
-docker compose logs -f
-```
-
 ---
 
 ### 4. Access Backend & Expo Development Server
@@ -321,10 +351,10 @@ The inspected Supabase database had no row-level security policies. Protected da
 
 | Role | Username | Password |
 | :--- | :--- | :--- |
-| **Resident** | `suresh.kumar` | `password123` |
-| **President** | `ramesh.naidu` | `password123` |
-| **Security Guard** | `guard.gate1` | `password123` |
-| **Supplier** | `organic.farms` | `password123` |
-| **Service Provider** | `sunita.maid` | `password123` |
+| **Resident** | `A-102` | `Demo@1234` |
+| **President** | `President` | `Demo@1234` |
+| **Security Guard** | `guard.gate1` | `Guard@1234` |
+| **Supplier** | `supplier.fresh` | `Supplier@1234` |
+| **Service Provider** | `kajal` | `123456` |
 
 
