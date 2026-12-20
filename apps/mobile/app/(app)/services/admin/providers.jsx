@@ -6,6 +6,7 @@ import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAllAdminProviders, removeAdminProvider } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../../src/components/TranslatedText';
 
 const CATEGORY_META = {
     MAID: { label: 'Maid', badge: 'MAID', icon: 'broom', color: '#D97706', bg: '#FFFBEB' },
@@ -285,7 +286,7 @@ export default function AdminAllProvidersScreen({ defaultTitle } = {}) {
                                                 />
                                             </View>
                                             <View style={styles.nameCol}>
-                                                <Text style={styles.providerName}>{p.name}</Text>
+                                                <TranslatedText style={styles.providerName}>{p.name}</TranslatedText>
                                                 <Text style={[styles.providerType, { color: accent }]}>
                                                     {t(meta.label)}
                                                     {p.username ? ` • @${p.username}` : ''}
@@ -370,7 +371,7 @@ export default function AdminAllProvidersScreen({ defaultTitle } = {}) {
                             return (
                                 <View style={styles.modalSummaryBox}>
                                     <View style={styles.modalSummaryRow}>
-                                        <Text style={styles.modalProviderName}>{confirmTarget.name}</Text>
+                                        <TranslatedText style={styles.modalProviderName}>{confirmTarget.name}</TranslatedText>
                                         <View style={[styles.modalCatBadge, { backgroundColor: catMeta.bg }]}>
                                             <Text style={[styles.modalCatText, { color: catMeta.color }]}>
                                                 {t(catMeta.label)}
@@ -517,7 +518,7 @@ const styles = StyleSheet.create({
     cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     providerCard: {
         flex: 1,
-        minWidth: 300,
+        minWidth: 250,
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         borderWidth: 1,

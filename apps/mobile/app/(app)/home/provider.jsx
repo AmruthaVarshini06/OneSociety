@@ -18,6 +18,8 @@ import { getProviderRequests, respondToRequest } from '../../../src/services/ser
 import { getSocket } from '../../../src/services/socket';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
+import { translateIfKnown } from '../../../src/i18n';
 
 const STATUS_STYLE = {
     PENDING: { bg: '#FEF3C7', text: '#B45309', accent: '#D97706' },
@@ -178,9 +180,9 @@ export default function ProviderHomeScreen() {
                                 <Text style={styles.heroEyebrow}>
                                     {isTutor ? t('SERVICEHUB • EXTERNAL TUTOR') : t('SERVICEHUB • EXTERNAL HOUSEMAID')}
                                 </Text>
-                                <Text style={styles.heroTitle} numberOfLines={1}>
+                                <TranslatedText style={styles.heroTitle}>
                                     {displayName}
-                                </Text>
+                                </TranslatedText>
                                 <Text style={styles.heroSub}>
                                     {t('Manage resident booking requests, chats, and your verified profile.')}
                                 </Text>
@@ -280,16 +282,20 @@ export default function ProviderHomeScreen() {
                                                     </View>
                                                     <View style={[styles.statusBadge, { backgroundColor: st.bg }]}>
                                                         <Text style={[styles.statusBadgeText, { color: st.text }]}>
-                                                            {status.replace(/_/g, ' ')}
+                                                            {translateIfKnown(status, t(status.replace(/_/g, ' ')))}
                                                         </Text>
                                                     </View>
                                                 </View>
 
                                                 <View>
-                                                    <Text style={styles.residentName}>{r.seekerName || t('Resident')}</Text>
-                                                    <Text style={styles.serviceLabel}>
-                                                        {formatServiceLabel(r.optionSlug || r.category)}
-                                                    </Text>
+                                                    {r.seekerName ? (
+                                                        <TranslatedText style={styles.residentName}>{r.seekerName}</TranslatedText>
+                                                    ) : (
+                                                        <Text style={styles.residentName}>{t('Resident')}</Text>
+                                                    )}
+                                                    <TranslatedText style={styles.serviceLabel}>
+                                                        {translateIfKnown(r.optionSlug || r.category, formatServiceLabel(r.optionSlug || r.category))}
+                                                    </TranslatedText>
                                                 </View>
 
                                                 <View style={styles.infoBox}>
@@ -300,9 +306,9 @@ export default function ProviderHomeScreen() {
                                                                 size={15}
                                                                 color="#64748B"
                                                             />
-                                                            <Text style={styles.infoText}>
+                                                            <TranslatedText style={styles.infoText}>
                                                                 {r.description || r.requirementsText}
-                                                            </Text>
+                                                            </TranslatedText>
                                                         </View>
                                                     )}
                                                     <View style={styles.infoRow}>
@@ -330,7 +336,7 @@ export default function ProviderHomeScreen() {
                                                 {!!r.rejectionReason && (
                                                     <View style={styles.rejectReasonBox}>
                                                         <Text style={styles.rejectReasonText}>
-                                                            {`${t('Rejection Reason')}: ${r.rejectionReason}`}
+                                                            {t('Rejection Reason')}: <TranslatedText style={styles.rejectReasonText}>{r.rejectionReason}</TranslatedText>
                                                         </Text>
                                                     </View>
                                                 )}
@@ -523,7 +529,7 @@ const styles = StyleSheet.create({
     cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     requestCard: {
         flex: 1,
-        minWidth: 300,
+        minWidth: 250,
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         borderWidth: 1,
@@ -532,7 +538,7 @@ const styles = StyleSheet.create({
         padding: 16,
         gap: 12,
     },
-    cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    cardTopRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     flatPill: {
         flexDirection: 'row',
         alignItems: 'center',

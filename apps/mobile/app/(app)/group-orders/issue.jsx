@@ -9,6 +9,7 @@ import { getGroupOrder } from '../../../src/services/group-orders';
 import { getMyDeliveryPass } from '../../../src/services/delivery';
 import { reportIssue, listIssues, escalateIssue } from '../../../src/services/disputes';
 import { translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 export default function ReportIssueScreen() {
     const { t } = useTranslation();
     const { id } = useLocalSearchParams();
@@ -179,7 +180,7 @@ export default function ReportIssueScreen() {
                     </Chip>
                   </View>
 
-                  <Text style={[styles.subtext, { marginTop: 6 }]}>"{iss.description}"</Text>
+                  <Text style={[styles.subtext, { marginTop: 6 }]}>"<TranslatedText style={styles.subtext}>{iss.description}</TranslatedText>"</Text>
 
                   {iss.supplierResponse && (<View style={styles.responseBox}>
                       <Text style={{ fontWeight: 'bold', fontSize: 12 }}>

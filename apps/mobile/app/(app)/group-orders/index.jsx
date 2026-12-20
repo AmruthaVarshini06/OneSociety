@@ -9,6 +9,7 @@ import { useAuthStore } from '../../../src/store/auth';
 import { listGroupOrders, suggestGroupOrder, listSuggestions, dismissSuggestion } from '../../../src/services/group-orders';
 import { getMyProfile } from '../../../src/services/suppliers';
 import { useTranslation } from 'react-i18next';
+import { formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 import TranslatedText from '../../../src/components/TranslatedText';
 
 const CATEGORY_FILTERS = [
@@ -74,9 +75,16 @@ function getCategoryVisual(category) {
     return { icon: 'package-variant-closed', color: '#1D4ED8', bg: '#EFF6FF' };
 }
 
+function formatUnitLabel(unit) {
+    if (!unit)
+        return '';
+    return translateIfKnown(`unit.${unit}`, unit);
+}
+
 function getDealPriceText(order, t) {
+    const unitText = formatUnitLabel(order.unit);
     if (order.selectedTierPricePaise && order.selectedTierPricePaise > 0) {
-        return `${t('Locked at')} ₹${(order.selectedTierPricePaise / 100).toLocaleString('en-IN')} / ${order.unit}`;
+        return `${t('Locked at')} ₹${formatLocaleNumber(order.selectedTierPricePaise / 100)} / ${unitText}`;
     }
     const tiers = Array.isArray(order.tiers) ? order.tiers : [];
     const prices = tiers
@@ -84,7 +92,7 @@ function getDealPriceText(order, t) {
         .filter((p) => p > 0);
     if (prices.length > 0) {
         const minPrice = Math.min(...prices);
-        return `${t('From')} ₹${(minPrice / 100).toLocaleString('en-IN')} / ${order.unit}`;
+        return `${t('From')} ₹${formatLocaleNumber(minPrice / 100)} / ${unitText}`;
     }
     return null;
 }
@@ -117,6 +125,7 @@ function OrderCard({ order }) {
     const targetReached = progress >= 1;
     const priceText = getDealPriceText(order, t);
     const catVisual = getCategoryVisual(order.productCategory);
+    const unitLabel = formatUnitLabel(order.unit);
 
     return (
       <TouchableOpacity
@@ -124,24 +133,32 @@ function OrderCard({ order }) {
         style={[styles.card, { borderLeftColor: meta.color }]}
         onPress={() => router.push(`/(app)/group-orders/${order._id}`)}
       >
-        <View style={styles.cardTop}>
-          <View style={[styles.iconCircle, { backgroundColor: catVisual.bg }]}>
-            <MaterialCommunityIcons name={catVisual.icon} size={23} color={catVisual.color}/>
+        <View style={styles.cardHeaderBar}>
+          <View style={styles.cardHeaderLeft}>
+            <View style={[styles.iconCircle, { backgroundColor: catVisual.bg }]}>
+              <MaterialCommunityIcons name={catVisual.icon} size={22} color={catVisual.color}/>
+            </View>
+            <View style={[styles.catPill, { backgroundColor: catVisual.bg }]}>
+              <TranslatedText style={[styles.catPillText, { color: catVisual.color }]}>{order.productCategory}</TranslatedText>
+            </View>
           </View>
+          <View style={[styles.statusBadge, { backgroundColor: meta.bg }]}>
+            <MaterialCommunityIcons name={meta.icon} size={13} color={meta.color}/>
+            <Text style={[styles.statusBadgeText, { color: meta.color }]}>{label}</Text>
+          </View>
+        </View>
 
-          <View style={styles.cardTitleWrap}>
-            <TranslatedText variant="titleMedium" style={styles.productName} numberOfLines={2}>
-              {order.productName}
-            </TranslatedText>
+        <View style={styles.cardTitleWrap}>
+          <TranslatedText variant="titleMedium" style={styles.productName}>
+            {order.productName}
+          </TranslatedText>
+          {(order.hasMyOrder || order.status === 'DEMAND_OPEN') ? (
             <View style={styles.catRow}>
-              <View style={[styles.catPill, { backgroundColor: catVisual.bg }]}>
-                <TranslatedText style={[styles.catPillText, { color: catVisual.color }]}>{order.productCategory}</TranslatedText>
-              </View>
               {order.hasMyOrder && (
                 <View style={styles.myOrderPill}>
                   <MaterialCommunityIcons name="check-circle" size={12} color="#15803D"/>
                   <Text style={styles.myOrderPillText}>
-                    {t('My Order')}: {order.myCommitment?.quantity || order.myDemandQuantity} × {order.unit}
+                    {t('My Order')}: {order.myCommitment?.quantity || order.myDemandQuantity} × <TranslatedText style={styles.myOrderPillText}>{unitLabel}</TranslatedText>
                   </Text>
                 </View>
               )}
@@ -152,16 +169,11 @@ function OrderCard({ order }) {
                 </View>
               )}
             </View>
-          </View>
-
-          <View style={[styles.statusBadge, { backgroundColor: meta.bg }]}>
-            <MaterialCommunityIcons name={meta.icon} size={13} color={meta.color}/>
-            <Text style={[styles.statusBadgeText, { color: meta.color }]}>{label}</Text>
-          </View>
+          ) : null}
         </View>
 
         {!!order.description && (
-          <TranslatedText style={styles.descText} numberOfLines={2}>
+          <TranslatedText style={styles.descText}>
             {order.description}
           </TranslatedText>
         )}
@@ -170,7 +182,9 @@ function OrderCard({ order }) {
           <View style={styles.progressLabelRow}>
             <Text style={styles.progressText}>
               <Text style={styles.progressBold}>{order.totalDemandedQuantity || 0}</Text>
-              {` × ${order.unit} ${t('pooled')}`}
+              {' × '}
+              <TranslatedText style={styles.progressText}>{unitLabel}</TranslatedText>
+              {` ${t('pooled')}`}
             </Text>
             <Text style={[styles.pctText, { color: targetReached ? '#16A34A' : meta.color }]}>
               {targetReached ? `✓ ${t('Target Met')} (${order.minimumQuantity})` : `${pct}% ${t('of')} ${order.minimumQuantity}`}
@@ -187,7 +201,7 @@ function OrderCard({ order }) {
           {priceText ? (
             <View style={styles.pricePill}>
               <MaterialCommunityIcons name="tag-outline" size={13} color="#1D4ED8"/>
-              <Text style={styles.pricePillText}>{priceText}</Text>
+              <TranslatedText style={styles.pricePillText}>{priceText}</TranslatedText>
             </View>
           ) : (
             <Text style={styles.footerHint}>{t('Open for group pooling')}</Text>
@@ -324,7 +338,7 @@ export default function GroupOrdersListScreen() {
           <View style={styles.innerWrap}>
             <View style={styles.heroCard}>
               <View style={styles.heroTop}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 200 }}>
                   <Text variant="headlineSmall" style={styles.heroTitle}>{t('Society Group Buying')}</Text>
                   <Text style={styles.heroSub}>
                     {role === 'supplier'
@@ -386,15 +400,15 @@ export default function GroupOrdersListScreen() {
                     <View key={s.id} style={styles.suggestionRow}>
                       <View style={{ flex: 1, gap: 4 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                          <Text style={styles.suggestionName}>{s.productName}</Text>
+                          <TranslatedText style={styles.suggestionName}>{s.productName}</TranslatedText>
                           <View style={styles.suggestionCatPill}>
-                            <Text style={styles.suggestionCatText}>{s.productCategory}</Text>
+                            <Text style={styles.suggestionCatText}>{translateIfKnown(s.productCategory, t(s.productCategory))}</Text>
                           </View>
                         </View>
                         <Text style={styles.suggestionMeta}>
-                          {t('Suggested by')} {s.suggestedByName}{s.suggestedByFlat ? ` • Flat ${s.suggestedByFlat}` : ''}
+                          {t('Suggested by')} <TranslatedText>{s.suggestedByName}</TranslatedText>{s.suggestedByFlat ? ` • ${t('Flat {{flat}}', { flat: s.suggestedByFlat })}` : ''}
                         </Text>
-                        {s.note ? <Text style={styles.suggestionNote}>{s.note}</Text> : null}
+                        {s.note ? <TranslatedText style={styles.suggestionNote}>{s.note}</TranslatedText> : null}
                       </View>
                       <View style={styles.suggestionActions}>
                         <TouchableOpacity
@@ -641,7 +655,7 @@ export default function GroupOrdersListScreen() {
                         setSuggestCategory(idea.cat);
                     }}
                   >
-                    <Text style={styles.ideaChipText}>{idea.name}</Text>
+                    <TranslatedText style={styles.ideaChipText}>{idea.name}</TranslatedText>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -668,7 +682,7 @@ export default function GroupOrdersListScreen() {
                         onPress={() => setSuggestCategory(cat)}
                       >
                         <Text style={[styles.catFilterText, active && styles.suggestCatTextActive]}>
-                          {cat}
+                          {translateIfKnown(cat, t(cat))}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -734,7 +748,7 @@ const styles = StyleSheet.create({
         shadowRadius: 10,
         elevation: 3,
     },
-    heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+    heroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
     heroTitle: { color: '#FFFFFF', fontWeight: '800' },
     heroSub: { color: '#DBEAFE', fontSize: 13, marginTop: 4, lineHeight: 18 },
     createBtn: {
@@ -747,9 +761,10 @@ const styles = StyleSheet.create({
         borderRadius: 10,
     },
     createBtnText: { color: '#1E40AF', fontWeight: '700', fontSize: 13 },
-    statsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+    statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
     statTile: {
         flex: 1,
+        minWidth: 92,
         backgroundColor: 'rgba(255,255,255,0.14)',
         borderRadius: 12,
         paddingVertical: 10,
@@ -794,6 +809,7 @@ const styles = StyleSheet.create({
     filterPillTextActive: { color: '#FFFFFF' },
     scopeTabs: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         backgroundColor: '#F1F5F9',
         borderRadius: 12,
         padding: 4,
@@ -801,15 +817,17 @@ const styles = StyleSheet.create({
     },
     scopeTab: {
         flex: 1,
+        minWidth: 115,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
+        paddingHorizontal: 10,
         paddingVertical: 9,
         borderRadius: 9,
     },
     scopeTabActive: { backgroundColor: '#1D4ED8' },
-    scopeTabText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    scopeTabText: { fontSize: 13, fontWeight: '700', color: '#475569', textAlign: 'center', flexShrink: 1 },
     scopeTabTextActive: { color: '#FFFFFF' },
     myOrderPill: {
         flexDirection: 'row',
@@ -819,18 +837,22 @@ const styles = StyleSheet.create({
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 6,
+        maxWidth: '100%',
+        flexShrink: 1,
     },
-    myOrderPillText: { fontSize: 11, fontWeight: '700', color: '#15803D' },
+    myOrderPillText: { fontSize: 11, fontWeight: '700', color: '#15803D', flexShrink: 1 },
     pricePill: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 4,
+        gap: 5,
         backgroundColor: '#EFF6FF',
-        paddingHorizontal: 8,
-        paddingVertical: 3,
+        paddingHorizontal: 9,
+        paddingVertical: 5,
         borderRadius: 6,
+        maxWidth: '100%',
+        flexShrink: 1,
     },
-    pricePillText: { fontSize: 11, fontWeight: '700', color: '#1D4ED8' },
+    pricePillText: { fontSize: 11.5, fontWeight: '700', color: '#1D4ED8', flexShrink: 1 },
     catFilterPill: {
         paddingHorizontal: 12,
         paddingVertical: 6,
@@ -910,7 +932,9 @@ const styles = StyleSheet.create({
     cardsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     card: {
         flexGrow: 1,
-        flexBasis: 360,
+        flexBasis: 320,
+        minWidth: 280,
+        maxWidth: '100%',
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: 16,
@@ -921,18 +945,32 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.05,
         shadowRadius: 8,
         elevation: 2,
-        gap: 12,
+        gap: 10,
+    },
+    cardHeaderBar: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 8,
+    },
+    cardHeaderLeft: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8,
+        flexShrink: 1,
     },
     cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
     iconCircle: {
-        width: 44,
-        height: 44,
-        borderRadius: 12,
+        width: 38,
+        height: 38,
+        borderRadius: 10,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    cardTitleWrap: { flex: 1 },
-    productName: { fontWeight: '800', color: '#0F172A' },
+    cardTitleWrap: { width: '100%', gap: 4 },
+    productName: { fontWeight: '800', color: '#0F172A', lineHeight: 22 },
     catRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 },
     catPill: {
         backgroundColor: '#F1F5F9',
@@ -958,9 +996,11 @@ const styles = StyleSheet.create({
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: 999,
+        flexShrink: 1,
+        maxWidth: '100%',
     },
-    statusBadgeText: { fontSize: 11, fontWeight: '700' },
-    descText: { color: '#475569', fontSize: 13, lineHeight: 18 },
+    statusBadgeText: { fontSize: 11, fontWeight: '700', flexShrink: 1 },
+    descText: { color: '#475569', fontSize: 13, lineHeight: 19 },
     progressBox: {
         backgroundColor: '#F8FAFC',
         borderWidth: 1,
@@ -969,26 +1009,30 @@ const styles = StyleSheet.create({
         padding: 12,
         gap: 8,
     },
-    progressLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    progressText: { fontSize: 13, color: '#475569' },
+    progressLabelRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+    progressText: { fontSize: 13, color: '#475569', flexShrink: 1 },
     progressBold: { fontWeight: '800', color: '#0F172A' },
-    pctText: { fontSize: 12, fontWeight: '800' },
+    pctText: { fontSize: 12, fontWeight: '800', flexShrink: 1 },
     progressBar: { height: 8, borderRadius: 4, backgroundColor: '#E2E8F0' },
     cardFooter: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 8,
         paddingTop: 4,
     },
-    footerHint: { fontSize: 12, color: '#64748B', flex: 1 },
+    footerHint: { fontSize: 12, color: '#64748B', flexGrow: 1, flexShrink: 1 },
     viewBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
         backgroundColor: '#1D4ED8',
         paddingHorizontal: 12,
-        paddingVertical: 7,
+        paddingVertical: 8,
         borderRadius: 9,
+        marginLeft: 'auto',
+        flexShrink: 0,
     },
     viewBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
     stateCard: {

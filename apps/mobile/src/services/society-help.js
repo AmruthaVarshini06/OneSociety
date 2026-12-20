@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import apiClient from '../api/client';
+import { getActivePdfLanguage } from '../utils/downloadPdf';
 export const getMyFamilyPass = () => apiClient.get('/api/v1/society-help/gate/passes/family');
 export const generateResidentQrPass = (ttlSeconds) => apiClient.post('/api/v1/society-help/gate/passes/resident-qr', { ttlSeconds });
 export const getMyPresidentPass = () => apiClient.get('/api/v1/society-help/gate/passes/president');
@@ -54,11 +55,12 @@ export const payMaintenanceDue = (dueId, amountPaise) => apiClient.post(`/api/v1
 });
 export const createMaintenanceRazorpayOrder = (dueId) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/create-order`, {});
 export const verifyMaintenanceRazorpayPayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/verify-payment`, data);
-export const downloadDueReceiptPdf = (dueId) => apiClient.get(`/api/v1/society-help/maintenance/dues/${dueId}/receipt`, {
+export const downloadDueReceiptPdf = (dueId, lang = getActivePdfLanguage()) => apiClient.get(`/api/v1/society-help/maintenance/dues/${dueId}/receipt`, {
+    params: { lang },
     responseType: Platform.OS === 'web' ? 'blob' : 'arraybuffer',
 });
-export const downloadMonthlyStatementPdf = (month) => apiClient.get('/api/v1/society-help/maintenance/statement', {
-    params: month ? { month } : {},
+export const downloadMonthlyStatementPdf = (month, lang = getActivePdfLanguage()) => apiClient.get('/api/v1/society-help/maintenance/statement', {
+    params: month ? { month, lang } : { lang },
     responseType: Platform.OS === 'web' ? 'blob' : 'arraybuffer',
 });
 export const recordOfflineMaintenancePayment = (dueId, data) => apiClient.post(`/api/v1/society-help/maintenance/dues/${dueId}/offline`, data);
@@ -78,10 +80,10 @@ export const createCommunityEvent = (data) => apiClient.post('/api/v1/society-he
 export const getEventsDashboard = () => apiClient.get('/api/v1/society-help/events/dashboard');
 export const addPresidentEventNote = (eventId, note) => apiClient.post(`/api/v1/society-help/events/${eventId}/note`, { note });
 export const triggerEmergencyAlert = (notes) => apiClient.post('/api/v1/society-help/emergency/trigger', { notes });
-export const acknowledgeEmergencyAlert = (alertId, notes) => apiClient.post(`/api/v1/society-help/emergency/alert/${alertId}/ack`, {
+export const acknowledgeEmergencyAlert = (alertId, notes) => apiClient.post(`/api/v1/society-help/emergency/${alertId}/ack`, {
     notes,
 });
-export const cancelEmergencyAlert = (alertId, reason) => apiClient.post(`/api/v1/society-help/emergency/alert/${alertId}/cancel`, { reason });
+export const cancelEmergencyAlert = (alertId, reason) => apiClient.post(`/api/v1/society-help/emergency/${alertId}/cancel`, { reason });
 export const getActiveEmergencyAlerts = () => apiClient.get('/api/v1/society-help/emergency/active');
 export const getEmergencyAlertHistory = (limit) => apiClient.get('/api/v1/society-help/emergency/history', {
     params: { limit },

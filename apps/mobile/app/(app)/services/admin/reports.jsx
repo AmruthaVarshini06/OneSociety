@@ -12,6 +12,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { getAdminReports } from '../../../../src/services/service-hub-admin';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../../src/components/TranslatedText';
+import { translateIfKnown } from '../../../../src/i18n';
 
 export default function AdminReportsScreen() {
     const { t } = useTranslation();
@@ -153,13 +155,13 @@ export default function AdminReportsScreen() {
                                                         {t('Flat')} {flatCode}
                                                     </Text>
                                                     <Text style={styles.cardSub}>
-                                                        {providerName} • {categoryName}
+                                                        <TranslatedText style={styles.cardSub}>{providerName}</TranslatedText> • <TranslatedText style={styles.cardSub}>{categoryName}</TranslatedText>
                                                     </Text>
                                                 </View>
                                             </View>
                                             <View style={[styles.badge, { backgroundColor: '#DCFCE7' }]}>
                                                 <Text style={[styles.badgeText, { color: '#15803D' }]}>
-                                                    {workType}
+                                                    {translateIfKnown(workType, t(workType))}
                                                 </Text>
                                             </View>
                                         </View>
@@ -167,16 +169,16 @@ export default function AdminReportsScreen() {
                                         <View style={styles.infoGrid}>
                                             <View style={styles.infoTile}>
                                                 <Text style={styles.infoLabel}>{t('Provider')}</Text>
-                                                <Text style={styles.infoVal}>{providerName}</Text>
+                                                <TranslatedText style={styles.infoVal}>{providerName}</TranslatedText>
                                             </View>
                                             <View style={styles.infoTile}>
                                                 <Text style={styles.infoLabel}>{t('Category')}</Text>
-                                                <Text style={styles.infoVal}>{categoryName}</Text>
+                                                <TranslatedText style={styles.infoVal}>{categoryName}</TranslatedText>
                                             </View>
                                             <View style={styles.infoTile}>
                                                 <Text style={styles.infoLabel}>{t('Agreed Rate')}</Text>
                                                 <Text style={[styles.infoVal, { color: '#15803D' }]}>
-                                                    ₹{Math.round(ratePaise / 100)} / {billingUnit}
+                                                    ₹{Math.round(ratePaise / 100)} / {translateIfKnown(billingUnit, t(billingUnit))}
                                                 </Text>
                                             </View>
                                         </View>
@@ -223,7 +225,7 @@ export default function AdminReportsScreen() {
                                                         {t('Overdue')}: ₹{amountRs}
                                                     </Text>
                                                     <Text style={styles.cardSub}>
-                                                        {seekerName} → {providerName}
+                                                        <TranslatedText style={styles.cardSub}>{seekerName}</TranslatedText> → <TranslatedText style={styles.cardSub}>{providerName}</TranslatedText>
                                                     </Text>
                                                 </View>
                                             </View>
@@ -279,9 +281,9 @@ export default function AdminReportsScreen() {
                                                     />
                                                 </View>
                                                 <View style={{ flex: 1 }}>
-                                                    <Text style={[styles.cardTitle, { textTransform: 'capitalize' }]}>
+                                                    <TranslatedText style={[styles.cardTitle, { textTransform: 'capitalize' }]}>
                                                         {name}
-                                                    </Text>
+                                                    </TranslatedText>
                                                     <Text style={styles.cardSub}>
                                                         {avgRateRs > 0
                                                             ? `${t('Avg. Hourly Rate')}: ₹${avgRateRs}`

@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
     catCard: {
         flexGrow: 1,
         flexBasis: '48%',
-        minWidth: 280,
+        minWidth: 250,
         borderRadius: 16,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,

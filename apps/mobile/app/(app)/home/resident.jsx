@@ -7,17 +7,34 @@ import { router, usePathname } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuthStore } from '../../../src/store/auth';
 import { getMaintenanceDues } from '../../../src/services/society-help';
-import { formatLocaleNumber } from '../../../src/i18n';
+import { formatLocaleNumber, setAppLanguage } from '../../../src/i18n';
+import SpeakButton from '../../../src/components/SpeakButton';
+import OnboardingModal, { hasCompletedOnboarding } from '../../../src/components/OnboardingModal';
+import TranslatedText from '../../../src/components/TranslatedText';
+import { stopSpeaking } from '../../../src/utils/voice';
 
 export default function ResidentHomeScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const pathname = usePathname();
     const user = useAuthStore((s) => s.user);
     const [unpaidDues, setUnpaidDues] = useState([]);
+    const [onboardingVisible, setOnboardingVisible] = useState(false);
 
     useEffect(() => {
         loadHomeData();
     }, []);
+
+    useEffect(() => {
+        let active = true;
+        hasCompletedOnboarding(user?.userId).then((done) => {
+            if (active && !done) {
+                setOnboardingVisible(true);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [user?.userId]);
 
     const loadHomeData = async () => {
         try {
@@ -42,6 +59,10 @@ export default function ResidentHomeScreen() {
         .join(' ');
     const flatTag = user?.flatCode ? t('Flat {{flat}}', { flat: user.flatCode }) : t('Flat A-102 • Block A');
     const totalDue = unpaidDues.reduce((sum, d) => sum + Number(d.amount || 0), 0);
+    const currentLang = (i18n.language || 'en').split('-')[0];
+    const homeVoiceSummary = unpaidDues.length > 0
+        ? `${displayName}. ${flatTag}. ${t('Maintenance Due')}: ₹${formatLocaleNumber(totalDue)}. ${unpaidDues.length} ${unpaidDues.length === 1 ? t('pending bill') : t('pending bills')}.`
+        : `${displayName}. ${flatTag}. ${t('Society Help')}: ${t('Visitor passes, maintenance ledger, bill proof & community events')}.`;
 
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
@@ -51,7 +72,7 @@ export default function ResidentHomeScreen() {
               <View style={styles.profileTopRow}>
                 <View style={styles.profileInfo}>
                   <Text style={styles.societyName}>{t('GREEN VALLEY APARTMENTS • RESIDENT PORTAL')}</Text>
-                  <Text style={styles.residentName}>{displayName}</Text>
+                  <TranslatedText style={styles.residentName}>{displayName}</TranslatedText>
                   <View style={styles.flatTagRow}>
                     <View style={styles.flatPill}>
                       <MaterialCommunityIcons name="home-outline" size={14} color="#DBEAFE" />
@@ -64,12 +85,55 @@ export default function ResidentHomeScreen() {
                   </View>
                 </View>
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t('My Profile')}
                   style={styles.avatarBtn}
                   activeOpacity={0.85}
                   onPress={() => router.push('/(app)/profile')}
                 >
                   <MaterialCommunityIcons name="account" size={26} color="#1E3A8A" />
                 </TouchableOpacity>
+              </View>
+
+              <View style={styles.accessToolbar}>
+                <View style={styles.langSwitchGroup}>
+                  {[
+                    { code: 'en', label: 'EN' },
+                    { code: 'te', label: 'తెలుగు' },
+                    { code: 'hi', label: 'हिन्दी' },
+                  ].map((item) => {
+                    const active = currentLang === item.code;
+                    return (
+                      <TouchableOpacity
+                        key={item.code}
+                        accessibilityRole="button"
+                        accessibilityLabel={item.label}
+                        onPress={() => {
+                          stopSpeaking();
+                          setAppLanguage(item.code);
+                        }}
+                        style={[styles.langChip, active && styles.langChipActive]}
+                      >
+                        <Text style={[styles.langChipText, active && styles.langChipTextActive]}>
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.accessActionsGroup}>
+                  <SpeakButton text={homeVoiceSummary} label={t('Listen')} variant="dark" compact />
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Replay Guide')}
+                    onPress={() => setOnboardingVisible(true)}
+                    style={styles.guideBtn}
+                  >
+                    <MaterialCommunityIcons name="help-circle-outline" size={17} color="#FFFFFF" />
+                    <Text style={styles.guideBtnText}>{t('Replay Guide')}</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
 
@@ -241,6 +305,11 @@ export default function ResidentHomeScreen() {
             </View>
           </View>
         </ScrollView>
+        <OnboardingModal
+          visible={onboardingVisible}
+          onClose={() => setOnboardingVisible(false)}
+          userId={user?.userId}
+        />
       </SafeAreaView>
     );
 }
@@ -262,6 +331,7 @@ const styles = StyleSheet.create({
     },
     profileTopRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
         gap: 12,
@@ -323,6 +393,7 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         padding: 14,
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
         borderWidth: 1,
@@ -366,7 +437,7 @@ const styles = StyleSheet.create({
     card: {
         flexGrow: 1,
         flexBasis: '48%',
-        minWidth: 290,
+        minWidth: 260,
         borderRadius: 16,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
@@ -390,7 +461,7 @@ const styles = StyleSheet.create({
     },
     actionBtn: {
         flex: 1,
-        height: 40,
+        minHeight: 44,
         borderRadius: 10,
         flexDirection: 'row',
         alignItems: 'center',
@@ -399,7 +470,7 @@ const styles = StyleSheet.create({
     },
     actionBtnText: { fontSize: 13, fontWeight: '700' },
     pillBtn: {
-        height: 38,
+        minHeight: 44,
         paddingHorizontal: 16,
         borderRadius: 10,
         flexDirection: 'row',
@@ -408,4 +479,64 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     pillBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+    accessToolbar: {
+        marginTop: 14,
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(255,255,255,0.16)',
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 8,
+    },
+    langSwitchGroup: {
+        flexDirection: 'row',
+        gap: 6,
+        flexWrap: 'wrap',
+    },
+    langChip: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        backgroundColor: 'rgba(255,255,255,0.14)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.28)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    langChipActive: {
+        backgroundColor: '#FFFFFF',
+        borderColor: '#FFFFFF',
+    },
+    langChipText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
+    langChipTextActive: {
+        color: '#1E3A8A',
+    },
+    accessActionsGroup: {
+        flexDirection: 'row',
+        gap: 8,
+        flexWrap: 'wrap',
+        alignItems: 'center',
+    },
+    guideBtn: {
+        minHeight: 44,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        backgroundColor: 'rgba(255,255,255,0.16)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.35)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    guideBtnText: {
+        fontSize: 12.5,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
 });

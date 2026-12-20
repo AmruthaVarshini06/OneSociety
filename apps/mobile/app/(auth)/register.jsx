@@ -8,6 +8,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { authService } from '../../src/services/auth';
 import { useAuthStore } from '../../src/store/auth';
 import { translateServerMessage } from '../../src/i18n';
+import TranslatedText from '../../src/components/TranslatedText';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FLAT_NUMBER_REGEX = /^[A-Za-z0-9][A-Za-z0-9-]{0,19}$/;
@@ -343,9 +344,9 @@ export default function ResidentRegisterScreen() {
                 <Text variant="headlineSmall" style={styles.brandTitle}>
                   {accountRole === 'PRESIDENT' ? t('Create President Account') : t('Create Resident Account')}
                 </Text>
-                <Text style={styles.brandSubtitle}>
+                <TranslatedText style={styles.brandSubtitle}>
                   {selectedSociety?.name || t('OneSociety Account Registration')}
-                </Text>
+                </TranslatedText>
               </View>
             </Surface>
 

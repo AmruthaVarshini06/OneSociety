@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../src/store/auth';
 import { getRentalItem, toggleItemAvailability, deleteRentalItem, escalateRentalItem } from '../../../src/services/rentals';
 import { translateIfKnown } from '../../../src/i18n';
+import TranslatedText from '../../../src/components/TranslatedText';
 import { getRatingsForItem } from '../../../src/services/rental-ratings';
 import apiClient from '../../../src/api/client';
 
@@ -88,11 +89,11 @@ export default function RentalItemDetailScreen() {
               <Card.Content style={{ gap: 12, paddingTop: 14 }}>
                 <View style={styles.titleRow}>
                   <View style={{ flex: 1, gap: 4 }}>
-                    <Text variant="headlineSmall" style={styles.title}>{item.name}</Text>
+                    <TranslatedText variant="headlineSmall" style={styles.title}>{item.name}</TranslatedText>
                     <View style={styles.metaRowInline}>
                       <MaterialCommunityIcons name="home-outline" size={14} color="#64748B"/>
                       <Text style={styles.categorySub}>
-                        {(item.category || 'GENERAL').toUpperCase()} • {t('Flat')} {flatNumber || '—'}
+                        {translateIfKnown(`rentalCategory.${String(item.category || 'GENERAL').toUpperCase()}`, (item.category || 'GENERAL').toUpperCase())} • {t('Flat')} {flatNumber || '—'}
                       </Text>
                       {item.ratingCount && item.ratingCount > 0 ? (
                         <View style={styles.ratingBadge}>
@@ -115,10 +116,10 @@ export default function RentalItemDetailScreen() {
                     <MaterialCommunityIcons name="check-decagram" size={16} color="#15803D"/>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.aiTitle}>
-                        {t('Price Verified by AI')}: {item.aiPriceVerification.verdict}
+                        {t('Price Verified by AI')}: <TranslatedText style={styles.aiTitle}>{item.aiPriceVerification.verdict}</TranslatedText>
                       </Text>
                       {item.aiPriceVerification.reason ? (
-                        <Text style={styles.aiReason}>{item.aiPriceVerification.reason}</Text>
+                        <TranslatedText style={styles.aiReason}>{item.aiPriceVerification.reason}</TranslatedText>
                       ) : null}
                     </View>
                   </View>
@@ -154,7 +155,7 @@ export default function RentalItemDetailScreen() {
                 <View style={styles.specsGrid}>
                   <View style={styles.specTile}>
                     <Text style={styles.specLabel}>{t('Condition')}</Text>
-                    <Text style={styles.specValue}>{(item.condition || 'GOOD').replace('_', ' ')}</Text>
+                    <Text style={styles.specValue}>{translateIfKnown(`rentalCondition.${String(item.condition || 'GOOD').toUpperCase()}`, (item.condition || 'GOOD').replace('_', ' '))}</Text>
                   </View>
                   <View style={styles.specTile}>
                     <Text style={styles.specLabel}>{t('Approx Age')}</Text>
@@ -162,13 +163,17 @@ export default function RentalItemDetailScreen() {
                   </View>
                   <View style={styles.specTile}>
                     <Text style={styles.specLabel}>{t('Pickup At')}</Text>
-                    <Text style={styles.specValue}>{item.pickupLocation || `${t('Flat')} ${flatNumber}`}</Text>
+                    {item.pickupLocation ? (
+                      <TranslatedText style={styles.specValue}>{item.pickupLocation}</TranslatedText>
+                    ) : (
+                      <Text style={styles.specValue}>{`${t('Flat')} ${flatNumber}`}</Text>
+                    )}
                   </View>
                 </View>
 
                 <View style={styles.descBox}>
                   <Text style={styles.descLabel}>{t('Description')}</Text>
-                  <Text style={styles.descText}>{item.description}</Text>
+                  <TranslatedText style={styles.descText}>{item.description}</TranslatedText>
                 </View>
 
                 {item.usageRules && item.usageRules.length > 0 && (
@@ -177,7 +182,7 @@ export default function RentalItemDetailScreen() {
                     {item.usageRules.map((rule, idx) => (
                       <View key={idx} style={styles.ruleRow}>
                         <MaterialCommunityIcons name="check-circle-outline" size={15} color="#16A34A"/>
-                        <Text style={styles.ruleItem}>{rule}</Text>
+                        <TranslatedText style={styles.ruleItem}>{rule}</TranslatedText>
                       </View>
                     ))}
                   </View>
@@ -200,14 +205,18 @@ export default function RentalItemDetailScreen() {
                   {reviews.map((r, idx) => (
                     <View key={idx} style={styles.reviewItem}>
                       <View style={styles.reviewTop}>
-                        <Text style={styles.reviewAuthor}>
-                          {typeof r.raterId === 'object' ? r.raterId.username : t('Neighbour')}
-                        </Text>
+                        {typeof r.raterId === 'object' && r.raterId?.username ? (
+                          <TranslatedText style={styles.reviewAuthor}>{r.raterId.username}</TranslatedText>
+                        ) : (
+                          <Text style={styles.reviewAuthor}>{t('Neighbour')}</Text>
+                        )}
                         <Text style={styles.reviewStars}>
                           {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}
                         </Text>
                       </View>
-                      {r.comment ? <Text style={styles.reviewComment}>"{r.comment}"</Text> : null}
+                      {r.comment ? (
+                        <Text style={styles.reviewComment}>"<TranslatedText style={styles.reviewComment}>{r.comment}</TranslatedText>"</Text>
+                      ) : null}
                     </View>
                   ))}
                 </Card.Content>

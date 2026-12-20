@@ -2,10 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
 import { Text, ActivityIndicator } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { getPresidentReports, getComplaintsFeed, getPresidentDashboard } from '../../../../src/services/complaints';
+import { getPresidentReports, getComplaintsFeed, getPresidentDashboard, downloadPresidentAuditReportPdf } from '../../../../src/services/complaints';
 import { useAuthStore } from '../../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
-import { formatLocaleNumber } from '../../../../src/i18n';
+import { formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
+import { downloadAuthenticatedPdf, getActivePdfLanguage } from '../../../../src/utils/downloadPdf';
 
 const formatCategoryLabel = (raw) => {
     const str = String(raw || 'General').trim();
@@ -49,6 +51,21 @@ export default function ComplaintsReportsScreen() {
     const [issues, setIssues] = useState([]);
     const [dashboard, setDashboard] = useState(null);
     const [authError, setAuthError] = useState(false);
+    const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+    const handleDownloadAuditPdf = async () => {
+        try {
+            setDownloadingPdf(true);
+            const lang = getActivePdfLanguage();
+            await downloadAuthenticatedPdf({
+                requestFn: () => downloadPresidentAuditReportPdf(lang),
+                fallbackFilename: 'facility-audit-report.pdf',
+                fallbackError: t('Failed to download report PDF.'),
+            });
+        } finally {
+            setDownloadingPdf(false);
+        }
+    };
 
     const fetchReports = useCallback(async () => {
         if (!useAuthStore.getState().accessToken) {
@@ -197,19 +214,32 @@ export default function ComplaintsReportsScreen() {
                                 {t('Track issue distribution, block hotspots, repair expenditure, and vendor SLA performance.')}
                             </Text>
                         </View>
-                        <TouchableOpacity
-                            style={styles.refreshBtn}
-                            activeOpacity={0.85}
-                            onPress={onRefresh}
-                            disabled={refreshing}
-                        >
-                            {refreshing ? (
-                                <ActivityIndicator size={15} color="#FEF3C7" />
-                            ) : (
-                                <MaterialCommunityIcons name="refresh" size={17} color="#FEF3C7" />
-                            )}
-                            <Text style={styles.refreshBtnText}>{t('Refresh')}</Text>
-                        </TouchableOpacity>
+                        <View style={{ gap: 8, alignItems: 'flex-end' }}>
+                            <TouchableOpacity
+                                style={styles.refreshBtn}
+                                activeOpacity={0.85}
+                                onPress={onRefresh}
+                                disabled={refreshing}
+                            >
+                                {refreshing ? (
+                                    <ActivityIndicator size={15} color="#FEF3C7" />
+                                ) : (
+                                    <MaterialCommunityIcons name="refresh" size={17} color="#FEF3C7" />
+                                )}
+                                <Text style={styles.refreshBtnText}>{t('Refresh')}</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.refreshBtn, { backgroundColor: '#15803D', borderColor: '#BBF7D0' }, downloadingPdf && { opacity: 0.7 }]}
+                                activeOpacity={0.85}
+                                onPress={handleDownloadAuditPdf}
+                                disabled={downloadingPdf}
+                            >
+                                <MaterialCommunityIcons name="file-pdf-box" size={17} color="#FFFFFF" />
+                                <Text style={[styles.refreshBtnText, { color: '#FFFFFF' }]}>
+                                    {downloadingPdf ? t('Downloading...') : t('Download Audit Report (PDF)')}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
 
                     <View style={styles.statsGrid}>
@@ -258,15 +288,15 @@ export default function ComplaintsReportsScreen() {
                             <View key={cs.category} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
                                 <View style={{ flex: 1 }}>
                                     <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
-                                        {cs.category} ({cs.resolvedCount}/{cs.totalComplaints} resolved • {cs.overdueCount} overdue)
+                                        {translateIfKnown(cs.category, t(cs.category))} ({cs.resolvedCount}/{cs.totalComplaints} {t('resolved')} • {cs.overdueCount} {t('overdue')})
                                     </Text>
                                     <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
-                                        Avg Total: {cs.avgResolutionHours !== null ? `${cs.avgResolutionHours}h` : '—'} • Active Work: {cs.avgActiveWorkHours !== null ? `${cs.avgActiveWorkHours}h` : '—'}
+                                        {t('Avg Total:')} {cs.avgResolutionHours !== null ? `${cs.avgResolutionHours}${t('h')}` : '—'} • {t('Active Work:')} {cs.avgActiveWorkHours !== null ? `${cs.avgActiveWorkHours}${t('h')}` : '—'}
                                     </Text>
                                 </View>
                                 <View style={{ backgroundColor: '#FFFBEB', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: '#FDE68A' }}>
                                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#B45309' }}>
-                                        {cs.avgRating !== null ? `★ ${cs.avgRating} (${cs.ratingCount})` : 'No ratings'}
+                                        {cs.avgRating !== null ? `★ ${cs.avgRating} (${cs.ratingCount})` : t('No ratings')}
                                     </Text>
                                 </View>
                             </View>
@@ -290,11 +320,11 @@ export default function ComplaintsReportsScreen() {
                                 <View key={v.providerUserId || idx} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F8FAFC', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0' }}>
                                     <View style={{ flex: 1 }}>
                                         <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
-                                            {v.vendor} {v.category ? `• ${v.category}` : ''}
+                                            <TranslatedText>{v.vendor}</TranslatedText> {v.category ? <>• {translateIfKnown(v.category, t(v.category))}</> : ''}
                                         </Text>
                                         <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
-                                            {v.jobs} done / {v.activeJobs || 0} active
-                                            {v.avgResolutionHours !== null && v.avgResolutionHours !== undefined ? ` • Avg ${v.avgResolutionHours}h` : ''}
+                                            {v.jobs} {t('done')} / {v.activeJobs || 0} {t('active')}
+                                            {v.avgResolutionHours !== null && v.avgResolutionHours !== undefined ? ` • ${t('Avg')} ${v.avgResolutionHours}${t('h')}` : ''}
                                         </Text>
                                     </View>
                                     <Text style={{ fontSize: 12, fontWeight: '800', color: '#B45309' }}>
@@ -508,7 +538,7 @@ export default function ComplaintsReportsScreen() {
                                                 <View style={styles.repeatLeft}>
                                                     <View style={styles.repeatTitleRow}>
                                                         <MaterialCommunityIcons name="map-marker-alert-outline" size={15} color="#B91C1C" />
-                                                        <Text style={styles.repeatArea}>{item.area}</Text>
+                                                        <TranslatedText style={styles.repeatArea}>{item.area}</TranslatedText>
                                                     </View>
                                                     <Text style={styles.repeatCat}>
                                                         {t('Category: {{category}}', { category: t(formatCategoryLabel(item.category)) })}
@@ -546,7 +576,7 @@ export default function ComplaintsReportsScreen() {
                                 vendorPerformance.map((v, idx) => (
                                     <View key={idx} style={styles.vendorAuditRow}>
                                         <View style={styles.vendorAuditLeft}>
-                                            <Text style={styles.vendorAuditName}>{v.vendor}</Text>
+                                            <TranslatedText style={styles.vendorAuditName}>{v.vendor}</TranslatedText>
                                             <Text style={styles.vendorAuditStats}>
                                                 {t('Avg resolution: {{days}}d • Reopen rate: {{rate}}%', {
                                                     days: v.avgDaysToSolve,
@@ -653,7 +683,9 @@ const styles = StyleSheet.create({
     twoColGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
     gridCard: {
         flexGrow: 1,
-        flexBasis: 360,
+        flexBasis: 300,
+        minWidth: 260,
+        maxWidth: '100%',
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: 18,
@@ -711,9 +743,9 @@ const styles = StyleSheet.create({
 
     barsList: { gap: 11 },
     barItem: { gap: 5 },
-    barLabelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-    barLabel: { fontSize: 13, fontWeight: '700', color: '#1E293B', flex: 1 },
-    barMetaRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    barLabelRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    barLabel: { fontSize: 13, fontWeight: '700', color: '#1E293B', flex: 1, minWidth: 100 },
+    barMetaRight: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
     sharePctText: { fontSize: 11, fontWeight: '600', color: '#64748B' },
     spendVal: { fontSize: 13, fontWeight: '800', color: '#15803D' },
     countBadge: { backgroundColor: '#FEF3C7', paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999 },
@@ -724,7 +756,8 @@ const styles = StyleSheet.create({
 
     blockGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     blockItem: {
-        width: '48%',
+        flexGrow: 1,
+        minWidth: 130,
         backgroundColor: '#F8FAFC',
         borderRadius: 12,
         padding: 12,
@@ -732,7 +765,7 @@ const styles = StyleSheet.create({
         borderColor: '#E2E8F0',
         gap: 4,
     },
-    blockTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+    blockTopRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
     blockName: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
     blockCountPill: { backgroundColor: '#DBEAFE', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
     blockCountPillText: { fontSize: 11, fontWeight: '800', color: '#1D4ED8' },
@@ -740,6 +773,7 @@ const styles = StyleSheet.create({
 
     repeatItem: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
         backgroundColor: '#FEF2F2',
@@ -749,15 +783,16 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         gap: 10,
     },
-    repeatLeft: { flex: 1, gap: 3 },
+    repeatLeft: { flex: 1, minWidth: 150, gap: 3 },
     repeatTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    repeatArea: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
+    repeatArea: { fontSize: 14, fontWeight: '700', color: '#0F172A', flexShrink: 1 },
     repeatCat: { fontSize: 12, color: '#64748B' },
     repeatBadge: { backgroundColor: '#FEE2E2', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
     repeatBadgeText: { fontSize: 12, fontWeight: '800', color: '#B91C1C' },
 
     vendorAuditRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
         backgroundColor: '#F8FAFC',
@@ -767,7 +802,7 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         gap: 10,
     },
-    vendorAuditLeft: { flex: 1, gap: 2 },
+    vendorAuditLeft: { flex: 1, minWidth: 150, gap: 2 },
     vendorAuditName: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
     vendorAuditStats: { fontSize: 12, color: '#64748B' },
     vendorJobsBadge: { backgroundColor: '#F3E8FF', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },

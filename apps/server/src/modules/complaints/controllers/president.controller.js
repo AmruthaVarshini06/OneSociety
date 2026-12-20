@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getDashboardMetricsHandler = getDashboardMetricsHandler;
 exports.getReportsHandler = getReportsHandler;
+exports.downloadReportsPdfHandler = downloadReportsPdfHandler;
 exports.markContactedHandler = markContactedHandler;
 exports.startWorkInProgressHandler = startWorkInProgressHandler;
 exports.addProgressUpdateHandler = addProgressUpdateHandler;
@@ -39,6 +40,23 @@ async function getReportsHandler(req, res) {
     const societyId = req.user.societyId;
     const reports = await (0, president_action_service_1.getPresidentReports)(societyId);
     res.json(reports);
+}
+async function downloadReportsPdfHandler(req, res) {
+    const { query } = require('../../../config/supabase');
+    const { resolveRequestLang } = require('../../../shared/pdf/pdf-i18n');
+    const { sendPdfResponse } = require('../../../shared/pdf/pdf-builder');
+    const { generateAuditReportPdf } = require('../../../shared/pdf/receipt-pdfs.service');
+    const societyId = req.user.societyId;
+    const lang = resolveRequestLang(req);
+    const [reports, dashboard, socRes] = await Promise.all([
+        (0, president_action_service_1.getPresidentReports)(societyId),
+        (0, president_action_service_1.getPresidentDashboardMetrics)(societyId),
+        query('SELECT name FROM societies WHERE id = $1', [societyId]),
+    ]);
+    const societyName = socRes.rows[0]?.name || 'Green Valley Apartments';
+    const pdfBuffer = await generateAuditReportPdf({ societyName, reports, dashboard }, lang);
+    const suffix = lang === 'en' ? '' : `-${lang}`;
+    sendPdfResponse(res, `facility-audit-report${suffix}.pdf`, pdfBuffer);
 }
 async function markContactedHandler(req, res) {
     const societyId = req.user.societyId;

@@ -22,6 +22,7 @@ import {
     translateServiceCategory,
     translateServiceOption,
 } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 
 const STATUS_META = {
     REQUESTED: { bg: '#DBEAFE', text: '#1D4ED8', label: 'Requested' },
@@ -210,7 +211,7 @@ export default function ServiceRequestDetailScreen() {
                             />
                             <View style={styles.heroTextCol}>
                                 <Text style={styles.heroEyebrow}>{t('SERVICEHUB • REQUEST DETAILS')}</Text>
-                                <Text style={styles.heroTitle}>{providerName}</Text>
+                                <TranslatedText style={styles.heroTitle}>{providerName}</TranslatedText>
                                 <View style={styles.roleRow}>
                                     <MaterialCommunityIcons
                                         name={isNeighbour ? 'home-heart' : 'briefcase-check-outline'}
@@ -257,16 +258,13 @@ export default function ServiceRequestDetailScreen() {
                             <View style={styles.phoneList}>
                                 {request.provider_phone ? (
                                     <Text style={styles.phoneItem}>
-                                        {providerName}: {request.provider_phone}
+                                        <TranslatedText style={styles.phoneItem}>{providerName}</TranslatedText>: {request.provider_phone}
                                     </Text>
                                 ) : null}
                                 {(request.seekerName || request.seeker_name) &&
                                 (request.seekerPhone || request.seeker_phone) ? (
                                     <Text style={styles.phoneItem}>
-                                        {t('Seeker ({{name}}): {{phone}}', {
-                                            name: request.seekerName || request.seeker_name,
-                                            phone: request.seekerPhone || request.seeker_phone,
-                                        })}
+                                        {t('Seeker')}: <TranslatedText style={styles.phoneItem}>{request.seekerName || request.seeker_name}</TranslatedText> ({request.seekerPhone || request.seeker_phone})
                                     </Text>
                                 ) : null}
                             </View>
@@ -314,7 +312,7 @@ export default function ServiceRequestDetailScreen() {
 
                         <View style={styles.scopeBox}>
                             <Text style={styles.detailKey}>{t('Requirements / Scope')}</Text>
-                            <Text style={styles.scopeText}>{scopeText}</Text>
+                            <TranslatedText style={styles.scopeText}>{scopeText}</TranslatedText>
                         </View>
                     </View>
 

@@ -10,6 +10,7 @@ import { useAuthStore } from '../../../src/store/auth';
 import { getLiveGateDashboard, getHandovers, markHandoverRead, listVisitorRequests } from '../../../src/services/society-help';
 import { getSocket } from '../../../src/services/socket';
 import { formatLocaleNumber, formatLocaleDate, formatLocaleTime } from '../../../src/i18n/index';
+import TranslatedText from '../../../src/components/TranslatedText';
 
 export default function GuardHomeScreen() {
     const { t, i18n } = useTranslation();
@@ -253,14 +254,15 @@ export default function GuardHomeScreen() {
                   )}
                 </View>
                 <Text style={styles.handoverInboxMeta}>
-                  {t('From {{name}}', { name: latestHandover.fromGuardName })} •{' '}
+                  {t('From')}{' '}
+                  <TranslatedText style={styles.handoverInboxMeta}>{latestHandover.fromGuardName}</TranslatedText> •{' '}
                   {formatLocaleDate(latestHandover.createdAt || latestHandover.handoverTime, { month: 'short', day: 'numeric' }, i18n.language)}{' '}
                   {formatLocaleTime(latestHandover.createdAt || latestHandover.handoverTime, { hour: '2-digit', minute: '2-digit' }, i18n.language)} •{' '}
                   {t('{{count}} inside', { count: formatLocaleNumber(latestHandover.activeInsideCount || 0, i18n.language) })}
                 </Text>
-                <Text style={styles.handoverInboxNotes} numberOfLines={3}>
+                <TranslatedText style={styles.handoverInboxNotes} numberOfLines={3}>
                   {latestHandover.notes}
-                </Text>
+                </TranslatedText>
                 <View style={styles.handoverInboxActions}>
                   {!latestHandover.isRead ? (
                     <Pressable

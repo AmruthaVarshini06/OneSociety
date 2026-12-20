@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../../src/components/TranslatedText';
+import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
 import { listBookings } from '../../../../src/services/rental-bookings';
 import apiClient from '../../../../src/api/client';
 
@@ -34,7 +36,7 @@ const STATUS_COLORS = {
 };
 
 function formatDate(d) {
-    return new Date(d).toLocaleDateString('en-IN', {
+    return formatLocaleDateTime(d, {
         day: 'numeric',
         month: 'short',
         hour: '2-digit',
@@ -68,18 +70,24 @@ function BookingCard({ booking }) {
 
             <View style={{ flex: 1, gap: 4 }}>
               <View style={styles.cardHeader}>
-                <Text variant="titleMedium" style={styles.itemTitle} numberOfLines={2}>
-                  {item?.name ?? t('Rental Item')}
-                </Text>
+                {item?.name ? (
+                  <TranslatedText variant="titleMedium" style={styles.itemTitle} numberOfLines={2}>
+                    {item.name}
+                  </TranslatedText>
+                ) : (
+                  <Text variant="titleMedium" style={styles.itemTitle} numberOfLines={2}>
+                    {t('Rental Item')}
+                  </Text>
+                )}
                 <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
                   <Text style={[styles.statusBadgeText, { color: statusStyle.text }]}>
-                    {booking.status.replace(/_/g, ' ')}
+                    {translateIfKnown(`rentalBookingStatus.${booking.status}`, t(booking.status.replace(/_/g, ' ')))}
                   </Text>
                 </View>
               </View>
 
               <Text style={styles.subText}>
-                {(item?.category || 'GENERAL').toUpperCase()} • {booking.bookedUnits}{' '}
+                {translateIfKnown(`rentalCategory.${String(item?.category || 'GENERAL').toUpperCase()}`, (item?.category || 'GENERAL').toUpperCase())} • {booking.bookedUnits}{' '}
                 {booking.billingUnit === 'HOUR'
                   ? (booking.bookedUnits > 1 ? t('hrs') : t('hr'))
                   : (booking.bookedUnits > 1 ? t('days') : t('day'))}
@@ -97,14 +105,14 @@ function BookingCard({ booking }) {
                 {booking.totalDurationLabel ? (
                   <View style={styles.metaItem}>
                     <MaterialCommunityIcons name="timer-outline" size={13} color="#64748B"/>
-                    <Text style={styles.metaText}>{booking.totalDurationLabel}</Text>
+                    <TranslatedText style={styles.metaText}>{booking.totalDurationLabel}</TranslatedText>
                   </View>
                 ) : null}
                 {(renter || owner) && (
                   <View style={styles.metaItem}>
                     <MaterialCommunityIcons name="account-outline" size={13} color="#64748B"/>
                     <Text style={styles.metaText}>
-                      {renter ? `${t('Renter')}: ${renter.username}` : `${t('Owner')}: ${owner.username}`}
+                      {renter ? <>{t('Renter')}: <TranslatedText>{renter.username}</TranslatedText></> : <>{t('Owner')}: <TranslatedText>{owner.username}</TranslatedText></>}
                     </Text>
                   </View>
                 )}
@@ -137,11 +145,11 @@ function BookingCard({ booking }) {
                       ) : null}
                       {booking.status === 'IN_USE' && booking.remainingLabel && booking.remainingLabel !== '—' ? (
                         <Text style={{ fontSize: 10.5, color: '#15803D', fontWeight: '700' }}>
-                          • {booking.remainingLabel} {t('left')}
+                          • <TranslatedText style={{ fontSize: 10.5, color: '#15803D', fontWeight: '700' }}>{booking.remainingLabel}</TranslatedText> {t('left')}
                         </Text>
                       ) : booking.hasNotStarted && booking.startsInLabel ? (
                         <Text style={{ fontSize: 10.5, color: '#475569', fontWeight: '600' }}>
-                          • {t('Starts in')} {booking.startsInLabel}
+                          • {t('Starts in')} <TranslatedText style={{ fontSize: 10.5, color: '#475569', fontWeight: '600' }}>{booking.startsInLabel}</TranslatedText>
                         </Text>
                       ) : null}
                     </View>
@@ -268,16 +276,19 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    tabsRow: { flexDirection: 'row', gap: 6 },
+    tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     tabPill: {
         flex: 1,
+        minWidth: 100,
         paddingVertical: 10,
+        paddingHorizontal: 8,
         borderRadius: 10,
         alignItems: 'center',
+        justifyContent: 'center',
         backgroundColor: '#F8FAFC',
     },
     tabPillActive: { backgroundColor: '#16A34A' },
-    tabText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    tabText: { fontSize: 13, fontWeight: '700', color: '#475569', textAlign: 'center' },
     tabTextActive: { color: '#FFFFFF' },
     cardWrap: { width: '100%', maxWidth: 860, alignSelf: 'center', marginBottom: 12 },
     card: {
@@ -288,7 +299,7 @@ const styles = StyleSheet.create({
         borderColor: '#E2E8F0',
         gap: 12,
     },
-    cardTop: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+    cardTop: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' },
     thumbBox: {
         width: 68,
         height: 68,
@@ -302,22 +313,24 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     thumbImg: { width: '100%', height: '100%' },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-    itemTitle: { flex: 1, fontWeight: '800', color: '#0F172A' },
+    cardHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+    itemTitle: { flex: 1, minWidth: 140, fontWeight: '800', color: '#0F172A' },
     statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
     statusBadgeText: { fontSize: 10, fontWeight: '800' },
     subText: { fontSize: 12, fontWeight: '700', color: '#64748B' },
     metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 2 },
     metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     metaText: { fontSize: 12, color: '#475569', fontWeight: '600' },
-    amountGrid: { flexDirection: 'row', gap: 8 },
+    amountGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     amountTile: {
         flex: 1,
+        minWidth: 88,
         backgroundColor: '#F8FAFC',
         borderWidth: 1,
         borderColor: '#E2E8F0',
         borderRadius: 10,
         paddingVertical: 8,
+        paddingHorizontal: 6,
         alignItems: 'center',
     },
     depositTile: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },

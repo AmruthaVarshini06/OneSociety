@@ -22,6 +22,7 @@ import { useAuthStore } from '../../src/store/auth';
 import { normalizeLocale, setAppLanguage, translateIfKnown, translateServerMessage } from '../../src/i18n';
 import { Login3DBackdrop } from '../../src/components/Login3DBackdrop';
 import { Role3DCard } from '../../src/components/Role3DCard';
+import TranslatedText from '../../src/components/TranslatedText';
 import { validateFlatCodeField, extractApiError } from '../../src/utils/validation';
 
 const LANGUAGES = [
@@ -358,7 +359,6 @@ export default function LoginScreen() {
     const isFormEmpty = !identifier.trim() || !password.trim();
     const isSignInDisabled = isSubmitting;
     const societyTitle = selectedSociety?.name || t('login.brandSubtitle');
-    const societySubtitle = `${societyTitle} • Smart Living`;
 
     const stackTranslateY = stackEntrance.interpolate({
         inputRange: [0, 1],
@@ -671,7 +671,9 @@ export default function LoginScreen() {
                     </View>
                     <View>
                       <Text style={styles.navBrandTitle}>OneSociety</Text>
-                      <Text style={styles.navBrandSubtitle} numberOfLines={1}>{societySubtitle}</Text>
+                      <Text style={styles.navBrandSubtitle} numberOfLines={1}>
+                        <TranslatedText style={styles.navBrandSubtitle}>{societyTitle}</TranslatedText>{` • ${t('Smart Living')}`}
+                      </Text>
                     </View>
                   </View>
 
@@ -726,7 +728,9 @@ export default function LoginScreen() {
                       </View>
                       <View style={styles.bannerCopy}>
                         <Text style={styles.bannerTitle}>OneSociety</Text>
-                        <Text style={styles.bannerSub} numberOfLines={1}>{societySubtitle}</Text>
+                        <Text style={styles.bannerSub} numberOfLines={1}>
+                          <TranslatedText style={styles.bannerSub}>{societyTitle}</TranslatedText>{` • ${t('Smart Living')}`}
+                        </Text>
                       </View>
                     </View>
 
@@ -769,7 +773,9 @@ export default function LoginScreen() {
                     <MaterialCommunityIcons name="shield-lock-outline" size={26} color="#FFFFFF" />
                   </View>
                   <Text style={styles.mobileBrandTitle}>OneSociety</Text>
-                  <Text style={styles.mobileBrandSubtitle} numberOfLines={1}>{societySubtitle}</Text>
+                  <Text style={styles.mobileBrandSubtitle} numberOfLines={1}>
+                    <TranslatedText style={styles.mobileBrandSubtitle}>{societyTitle}</TranslatedText>{` • ${t('Smart Living')}`}
+                  </Text>
                 </View>
 
                 <Animated.View

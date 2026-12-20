@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../../../src/store/auth';
 import { listItemRequests, getMyItemRequests, dismissItemRequest, cancelItemRequest } from '../../../../src/services/rental-requests';
 import { formatLocaleDateTime, translateIfKnown } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 
 const CATEGORY_FILTERS = [
     { key: 'ALL', label: 'All' },
@@ -54,10 +55,10 @@ function RequestCard({ item, isOwn, onDismiss, onCancel }) {
         : t('Neighbour');
 
     const statusStyles = {
-        OPEN: { bg: '#DCFCE7', text: '#15803D', border: '#16A34A', label: 'Open' },
-        FULFILLED: { bg: '#DBEAFE', text: '#1D4ED8', border: '#2563EB', label: 'Fulfilled' },
-        CANCELLED: { bg: '#FEE2E2', text: '#B91C1C', border: '#DC2626', label: 'Cancelled' },
-        EXPIRED: { bg: '#F1F5F9', text: '#475569', border: '#94A3B8', label: 'Expired' },
+        OPEN: { bg: '#DCFCE7', text: '#15803D', border: '#16A34A', label: 'rentalRequestStatus.OPEN' },
+        FULFILLED: { bg: '#DBEAFE', text: '#1D4ED8', border: '#2563EB', label: 'rentalRequestStatus.FULFILLED' },
+        CANCELLED: { bg: '#FEE2E2', text: '#B91C1C', border: '#DC2626', label: 'rentalRequestStatus.CANCELLED' },
+        EXPIRED: { bg: '#F1F5F9', text: '#475569', border: '#94A3B8', label: 'rentalRequestStatus.EXPIRED' },
     };
     const st = statusStyles[item.status] || statusStyles.EXPIRED;
     const urgent = item.status === 'OPEN' && isNeededSoon(item.neededFrom);
@@ -71,13 +72,13 @@ function RequestCard({ item, isOwn, onDismiss, onCancel }) {
         <Card.Content style={{ gap: 10 }}>
           <View style={styles.cardHeader}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text variant="titleMedium" style={styles.itemTitle}>
+              <TranslatedText variant="titleMedium" style={styles.itemTitle}>
                 {item.itemName}
-              </Text>
+              </TranslatedText>
               <View style={styles.metaLine}>
                 <MaterialCommunityIcons name="home-outline" size={14} color="#64748B"/>
                 <Text style={styles.subText}>
-                  {isOwn ? t('My Request') : t('Flat {{flat}} • {{name}}', { flat: flatNumber, name: requesterName })}
+                  {isOwn ? t('My Request') : (<>{t('Flat {{flat}}', { flat: flatNumber })} • <TranslatedText style={styles.subText}>{requesterName}</TranslatedText></>)}
                 </Text>
                 <View style={styles.catBadge}>
                   <Text style={styles.catBadgeText}>{translateIfKnown(`rentalCategory.${String(item.category || 'GENERAL').toUpperCase()}`, String(item.category || 'GENERAL').toUpperCase())}</Text>
@@ -109,9 +110,9 @@ function RequestCard({ item, isOwn, onDismiss, onCancel }) {
 
           {item.purpose ? (
             <View style={styles.purposeBox}>
-              <Text style={styles.purposeText} numberOfLines={2}>
+              <TranslatedText style={styles.purposeText} numberOfLines={2}>
                 {item.purpose}
-              </Text>
+              </TranslatedText>
             </View>
           ) : null}
 
@@ -236,9 +237,15 @@ export default function ItemRequestsScreen() {
 
     const baseList = viewMode === 'society' ? (societyData?.requests ?? []) : (Array.isArray(myRequests) ? myRequests : []);
     const displayItems = baseList.filter((r) => {
-        const matchesSearch = searchQuery.trim()
-            ? String(r.itemName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-              String(r.category || '').toLowerCase().includes(searchQuery.toLowerCase())
+        const q = searchQuery.trim().toLowerCase();
+        const itemLabel = translateIfKnown(r.itemName, r.itemName || '');
+        const catKey = `rentalCategory.${String(r.category || 'GENERAL').toUpperCase()}`;
+        const catLabel = translateIfKnown(catKey, r.category || '');
+        const matchesSearch = q
+            ? String(r.itemName || '').toLowerCase().includes(q) ||
+              String(itemLabel || '').toLowerCase().includes(q) ||
+              String(r.category || '').toLowerCase().includes(q) ||
+              String(catLabel || '').toLowerCase().includes(q)
             : true;
         const matchesCat = selectedCategory === 'ALL'
             ? true
@@ -398,7 +405,8 @@ const styles = StyleSheet.create({
     heroSub: { fontSize: 13, color: '#DCFCE7', marginTop: 2 },
     requestBtn: {
         backgroundColor: '#FFFFFF',
-        height: 40,
+        minHeight: 40,
+        paddingVertical: 8,
         paddingHorizontal: 14,
         borderRadius: 10,
         flexDirection: 'row',
@@ -414,6 +422,7 @@ const styles = StyleSheet.create({
     },
     tabRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         backgroundColor: '#F1F5F9',
         borderRadius: 12,
         padding: 4,
@@ -421,7 +430,10 @@ const styles = StyleSheet.create({
     },
     tabBtn: {
         flex: 1,
-        height: 38,
+        minWidth: 120,
+        minHeight: 38,
+        paddingVertical: 8,
+        paddingHorizontal: 10,
         borderRadius: 9,
         flexDirection: 'row',
         alignItems: 'center',
@@ -429,7 +441,7 @@ const styles = StyleSheet.create({
         gap: 6,
     },
     tabBtnActive: { backgroundColor: '#15803D' },
-    tabBtnText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    tabBtnText: { fontSize: 13, fontWeight: '700', color: '#475569', textAlign: 'center', flexShrink: 1 },
     tabBtnTextActive: { color: '#FFFFFF' },
     searchbar: {
         elevation: 0,
@@ -437,7 +449,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
         borderRadius: 12,
-        height: 44,
+        minHeight: 44,
     },
     card: {
         borderRadius: 16,
@@ -446,7 +458,7 @@ const styles = StyleSheet.create({
         borderColor: '#E2E8F0',
         borderLeftWidth: 4,
     },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+    cardHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
     metaLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
     catBadge: {
         backgroundColor: '#F1F5F9',
@@ -494,6 +506,7 @@ const styles = StyleSheet.create({
     detailPillText: { fontSize: 12, color: '#334155', fontWeight: '600' },
     cardActions: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: 10,
         paddingHorizontal: 16,
         paddingBottom: 14,
@@ -501,7 +514,10 @@ const styles = StyleSheet.create({
     },
     dismissBtn: {
         flex: 1,
-        height: 40,
+        minWidth: 120,
+        minHeight: 40,
+        paddingVertical: 9,
+        paddingHorizontal: 10,
         borderRadius: 10,
         backgroundColor: '#F8FAFC',
         borderWidth: 1,
@@ -511,10 +527,13 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 6,
     },
-    dismissBtnText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+    dismissBtnText: { fontSize: 13, fontWeight: '700', color: '#475569', textAlign: 'center', flexShrink: 1 },
     offerBtn: {
         flex: 1,
-        height: 40,
+        minWidth: 120,
+        minHeight: 40,
+        paddingVertical: 9,
+        paddingHorizontal: 10,
         borderRadius: 10,
         backgroundColor: '#16A34A',
         flexDirection: 'row',
@@ -522,10 +541,13 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 6,
     },
-    offerBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
+    offerBtnText: { fontSize: 13, fontWeight: '700', color: '#FFFFFF', textAlign: 'center', flexShrink: 1 },
     cancelBtn: {
         flex: 1,
-        height: 40,
+        minWidth: 120,
+        minHeight: 40,
+        paddingVertical: 9,
+        paddingHorizontal: 10,
         borderRadius: 10,
         backgroundColor: '#FEF2F2',
         borderWidth: 1,
@@ -535,7 +557,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: 6,
     },
-    cancelBtnText: { fontSize: 13, fontWeight: '700', color: '#DC2626' },
+    cancelBtnText: { fontSize: 13, fontWeight: '700', color: '#DC2626', textAlign: 'center', flexShrink: 1 },
     emptyCard: {
         borderRadius: 16,
         backgroundColor: '#FFFFFF',
@@ -554,7 +576,8 @@ const styles = StyleSheet.create({
     emptyTitle: { color: '#1E293B', fontWeight: '700', textAlign: 'center' },
     emptyCtaBtn: {
         marginTop: 4,
-        height: 40,
+        minHeight: 40,
+        paddingVertical: 9,
         paddingHorizontal: 18,
         borderRadius: 10,
         backgroundColor: '#16A34A',
@@ -587,7 +610,9 @@ const styles = StyleSheet.create({
     urgentBadgeText: { fontSize: 10, fontWeight: '800', color: '#B91C1C' },
     repostBtn: {
         flex: 1,
-        height: 40,
+        minHeight: 40,
+        paddingVertical: 9,
+        paddingHorizontal: 10,
         borderRadius: 10,
         backgroundColor: '#F0FDF4',
         borderWidth: 1,

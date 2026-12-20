@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.recordWatchmanSalaryPayment = recordWatchmanSalaryPayment;
 exports.getGuardSalaryRecords = getGuardSalaryRecords;
 exports.getSocietyGuards = getSocietyGuards;
+exports.getSalaryReceiptPdf = getSalaryReceiptPdf;
 const supabase_1 = require("../../config/supabase");
 const maintenance_service_1 = require("../society-help/services/maintenance.service");
 
@@ -73,4 +74,46 @@ async function getGuardSalaryRecords(societyId, _guardUserId) {
             proofPhotos: r.proof_photos || [],
         };
     });
+}
+
+async function getSalaryReceiptPdf(recordId, societyId, lang = 'en') {
+    const { normalizePdfLang } = require('../../shared/pdf/pdf-i18n');
+    const { generateSalaryReceiptPdf } = require('../../shared/pdf/receipt-pdfs.service');
+    const resolvedLang = normalizePdfLang(lang);
+    const res = await (0, supabase_1.query)(
+        `SELECT ml.*, s.name as society_name
+         FROM maintenance_ledgers ml
+         LEFT JOIN societies s ON s.id = ml.society_id
+         WHERE ml.id = $1 AND ml.society_id = $2 AND ml.category = 'Security staff salary'`,
+        [recordId, societyId]
+    );
+    const row = res.rows[0];
+    if (!row) {
+        const err = new Error('Salary record not found');
+        err.statusCode = 404;
+        throw err;
+    }
+    const desc = row.description || '';
+    const monthMatch = desc.match(/\b(\d{4}-\d{2})\b/);
+    const payrollMonth = monthMatch
+        ? monthMatch[1]
+        : row.transaction_date
+            ? new Date(row.transaction_date).toISOString().slice(0, 7)
+            : '';
+    const pdfBuffer = await generateSalaryReceiptPdf({
+        societyName: row.society_name || 'Green Valley Apartments',
+        entryNumber: row.entry_number || `SAL-${String(row.id).slice(0, 8).toUpperCase()}`,
+        date: row.transaction_date || row.created_at,
+        payrollMonth,
+        amountPaise: Number(row.amount_paise || 0),
+        payeeOrPayer: row.payee_or_payer || 'Security Guard',
+        paymentMode: row.payment_mode || 'BANK_TRANSFER',
+        status: 'CREDITED',
+        description: desc,
+    }, resolvedLang);
+    const suffix = resolvedLang === 'en' ? '' : `-${resolvedLang}`;
+    return {
+        filename: `salary-slip-${payrollMonth || String(recordId).slice(0, 8)}${suffix}.pdf`,
+        pdfBuffer,
+    };
 }

@@ -217,7 +217,7 @@ async function getMaintenanceDues(societyId, user, month) {
         },
     };
 }
-async function payMaintenanceInApp(dueId, residentUserId, societyId, amountPaise) {
+async function payMaintenanceInApp(dueId, residentUserId, societyId, amountPaise, paymentMode = 'IN_APP') {
     const dueRes = await (0, supabase_1.query)('SELECT * FROM maintenance_dues WHERE id = $1 AND society_id = $2', [dueId, societyId]);
     if (dueRes.rows.length === 0)
         throw new Error('Maintenance due record not found');
@@ -226,10 +226,16 @@ async function payMaintenanceInApp(dueId, residentUserId, societyId, amountPaise
         throw new Error('This maintenance due has already been paid.');
     }
     const receiptNumber = `REC-${due.billing_month.replace('-', '')}-${due.flat_code}`;
-    const paidPaise = amountPaise || Number(due.amount_paise);
+    const expectedPaise = Number(due.amount_paise);
+    const hasExplicitAmount = amountPaise !== undefined && amountPaise !== null && amountPaise !== '';
+    const paidPaise = hasExplicitAmount ? Number(amountPaise) : expectedPaise;
+    if (!Number.isFinite(paidPaise) || paidPaise < expectedPaise) {
+        throw new Error('Paid amount cannot be less than the due amount.');
+    }
+    const resolvedMode = paymentMode === 'RAZORPAY_SANDBOX' ? 'RAZORPAY_SANDBOX' : 'IN_APP';
     await (0, supabase_1.query)(`UPDATE maintenance_dues 
-     SET status = 'PAID', paid_amount_paise = $1, paid_at = NOW(), payment_mode = 'IN_APP', receipt_number = $2
-     WHERE id = $3`, [paidPaise, receiptNumber, dueId]);
+     SET status = 'PAID', paid_amount_paise = $1, paid_at = NOW(), payment_mode = $2, receipt_number = $3
+     WHERE id = $4 AND society_id = $5`, [paidPaise, resolvedMode, receiptNumber, dueId, societyId]);
     const balRes = await (0, supabase_1.query)('SELECT balance_after_paise FROM maintenance_ledgers WHERE society_id = $1 ORDER BY transaction_date DESC, created_at DESC LIMIT 1', [societyId]);
     const currentBal = balRes.rows[0] ? Number(balRes.rows[0].balance_after_paise) : 15000000;
     const newBal = currentBal + paidPaise;
@@ -543,20 +549,30 @@ async function createMaintenanceRazorpayOrder(dueId, residentUserId, societyId) 
 }
 
 async function verifyMaintenanceRazorpayPayment(dueId, residentUserId, societyId, dto) {
-    const ok = (0, razorpay_adapter_1.verifyRazorpaySignature)(dto.razorpayOrderId, dto.razorpayPaymentId, dto.razorpaySignature);
+    const razorpayOrderId = dto?.razorpayOrderId || dto?.razorpay_order_id;
+    const razorpayPaymentId = dto?.razorpayPaymentId || dto?.razorpay_payment_id;
+    const razorpaySignature = dto?.razorpaySignature || dto?.razorpay_signature;
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+        throw new Error('Missing Razorpay order ID, payment ID, or signature.');
+    }
+    const ok = (0, razorpay_adapter_1.verifyRazorpaySignature)(razorpayOrderId, razorpayPaymentId, razorpaySignature);
     if (!ok) {
         throw new Error('Invalid Razorpay sandbox payment signature.');
     }
-    const result = await payMaintenanceInApp(dueId, residentUserId, societyId, dto.amountPaise);
-    autoGenerateMonthlyStatement(societyId, new Date());
+    const result = await payMaintenanceInApp(dueId, residentUserId, societyId, dto?.amountPaise, 'RAZORPAY_SANDBOX');
+    Promise.resolve(autoGenerateMonthlyStatement(societyId, new Date())).catch((err) => {
+        console.error('[MAINTENANCE] autoGenerateMonthlyStatement failed:', err);
+    });
     return {
         ...result,
         paymentMode: 'RAZORPAY_SANDBOX',
-        razorpayPaymentId: dto.razorpayPaymentId,
+        razorpayPaymentId,
     };
 }
 
-async function getDueReceiptPdf(dueId, societyId, user) {
+async function getDueReceiptPdf(dueId, societyId, user, lang = 'en') {
+    const { normalizePdfLang } = require('../../../shared/pdf/pdf-i18n');
+    const resolvedLang = normalizePdfLang(lang);
     const dueRes = await (0, supabase_1.query)(
         `SELECT md.*, u.full_name as resident_full_name, u.username as resident_username
          FROM maintenance_dues md
@@ -582,21 +598,25 @@ async function getDueReceiptPdf(dueId, societyId, user) {
         paymentMode: d.payment_mode || 'RAZORPAY_SANDBOX',
         status: d.status,
         paidAt: d.paid_at,
-    }, societyName);
+    }, societyName, resolvedLang);
+    const langSuffix = resolvedLang === 'en' ? '' : `-${resolvedLang}`;
     return {
-        filename: `receipt-${d.flat_code}-${d.billing_month}.pdf`,
+        filename: `receipt-${d.flat_code}-${d.billing_month}${langSuffix}.pdf`,
         pdfBuffer,
     };
 }
 
-async function getMonthlyStatementPdf(societyId, month) {
+async function getMonthlyStatementPdf(societyId, month, lang = 'en') {
+    const { normalizePdfLang } = require('../../../shared/pdf/pdf-i18n');
+    const resolvedLang = normalizePdfLang(lang);
     const accounts = await getMaintenanceAccounts(societyId, { includeAllEntries: true });
     const socRes = await (0, supabase_1.query)('SELECT name FROM societies WHERE id = $1', [societyId]);
     const societyName = socRes.rows[0]?.name || 'Green Valley Apartments';
     const targetMonth = month || accounts.availableStatementMonths?.[0] || toYearMonth(new Date());
-    const pdfBuffer = await (0, maintenance_pdf_service_1.generateMonthlyStatementPdf)(accounts, targetMonth, societyName);
+    const pdfBuffer = await (0, maintenance_pdf_service_1.generateMonthlyStatementPdf)(accounts, targetMonth, societyName, resolvedLang);
+    const langSuffix = resolvedLang === 'en' ? '' : `-${resolvedLang}`;
     return {
-        filename: `maintenance-statement-${targetMonth}.pdf`,
+        filename: `maintenance-statement-${targetMonth}${langSuffix}.pdf`,
         pdfBuffer,
     };
 }

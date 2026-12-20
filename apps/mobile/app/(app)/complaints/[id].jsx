@@ -8,6 +8,7 @@ import { useAuthStore } from '../../../src/store/auth';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleDateTime, formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
 import TranslatedText from '../../../src/components/TranslatedText';
+import SpeakButton from '../../../src/components/SpeakButton';
 
 function safeDateStr(val, withTime = false, t) {
     if (!val)
@@ -43,11 +44,11 @@ export default function IssueDetailsScreen() {
         setSubmittingRating(true);
         try {
             await rateComplaint(id, { rating: selectedRating, review: ratingReview.trim() });
-            Alert.alert('Thank You!', `Your ${selectedRating}/5 rating has been recorded for this repair.`);
+            Alert.alert(t('Thank You!'), t('Your {{rating}}/5 rating has been recorded for this repair.', { rating: selectedRating }));
             setRatingReview('');
             fetchDetails();
         } catch (err) {
-            Alert.alert('Rating Notice', err.response?.data?.error || 'Could not submit rating.');
+            Alert.alert(t('Rating Notice'), err.response?.data?.error || t('Could not submit rating.'));
         } finally {
             setSubmittingRating(false);
         }
@@ -181,6 +182,11 @@ export default function IssueDetailsScreen() {
                   <View style={[styles.badge, { backgroundColor: st.bg }]}>
                     <Text style={[styles.badgeText, { color: st.color }]}>{t(st.label)}</Text>
                   </View>
+                  <SpeakButton
+                    text={`${issue.title}. ${t(pr.label)}. ${t(st.label)}.`}
+                    label={t('Listen')}
+                    compact
+                  />
                 </View>
               </View>
 
@@ -224,21 +230,23 @@ export default function IssueDetailsScreen() {
                   <MaterialCommunityIcons name="robot-outline" size={16} color="#4338CA"/>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.reasonLabel}>
-                      AI Classification: {issue.effectiveCategory || issue.category}
+                      {t('AI Classification:')}{' '}
+                      {t(issue.effectiveCategory || issue.category)}
                       {issue.aiConfidence !== null && issue.aiConfidence !== undefined ? ` (${Math.round(issue.aiConfidence * 100)}%)` : ''}
-                      {issue.aiSeverity ? ` • Severity ${issue.aiSeverity}/5` : ''}
+                      {issue.aiSeverity ? ` • ${t('Severity {{n}}/5', { n: issue.aiSeverity })}` : ''}
                     </Text>
                     <TranslatedText style={styles.reasonContent}>{issue.priorityReason}</TranslatedText>
                     {issue.slaDeadlineAt && (
                       <Text style={{ fontSize: 11, color: issue.slaStatus === 'ESCALATED' ? '#B91C1C' : '#312E81', fontWeight: '700', marginTop: 3 }}>
-                        SLA Status: {issue.slaStatus} • Deadline: {safeDateStr(issue.slaDeadlineAt, true, t)}
+                        {t('SLA Status:')} {t(issue.slaStatus)} • {t('Deadline:')} {safeDateStr(issue.slaDeadlineAt, true, t)}
                       </Text>
                     )}
                     {issue.assignedProvider && (
                       <Text style={{ fontSize: 11, color: '#15803D', fontWeight: '700', marginTop: 2 }}>
-                        ✅ Assigned: {issue.assignedProvider.name} ({issue.assignedProvider.category})
+                        ✅ {t('Assigned:')}{' '}
+                        <TranslatedText>{issue.assignedProvider.name}</TranslatedText> ({t(issue.assignedProvider.category)})
                         {issue.assignedProvider.phone ? ` • ${issue.assignedProvider.phone}` : ''}
-                        {issue.step1AutoCompleted ? ' — Step 1 Auto-Completed' : ''}
+                        {issue.step1AutoCompleted ? ` — ${t('Step 1 Auto-Completed')}` : ''}
                       </Text>
                     )}
                   </View>
@@ -320,7 +328,7 @@ export default function IssueDetailsScreen() {
                 {issue.assignedVendors.map((v, idx) => (
                   <View key={idx} style={styles.vendorRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.vendorName}>{v.vendorName}</Text>
+                      <TranslatedText style={styles.vendorName}>{v.vendorName}</TranslatedText>
                       <Text style={styles.vendorTrade}>
                         {translateIfKnown(`vendor.trade.${v.trade}`, v.trade)} • {v.vendorType === 'SERVICE_HUB' ? t('ServiceHub Pro') : t('Local Vendor')}
                       </Text>
@@ -443,7 +451,7 @@ export default function IssueDetailsScreen() {
               <Card.Content style={{ gap: 8 }}>
                 <View style={styles.secHeader}>
                   <MaterialCommunityIcons name="star-outline" size={18} color="#B45309"/>
-                  <Text style={[styles.sectionTitle, { color: '#92400E' }]}>Rate Completed Repair</Text>
+                  <Text style={[styles.sectionTitle, { color: '#92400E' }]}>{t('Rate Completed Repair')}</Text>
                 </View>
                 {issue.myRating ? (
                   <View style={{ gap: 2 }}>
@@ -451,7 +459,7 @@ export default function IssueDetailsScreen() {
                       {'★'.repeat(issue.myRating.rating)}{'☆'.repeat(5 - issue.myRating.rating)} ({issue.myRating.rating}/5)
                     </Text>
                     {issue.myRating.review ? <Text style={{ fontSize: 13, color: '#334155', fontStyle: 'italic' }}>"{issue.myRating.review}"</Text> : null}
-                    <Text style={{ fontSize: 11, color: '#64748B' }}>Thank you — your rating is recorded and visible to the President.</Text>
+                    <Text style={{ fontSize: 11, color: '#64748B' }}>{t('Thank you — your rating is recorded and visible to the President.')}</Text>
                   </View>
                 ) : (
                   <>
@@ -464,7 +472,7 @@ export default function IssueDetailsScreen() {
                       <Text style={{ fontWeight: '800', color: '#92400E', marginLeft: 4 }}>{selectedRating}/5</Text>
                     </View>
                     <TextInput
-                      label="Optional Feedback / Review"
+                      label={t('Optional Feedback / Review')}
                       value={ratingReview}
                       onChangeText={setRatingReview}
                       mode="outlined"
@@ -473,7 +481,7 @@ export default function IssueDetailsScreen() {
                       style={{ backgroundColor: '#FFFFFF' }}
                     />
                     <Button mode="contained" buttonColor="#D97706" loading={submittingRating} onPress={handleSubmitRating}>
-                      Submit Rating
+                      {t('Submit Rating')}
                     </Button>
                   </>
                 )}

@@ -70,4 +70,11 @@ router.post('/:id/confirm-receipt', auth_1.authenticate, async (req, res) => {
     const payment = await svc.confirmReceipt(req.params.id, req.user.userId);
     res.json(payment);
 });
+router.get('/:id/receipt', auth_1.authenticate, validateParams(idParamSchema), async (req, res) => {
+    const { resolveRequestLang } = require('../../../shared/pdf/pdf-i18n');
+    const { sendPdfResponse } = require('../../../shared/pdf/pdf-builder');
+    const lang = resolveRequestLang(req);
+    const { filename, pdfBuffer } = await svc.getServicePaymentReceiptPdf(req.params.id, req.user.userId, req.user.societyId, req.user.role, lang);
+    sendPdfResponse(res, filename, pdfBuffer);
+});
 exports.default = router;

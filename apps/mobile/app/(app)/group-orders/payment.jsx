@@ -15,21 +15,40 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getGroupOrder } from '../../../src/services/group-orders';
-import { getMyCommitment, initiatePayment, confirmPayment } from '../../../src/services/commitments';
+import { getMyCommitment, initiatePayment, confirmPayment, downloadCommitmentReceiptPdf } from '../../../src/services/commitments';
 import { openRazorpayCheckout } from '../../../src/utils/razorpayCheckout';
+import { downloadAuthenticatedPdf, getActivePdfLanguage } from '../../../src/utils/downloadPdf';
 import { formatLocaleDateTime, formatLocaleNumber, translateIfKnown } from '../../../src/i18n';
+import SpeakButton from '../../../src/components/SpeakButton';
+import TranslatedText from '../../../src/components/TranslatedText';
+import { speakText } from '../../../src/utils/voice';
 
 function formatPaise(paise) {
     return `₹${formatLocaleNumber((paise || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
 
 export default function GroupOrderPaymentScreen() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { id } = useLocalSearchParams();
     const router = useRouter();
     const queryClient = useQueryClient();
     const [isProcessing, setIsProcessing] = useState(false);
+    const [downloadingReceipt, setDownloadingReceipt] = useState(false);
     const [feedback, setFeedback] = useState({ type: '', text: '' });
+
+    const handleDownloadReceipt = async () => {
+        try {
+            setDownloadingReceipt(true);
+            const lang = getActivePdfLanguage();
+            await downloadAuthenticatedPdf({
+                requestFn: () => downloadCommitmentReceiptPdf(id, lang),
+                fallbackFilename: `group-order-receipt-${String(id).slice(0, 8)}.pdf`,
+                fallbackError: t('Failed to download receipt PDF.'),
+            });
+        } finally {
+            setDownloadingReceipt(false);
+        }
+    };
 
     const { data: orderData, isLoading: isOrderLoading } = useQuery({
         queryKey: ['group-order', id],
@@ -89,12 +108,14 @@ export default function GroupOrderPaymentScreen() {
             setIsProcessing(false);
             queryClient.invalidateQueries({ queryKey: ['my-commitment', id] });
             queryClient.invalidateQueries({ queryKey: ['group-order', id] });
+            const okText = t('Your payment is now safely held in society escrow.');
+            speakText(`${t('Payment Successful!')} ${okText}`, i18n.language);
             setFeedback({
                 type: 'success',
-                text: t('Your payment is now safely held in society escrow.'),
+                text: okText,
             });
             if (Platform.OS !== 'web') {
-                Alert.alert(t('Payment Successful!'), t('Your payment is now safely held in society escrow.'));
+                Alert.alert(t('Payment Successful!'), okText);
             }
         },
         onError: (err) => {
@@ -174,13 +195,22 @@ export default function GroupOrderPaymentScreen() {
                             </View>
                             <View style={{ flex: 1 }}>
                                 <Text style={styles.heroEyebrow}>{t('GROUP BUYING • ESCROW PAYMENT')}</Text>
-                                <Text style={styles.heroTitle}>{order.productName}</Text>
+                                <TranslatedText style={styles.heroTitle}>{order.productName}</TranslatedText>
                             </View>
                             <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
                                 <Text style={[styles.statusBadgeText, { color: statusText }]}>
                                     {translateIfKnown(`groupOrders.status.${commitment.status}`, commitment.status)}
                                 </Text>
                             </View>
+                        </View>
+
+                        <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+                            <SpeakButton
+                                text={`${order.productName}. ${t('Quantity')}: ${qty} ${unitLabel}. ${t('Total Payable')}: ${formatPaise(commitment.totalAmountPaise)}.`}
+                                label={t('Listen')}
+                                variant="dark"
+                                compact
+                            />
                         </View>
 
                         <View style={styles.kpiRow}>
@@ -271,6 +301,17 @@ export default function GroupOrderPaymentScreen() {
                                     { amount: formatPaise(commitment.totalAmountPaise) }
                                 )}
                             </Text>
+                            <TouchableOpacity
+                                style={[styles.payBtn, { backgroundColor: '#15803D', marginTop: 4 }, downloadingReceipt && { opacity: 0.7 }]}
+                                activeOpacity={0.85}
+                                disabled={downloadingReceipt}
+                                onPress={handleDownloadReceipt}
+                            >
+                                <MaterialCommunityIcons name="file-pdf-box" size={18} color="#FFFFFF" />
+                                <Text style={styles.payBtnText}>
+                                    {downloadingReceipt ? t('Downloading...') : t('Download Official PDF Receipt')}
+                                </Text>
+                            </TouchableOpacity>
                         </View>
                     ) : null}
 

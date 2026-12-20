@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { listOffers, selectOffer } from '../../../../src/services/offers';
 import { getGroupOrder } from '../../../../src/services/group-orders';
 import { formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 function formatPaise(p) {
     return `₹${formatLocaleNumber((p || 0) / 100, undefined, { minimumFractionDigits: 2 })}`;
 }
@@ -34,11 +35,17 @@ function OfferCard({ offer, unit, totalDemand, canSelect, onSelect, selecting, }
       <Card.Content>
         <View style={styles.cardHeader}>
           <View style={styles.flex1}>
-            <Text variant="titleMedium" style={styles.businessName}>
-              {supplier?.businessName ?? t('Supplier')}
-            </Text>
+            {supplier?.businessName ? (
+              <TranslatedText variant="titleMedium" style={styles.businessName}>
+                {supplier.businessName}
+              </TranslatedText>
+            ) : (
+              <Text variant="titleMedium" style={styles.businessName}>
+                {t('Supplier')}
+              </Text>
+            )}
             <Text variant="bodySmall" style={styles.mutedText}>
-              {supplier?.contactName} · {supplier?.contactPhone}
+              {supplier?.contactName ? <TranslatedText style={styles.mutedText}>{supplier.contactName}</TranslatedText> : null}{supplier?.contactName ? ' · ' : ''}{supplier?.contactPhone}
             </Text>
           </View>
           <Chip compact style={[styles.statusChip, { backgroundColor: statusColor }]} textStyle={styles.chipText}>

@@ -362,12 +362,12 @@ export default function ServiceChatScreen() {
                                 color="#FFFFFF"
                             />
                             <View style={styles.chatHeroMeta}>
-                                <Text style={styles.chatHeroName} numberOfLines={1}>
+                                <TranslatedText style={styles.chatHeroName} numberOfLines={1}>
                                     {partnerName}
-                                </Text>
-                                <Text style={styles.chatHeroTopic} numberOfLines={1}>
+                                </TranslatedText>
+                                <TranslatedText style={styles.chatHeroTopic} numberOfLines={1}>
                                     {serviceTopic}
-                                </Text>
+                                </TranslatedText>
                             </View>
                         </View>
 

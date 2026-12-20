@@ -204,7 +204,7 @@ export default function PresidentHomeScreen() {
                   </View>
                   <View>
                     <Text style={styles.kpiLabel}>{t('Treasury Balance')}</Text>
-                    <Text style={styles.kpiValue}>₹{balanceRupees.toLocaleString('en-IN')}</Text>
+                    <Text style={styles.kpiValue}>₹{formatLocaleNumber(balanceRupees)}</Text>
                   </View>
                 </View>
               </View>
@@ -233,7 +233,7 @@ export default function PresidentHomeScreen() {
                           style={[styles.secBtn, { borderColor: m.accent }]}
                           onPress={m.secondaryAction.onPress}
                         >
-                          <Text style={[styles.secBtnText, { color: m.accent }]} numberOfLines={1}>
+                          <Text style={[styles.secBtnText, { color: m.accent }]}>
                             {m.secondaryAction.label}
                           </Text>
                         </TouchableOpacity>
@@ -242,7 +242,7 @@ export default function PresidentHomeScreen() {
                         style={[styles.priBtn, { backgroundColor: m.accent }]}
                         onPress={m.primaryAction.onPress}
                       >
-                        <Text style={styles.priBtnText} numberOfLines={1}>
+                        <Text style={styles.priBtnText}>
                           {m.primaryAction.label}
                         </Text>
                       </TouchableOpacity>
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
         shadowRadius: 12,
         elevation: 4,
     },
-    heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+    heroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
     societyEyebrow: { fontSize: 11, fontWeight: '800', color: '#BFDBFE', letterSpacing: 0.8 },
     presidentName: { fontWeight: '800', color: '#FFFFFF', marginTop: 2 },
     badgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
@@ -303,9 +303,10 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    kpiRow: { flexDirection: 'row', gap: 10 },
+    kpiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     kpiCard: {
         flex: 1,
+        minWidth: 140,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
@@ -325,9 +326,10 @@ const styles = StyleSheet.create({
     kpiValue: { fontSize: 15, fontWeight: '800', color: '#FFFFFF', marginTop: 1 },
     sectionBlock: { gap: 10 },
     sectionTitle: { fontSize: 11, fontWeight: '800', color: '#64748B', letterSpacing: 0.8 },
-    quickGrid: { flexDirection: 'row', gap: 10 },
+    quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     quickTile: {
         flex: 1,
+        minWidth: 92,
         backgroundColor: '#FFFFFF',
         borderRadius: 14,
         paddingVertical: 12,
@@ -338,11 +340,13 @@ const styles = StyleSheet.create({
         borderColor: '#E2E8F0',
     },
     quickIconBox: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-    quickLabel: { fontSize: 12, fontWeight: '700', color: '#1E293B' },
+    quickLabel: { fontSize: 12, fontWeight: '700', color: '#1E293B', textAlign: 'center' },
     modulesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     moduleCard: {
         flexGrow: 1,
-        flexBasis: 340,
+        flexBasis: 300,
+        minWidth: 260,
+        maxWidth: '100%',
         backgroundColor: '#FFFFFF',
         borderRadius: 16,
         padding: 16,
@@ -356,23 +360,27 @@ const styles = StyleSheet.create({
     categoryTag: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
     cardTitle: { fontWeight: '800', color: '#0F172A' },
     cardSub: { fontSize: 12, color: '#475569', lineHeight: 18, flex: 1 },
-    cardActions: { flexDirection: 'row', gap: 8, marginTop: 4 },
+    cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
     secBtn: {
         flex: 1,
+        minWidth: 110,
         borderWidth: 1,
         borderRadius: 10,
         paddingVertical: 10,
         paddingHorizontal: 10,
         alignItems: 'center',
+        justifyContent: 'center',
         backgroundColor: '#FFFFFF',
     },
-    secBtnText: { fontSize: 12, fontWeight: '700' },
+    secBtnText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
     priBtn: {
         flex: 1,
+        minWidth: 110,
         borderRadius: 10,
         paddingVertical: 10,
         paddingHorizontal: 10,
         alignItems: 'center',
+        justifyContent: 'center',
     },
-    priBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+    priBtnText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
 });

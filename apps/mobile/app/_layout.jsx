@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { PaperProvider, MD3LightTheme } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -40,6 +41,25 @@ export default function RootLayout() {
             mounted = false;
         };
     }, []);
+    useEffect(() => {
+        if (Platform.OS === 'web' && typeof document !== 'undefined') {
+            const syncLang = (lng) => {
+                document.documentElement.lang = (lng || i18n.language || 'en').split('-')[0];
+            };
+            syncLang(i18n.language);
+            if (!document.title) {
+                document.title = 'OneSociety';
+            }
+            document.documentElement.style.overflowX = 'hidden';
+            if (document.body) {
+                document.body.style.overflowX = 'hidden';
+            }
+            i18n.on('languageChanged', syncLang);
+            return () => {
+                i18n.off('languageChanged', syncLang);
+            };
+        }
+    }, [i18nReady]);
     useEffect(() => {
         if (fontsLoaded && i18nReady) {
             SplashScreen.hideAsync();

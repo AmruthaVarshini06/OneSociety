@@ -41,6 +41,7 @@ const { paymentLimiter, writeApiLimiter } = require("../../../middleware/rateLim
 const router = (0, express_1.Router)({ mergeParams: true });
 router.use(auth_1.authenticate);
 router.get('/mine', (0, requireRole_1.requireRole)('resident', 'president'), ctrl.getMyCommitment);
+router.get('/mine/receipt', (0, requireRole_1.requireRole)('resident', 'president'), ctrl.downloadMyReceipt);
 router.post('/mine/pay/initiate', (0, requireRole_1.requireRole)('resident', 'president'), paymentLimiter, ctrl.initiatePayment);
 router.post('/mine/pay/confirm', (0, requireRole_1.requireRole)('resident', 'president'), paymentLimiter, ctrl.confirmPayment);
 router.post('/open', (0, requireRole_1.requireRole)('president'), writeApiLimiter, ctrl.openOrder);

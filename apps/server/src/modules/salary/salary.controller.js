@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.recordWatchmanSalaryHandler = recordWatchmanSalaryHandler;
 exports.getGuardSalaryRecordsHandler = getGuardSalaryRecordsHandler;
 exports.getSocietyGuardsHandler = getSocietyGuardsHandler;
+exports.downloadSalaryReceiptHandler = downloadSalaryReceiptHandler;
 const salary_service_1 = require("./salary.service");
 
 async function recordWatchmanSalaryHandler(req, res) {
@@ -62,5 +63,23 @@ async function getSocietyGuardsHandler(req, res) {
     }
     catch (err) {
         res.status(500).json({ error: err.message || 'Failed to fetch society guards.' });
+    }
+}
+
+async function downloadSalaryReceiptHandler(req, res) {
+    try {
+        const user = req.user;
+        if (user.role !== 'guard' && user.role !== 'president') {
+            res.status(403).json({ error: 'Only guards and the president can download salary receipts.' });
+            return;
+        }
+        const { resolveRequestLang } = require('../../shared/pdf/pdf-i18n');
+        const { sendPdfResponse } = require('../../shared/pdf/pdf-builder');
+        const lang = resolveRequestLang(req);
+        const { filename, pdfBuffer } = await (0, salary_service_1.getSalaryReceiptPdf)(req.params.id, user.societyId, lang);
+        sendPdfResponse(res, filename, pdfBuffer);
+    }
+    catch (err) {
+        res.status(err.statusCode || 400).json({ error: err.message || 'Failed to generate salary slip PDF.' });
     }
 }

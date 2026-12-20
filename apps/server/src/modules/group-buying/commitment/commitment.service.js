@@ -7,6 +7,7 @@ exports.confirmPayment = confirmPayment;
 exports.closePaymentWindow = closePaymentWindow;
 exports.getCommitmentSummary = getCommitmentSummary;
 exports.getMyCommitment = getMyCommitment;
+exports.getCommitmentReceiptPdf = getCommitmentReceiptPdf;
 const supabase_1 = require("../../../config/supabase");
 const pricing_1 = require("../pricing/pricing");
 const group_order_service_1 = require("../group-order/group-order.service");
@@ -229,7 +230,12 @@ async function closePaymentWindow(orderId, societyId, actorId) {
     return { ...order, status: finalStatus };
 }
 async function getCommitmentSummary(orderId, societyId) {
-    const orderRes = await (0, supabase_1.query)(`SELECT individual_price_paise, selected_tier_price_paise FROM group_orders WHERE id = $1`, [orderId]);
+    const orderRes = await (0, supabase_1.query)(`SELECT individual_price_paise, selected_tier_price_paise FROM group_orders WHERE id = $1 AND society_id = $2`, [orderId, societyId]);
+    if (orderRes.rows.length === 0) {
+        const err = new Error('Group order not found');
+        err.statusCode = 404;
+        throw err;
+    }
     const orderRow = orderRes.rows[0] || {};
     const orderIndividualPaise = Number(orderRow.individual_price_paise || 0);
 
@@ -303,4 +309,50 @@ async function getMyCommitment(orderId, userId) {
     if (!res.rows[0])
         return null;
     return mapCommitment(res.rows[0]);
+}
+async function getCommitmentReceiptPdf(orderId, userId, societyId, lang = 'en') {
+    const { normalizePdfLang } = require('../../../shared/pdf/pdf-i18n');
+    const { generateGroupBuyingReceiptPdf } = require('../../../shared/pdf/receipt-pdfs.service');
+    const resolvedLang = normalizePdfLang(lang);
+    const res = await (0, supabase_1.query)(`SELECT c.*, g.title as product_title, g.unit_name, g.individual_price_paise, g.selected_tier_price_paise,
+        f.number as flat_number, b.name as block_name, u.full_name as user_full_name, u.username as user_username, s.name as society_name
+      FROM commitments c
+      JOIN group_orders g ON g.id = c.group_order_id
+      LEFT JOIN flats f ON f.id = c.flat_id
+      LEFT JOIN blocks b ON b.id = f.block_id
+      LEFT JOIN users u ON u.id = c.user_id
+      LEFT JOIN societies s ON s.id = g.society_id
+      WHERE c.group_order_id = $1 AND c.user_id = $2 AND g.society_id = $3`, [orderId, userId, societyId]);
+    const row = res.rows[0];
+    if (!row)
+        throw httpError(404, 'No commitment found for your account');
+    if (!['PAID', 'REFUNDED'].includes(String(row.status || '').toUpperCase())) {
+        throw httpError(400, 'Receipt is only available after payment');
+    }
+    const flatLabel = row.block_name ? `${row.block_name}-${row.flat_number}` : row.flat_number || '-';
+    const unitPricePaise = Number(row.price_per_unit_paise || row.selected_tier_price_paise || 0) ||
+        Math.round(Number(row.total_amount_paise || 0) / Math.max(1, Number(row.quantity || 1)));
+    const pdfBuffer = await generateGroupBuyingReceiptPdf({
+        receiptNumber: row.receipt_number || `GRP-${String(row.id).slice(0, 8).toUpperCase()}`,
+        orderId: String(row.group_order_id),
+        societyName: row.society_name || 'Green Valley Apartments',
+        residentName: row.user_full_name || row.user_username || 'Flat Resident',
+        flatNumber: flatLabel,
+        productName: row.product_title || 'Group Order',
+        unit: row.unit_name || 'units',
+        quantityWanted: Number(row.quantity || 0),
+        unitPricePaise,
+        individualPricePaise: Number(row.individual_price_paise || 0),
+        totalAmountPaise: Number(row.total_amount_paise || 0),
+        paymentMode: row.payment_method || 'RAZORPAY',
+        status: row.status,
+        razorpayOrderId: row.razorpay_order_id,
+        razorpayPaymentId: row.razorpay_payment_id,
+        paidAt: row.paid_at || row.created_at,
+    }, resolvedLang);
+    const suffix = resolvedLang === 'en' ? '' : `-${resolvedLang}`;
+    return {
+        filename: `group-order-receipt-${String(orderId).slice(0, 8)}${suffix}.pdf`,
+        pdfBuffer,
+    };
 }

@@ -25,6 +25,9 @@ import {
 } from '../services/society-help';
 import apiClient from '../api/client';
 import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../i18n';
+import SpeakButton from './SpeakButton';
+import TranslatedText from './TranslatedText';
+import { downloadAuthenticatedPdf, getActivePdfLanguage } from '../utils/downloadPdf';
 
 export default function TransparentLedgerView({
     isPresident = false,
@@ -81,36 +84,15 @@ export default function TransparentLedgerView({
             const targetMonth = selectedLedgerMonth !== 'ALL'
                 ? selectedLedgerMonth
                 : (data?.availableStatementMonths?.[0] || new Date().toISOString().slice(0, 7));
-            const res = await downloadMonthlyStatementPdf(targetMonth);
-            if (Platform.OS === 'web') {
-                const blob = res.data instanceof Blob
-                    ? res.data
-                    : new Blob([res.data], { type: 'application/pdf' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `maintenance-statement-${targetMonth}.pdf`;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 1500);
-            } else {
-                Alert.alert(t('Statement Ready'), `${t('Monthly statement PDF generated for')} ${targetMonth}.`);
-            }
-        } catch (err) {
-            let errMsg = err.response?.data?.error || err.message || t('Failed to download monthly statement PDF.');
-            if (Platform.OS === 'web' && err.response?.data instanceof Blob) {
-                try {
-                    const parsed = JSON.parse(await err.response.data.text());
-                    if (parsed?.error) errMsg = parsed.error;
-                } catch {
-                }
-            }
-            if (Platform.OS === 'web' && typeof window !== 'undefined') {
-                window.alert(errMsg);
-            } else {
-                Alert.alert(t('Error'), errMsg);
-            }
+            const lang = getActivePdfLanguage();
+            await downloadAuthenticatedPdf({
+                requestFn: () => downloadMonthlyStatementPdf(targetMonth, lang),
+                fallbackFilename: `maintenance-statement-${targetMonth}.pdf`,
+                readyTitle: t('Statement Ready'),
+                readyMessage: `${t('Monthly statement PDF generated for')} ${targetMonth}.`,
+                errorTitle: t('Error'),
+                fallbackError: t('Failed to download monthly statement PDF.'),
+            });
         } finally {
             setDownloadingPdf(false);
         }
@@ -231,9 +213,7 @@ export default function TransparentLedgerView({
         const str = String(raw);
         const match = str.match(/^(\d{4})-(\d{2})/);
         if (match) {
-            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            const idx = parseInt(match[2], 10) - 1;
-            return `${months[idx] || match[2]} '${match[1].slice(2)}`;
+            return formatLocaleDate(new Date(Number(match[1]), Number(match[2]) - 1, 1), { month: 'short', year: '2-digit' });
         }
         return str;
     };
@@ -252,23 +232,29 @@ export default function TransparentLedgerView({
     const sortedMonthlyChartData = [...(data?.monthlyChartData || [])].sort(
         (a, b) => parseMonthTimestamp(a.month) - parseMonthTimestamp(b.month)
     );
+    const ledgerVoiceSummary = `${t('TOTAL SOCIETY FUND BALANCE')}: ₹${formatLocaleNumber(balanceRs)}. ${t('Dues Collected')}: ₹${formatLocaleNumber(incomeRs)}. ${t('Expense')}: ₹${formatLocaleNumber(expenseRs)}.${(data?.anomalyCount || 0) > 0 ? ` ${data.anomalyCount} ${t('Unusual Expense(s) Flagged (>30% above 6-month average)')}.` : ''}`;
 
     const body = (
       <View style={styles.innerWrap}>
         <View style={styles.balanceCard}>
           <View style={styles.balanceTopRow}>
             <Text style={styles.balanceLabel}>{t('TOTAL SOCIETY FUND BALANCE')}</Text>
-            {isPresident ? (
-              <TouchableOpacity
-                style={styles.refreshMiniBtn}
-                onPress={() => {
-                    setRefreshing(true);
-                    loadData();
-                }}
-              >
-                <MaterialCommunityIcons name="refresh" size={16} color="#DBEAFE" />
-              </TouchableOpacity>
-            ) : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <SpeakButton text={ledgerVoiceSummary} label={t('Read Summary')} variant="dark" compact />
+              {isPresident ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Refresh')}
+                  style={styles.refreshMiniBtn}
+                  onPress={() => {
+                      setRefreshing(true);
+                      loadData();
+                  }}
+                >
+                  <MaterialCommunityIcons name="refresh" size={16} color="#DBEAFE" />
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
           <Text style={styles.balanceAmount}>₹{formatLocaleNumber(balanceRs)}</Text>
 
@@ -443,11 +429,16 @@ export default function TransparentLedgerView({
               <Text style={styles.anomalyBannerTitle}>
                 {`${data.anomalyCount} ${t('Unusual Expense(s) Flagged (>30% above 6-month average)')}`}
               </Text>
-              <Text style={styles.anomalyBannerSub}>
-                {data.anomalies?.[0]?.anomalyReason
-                  ? `${data.anomalies[0].category}: ${data.anomalies[0].anomalyReason}`
-                  : t('Review highlighted entries below in the transparent ledger.')}
-              </Text>
+              {data.anomalies?.[0]?.anomalyReason ? (
+                <Text style={styles.anomalyBannerSub}>
+                  {translateIfKnown(`expenseCategory.${data.anomalies[0].category}`, data.anomalies[0].category)}:{' '}
+                  <TranslatedText>{data.anomalies[0].anomalyReason}</TranslatedText>
+                </Text>
+              ) : (
+                <Text style={styles.anomalyBannerSub}>
+                  {t('Review highlighted entries below in the transparent ledger.')}
+                </Text>
+              )}
             </View>
           </View>
         ) : null}
@@ -539,7 +530,7 @@ export default function TransparentLedgerView({
                           {item.entries.map((sub, idx) => (
                             <View key={sub._id} style={[styles.flatBreakdownRow, idx % 2 === 1 && styles.flatBreakdownAlt]}>
                               <View style={{ flex: 1 }}>
-                                <Text style={styles.flatBreakdownName}>{sub.payeeOrPayer}</Text>
+                                <TranslatedText style={styles.flatBreakdownName}>{sub.payeeOrPayer}</TranslatedText>
                                 <Text style={styles.flatBreakdownMeta}>
                                   {sub.entryNumber} • {formatLocaleDate(sub.date, { month: 'short', day: 'numeric' })} • {translateIfKnown(`paymentMode.${sub.paymentMode}`, sub.paymentMode)}
                                 </Text>
@@ -571,7 +562,7 @@ export default function TransparentLedgerView({
                           </View>
                         ) : null}
                       </View>
-                      <Text style={styles.txnDesc}>{entry.description}</Text>
+                      <TranslatedText style={styles.txnDesc}>{entry.description}</TranslatedText>
                     </View>
                     <Text style={[
                         styles.txnAmount,
@@ -585,7 +576,7 @@ export default function TransparentLedgerView({
                     <Text style={styles.txnMeta}>
                       {entry.entryNumber} • {formatLocaleDate(entry.date, { month: 'short', day: 'numeric' })} • {translateIfKnown(`paymentMode.${entry.paymentMode}`, entry.paymentMode)}
                     </Text>
-                    <Text style={styles.txnPayee}>{entry.payeeOrPayer}</Text>
+                    <TranslatedText style={styles.txnPayee}>{entry.payeeOrPayer}</TranslatedText>
                   </View>
 
                   {entry.linkedComplaintNumber ? (
@@ -659,7 +650,7 @@ export default function TransparentLedgerView({
               {queryModalEntry ? (
                 <ScrollView>
                   <Text style={styles.queryEntryName}>
-                    {translateIfKnown(`expenseCategory.${queryModalEntry.category}`, queryModalEntry.category)}: {queryModalEntry.description} (₹
+                    {translateIfKnown(`expenseCategory.${queryModalEntry.category}`, queryModalEntry.category)}: <TranslatedText style={styles.queryEntryName}>{queryModalEntry.description}</TranslatedText> (₹
                     {formatLocaleNumber(queryModalEntry.amountPaise / 100)})
                   </Text>
 
@@ -669,10 +660,10 @@ export default function TransparentLedgerView({
 
                   {existingQueries.map((q) => (
                     <View key={q._id} style={styles.qaCard}>
-                      <Text style={styles.qText}>❓ {q.question}</Text>
+                      <Text style={styles.qText}>❓ <TranslatedText style={styles.qText}>{q.question}</TranslatedText></Text>
                       {q.answer ? (
                         <View style={styles.answerBox}>
-                          <Text style={styles.aText}>{t('🛡️ President Reply:')} {q.answer}</Text>
+                          <Text style={styles.aText}>{t('🛡️ President Reply:')} <TranslatedText style={styles.aText}>{q.answer}</TranslatedText></Text>
                         </View>
                       ) : isPresident ? (
                         <View style={{ marginTop: 8 }}>
@@ -767,7 +758,7 @@ const styles = StyleSheet.create({
         shadowRadius: 10,
         elevation: 3,
     },
-    balanceTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    balanceTopRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     refreshMiniBtn: {
         width: 30,
         height: 30,
@@ -778,9 +769,10 @@ const styles = StyleSheet.create({
     },
     balanceLabel: { fontSize: 12, fontWeight: '700', color: '#93C5FD', letterSpacing: 1 },
     balanceAmount: { fontSize: 36, fontWeight: '900', color: '#FFFFFF', marginTop: 4 },
-    cashFlowRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+    cashFlowRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
     cashFlowBox: {
         flex: 1,
+        minWidth: 130,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
@@ -890,11 +882,11 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    txnHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-    txnCategory: { fontSize: 15, fontWeight: '800', color: '#1E293B' },
+    txnHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+    txnCategory: { fontSize: 15, fontWeight: '800', color: '#1E293B', flexShrink: 1 },
     txnDesc: { fontSize: 12, color: '#64748B', marginTop: 2 },
     txnAmount: { fontSize: 16, fontWeight: '900' },
-    txnMetaRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+    txnMetaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6, marginTop: 8 },
     txnMeta: { fontSize: 11, color: '#94A3B8' },
     txnPayee: { fontSize: 11, fontWeight: '700', color: '#475569' },
     complaintLinkedBox: {
@@ -907,7 +899,7 @@ const styles = StyleSheet.create({
         gap: 4,
     },
     complaintLinkedText: { fontSize: 11, fontWeight: '700', color: '#1E40AF' },
-    txnActionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+    txnActionRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 10 },
     proofBtn: {
         flexDirection: 'row',
         alignItems: 'center',

@@ -52,6 +52,7 @@ exports.confirmReturn = confirmReturn;
 exports.payOvertime = payOvertime;
 exports.renterConfirmReturn = renterConfirmReturn;
 exports.settleBooking = settleBooking;
+exports.downloadBookingReceipt = downloadBookingReceipt;
 const bookingService = __importStar(require("./rental-booking.service"));
 const rental_booking_schema_1 = require("./rental-booking.schema");
 async function previewBooking(req, res) {
@@ -147,4 +148,11 @@ async function renterConfirmReturn(req, res) {
 async function settleBooking(req, res) {
     const booking = await bookingService.settleBooking(req.params.id, req.user.userId, req.user.societyId);
     res.json({ success: true, data: booking });
+}
+async function downloadBookingReceipt(req, res) {
+    const { resolveRequestLang } = require('../../../shared/pdf/pdf-i18n');
+    const { sendPdfResponse } = require('../../../shared/pdf/pdf-builder');
+    const lang = resolveRequestLang(req);
+    const { filename, pdfBuffer } = await bookingService.getBookingReceiptPdf(req.params.id, req.user.userId, req.user.role, req.user.societyId, lang);
+    sendPdfResponse(res, filename, pdfBuffer);
 }

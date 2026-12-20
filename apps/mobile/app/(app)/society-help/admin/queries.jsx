@@ -15,6 +15,7 @@ import { getMaintenanceAccounts, getExpenseQueries, replyExpenseQuery } from '..
 import { useFocusEffect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatLocaleDate, formatLocaleNumber, translateIfKnown } from '../../../../src/i18n';
+import TranslatedText from '../../../../src/components/TranslatedText';
 
 const FILTER_TABS = [
     { key: 'ALL', label: 'All' },
@@ -257,7 +258,7 @@ export default function PresidentQueriesScreen() {
                                         <Text style={styles.entryCat}>
                                             {formatCategoryLabel(entry.category, t)}
                                         </Text>
-                                        <Text style={styles.entryDesc}>{entry.description}</Text>
+                                        <TranslatedText style={styles.entryDesc}>{entry.description}</TranslatedText>
                                     </View>
                                     <View style={styles.amountPill}>
                                         <Text style={styles.entryAmount}>
@@ -280,7 +281,7 @@ export default function PresidentQueriesScreen() {
                                             >
                                                 <View style={styles.qTopRow}>
                                                     <View style={{ flex: 1 }}>
-                                                        <Text style={styles.qText}>{q.question}</Text>
+                                                        <TranslatedText style={styles.qText}>{q.question}</TranslatedText>
                                                         <Text style={styles.qMeta}>
                                                             {`${t('Asked on')} ${formatLocaleDate(q.createdAt)}`}
                                                         </Text>

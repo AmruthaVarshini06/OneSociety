@@ -244,9 +244,9 @@ function RentalItemCard({ item }) {
             )}
           </View>
 
-          <Text numberOfLines={2} style={styles.itemDesc}>
+          <TranslatedText numberOfLines={2} style={styles.itemDesc}>
             {item.description}
-          </Text>
+          </TranslatedText>
 
           <View style={styles.pricingRow}>
             <View style={styles.ratePills}>
@@ -368,7 +368,8 @@ const styles = StyleSheet.create({
     card: {
         flexGrow: 1,
         flexBasis: '48%',
-        minWidth: 290,
+        minWidth: 260,
+        maxWidth: '100%',
         borderRadius: 16,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
@@ -391,7 +392,7 @@ const styles = StyleSheet.create({
         width: '100%',
         height: '100%',
     },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+    cardHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
     itemTitle: { fontWeight: '800', color: '#0F172A' },
     itemCategory: { fontSize: 11, fontWeight: '700', color: '#64748B' },
     aiBadge: {
@@ -402,8 +403,10 @@ const styles = StyleSheet.create({
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 8,
+        maxWidth: '100%',
+        flexShrink: 1,
     },
-    aiBadgeText: { fontSize: 11, fontWeight: '800', color: '#15803D' },
+    aiBadgeText: { fontSize: 11, fontWeight: '800', color: '#15803D', flexShrink: 1 },
     itemDesc: { fontSize: 13, color: '#475569', lineHeight: 19 },
     pricingRow: {
         flexDirection: 'row',
@@ -416,7 +419,7 @@ const styles = StyleSheet.create({
         borderTopWidth: 1,
         borderTopColor: '#F1F5F9',
     },
-    ratePills: { flexDirection: 'row', gap: 6 },
+    ratePills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexShrink: 1 },
     ratePill: {
         backgroundColor: '#F0F9FF',
         borderWidth: 1,
@@ -452,7 +455,9 @@ const styles = StyleSheet.create({
     emptySubtitle: { color: '#64748B', textAlign: 'center' },
     emptyCtaBtn: {
         marginTop: 4,
-        height: 40,
+        minHeight: 40,
+        paddingVertical: 9,
+        paddingHorizontal: 18,
         paddingHorizontal: 18,
         borderRadius: 10,
         backgroundColor: '#16A34A',

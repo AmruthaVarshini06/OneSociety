@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import TranslatedText from '../../../src/components/TranslatedText';
+import { translateIfKnown } from '../../../src/i18n';
 import { getMyRentalItems, toggleItemAvailability, deleteRentalItem } from '../../../src/services/rentals';
 import apiClient from '../../../src/api/client';
 
@@ -141,8 +143,8 @@ export default function MyRentalItemsScreen() {
           renderItem={({ item }) => {
               const statusStyle = getStatusStyle(item.status);
               const photoUri = resolvePhotoUri(item.photos?.[0]);
-              const conditionLabel = (item.condition || 'GOOD').replace(/_/g, ' ');
-              const pickupText = item.pickupLocation || (item.flatId?.number ? `Flat ${item.flatId.number}` : 'Owner Flat');
+              const conditionLabel = translateIfKnown(`rentalCondition.${String(item.condition || 'GOOD').toUpperCase()}`, (item.condition || 'GOOD').replace(/_/g, ' '));
+              const pickupText = item.pickupLocation || (item.flatId?.number ? t('Flat {{flat}}', { flat: item.flatId.number }) : t('Owner Flat'));
 
               return (
                 <View style={styles.cardWrap}>
@@ -161,9 +163,9 @@ export default function MyRentalItemsScreen() {
 
                       <View style={styles.infoCol}>
                         <View style={styles.titleRow}>
-                          <Text variant="titleMedium" style={styles.itemTitle} numberOfLines={2}>
+                          <TranslatedText variant="titleMedium" style={styles.itemTitle} numberOfLines={2}>
                             {item.name}
-                          </Text>
+                          </TranslatedText>
                           <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
                             <Text style={[styles.statusBadgeText, { color: statusStyle.text }]}>
                               {t(statusStyle.label)}
@@ -173,7 +175,7 @@ export default function MyRentalItemsScreen() {
 
                         <View style={styles.metaRow}>
                           <View style={styles.catBadge}>
-                            <Text style={styles.catBadgeText}>{item.category}</Text>
+                            <Text style={styles.catBadgeText}>{translateIfKnown(`rentalCategory.${String(item.category || 'GENERAL').toUpperCase()}`, item.category)}</Text>
                           </View>
                           {item.ratingAvg > 0 && (
                             <View style={styles.ratingBadge}>
@@ -186,9 +188,9 @@ export default function MyRentalItemsScreen() {
                         </View>
 
                         {!!item.description && (
-                          <Text style={styles.descText} numberOfLines={2}>
+                          <TranslatedText style={styles.descText} numberOfLines={2}>
                             {item.description}
-                          </Text>
+                          </TranslatedText>
                         )}
                       </View>
                     </View>
@@ -206,7 +208,11 @@ export default function MyRentalItemsScreen() {
                       </View>
                       <View style={styles.specChip}>
                         <MaterialCommunityIcons name="map-marker-outline" size={14} color="#475569"/>
-                        <Text style={styles.specText} numberOfLines={1}>{pickupText}</Text>
+                        {item.pickupLocation ? (
+                          <TranslatedText style={styles.specText}>{item.pickupLocation}</TranslatedText>
+                        ) : (
+                          <Text style={styles.specText}>{pickupText}</Text>
+                        )}
                       </View>
                     </View>
 
@@ -215,7 +221,7 @@ export default function MyRentalItemsScreen() {
                         <MaterialCommunityIcons name="check-decagram" size={16} color="#15803D"/>
                         <Text style={styles.aiNoteText}>
                           <Text style={{ fontWeight: '700' }}>{t('AI Price Check:')} </Text>
-                          {item.aiPriceVerification.reason}
+                          <TranslatedText>{item.aiPriceVerification.reason}</TranslatedText>
                         </Text>
                       </View>
                     )}
@@ -338,7 +344,7 @@ const styles = StyleSheet.create({
         shadowRadius: 10,
         elevation: 3,
     },
-    heroTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+    heroTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
     heroTitle: { color: '#FFFFFF', fontWeight: '800' },
     heroSub: { color: '#DCFCE7', fontSize: 13, marginTop: 4 },
     addBtn: {
@@ -351,9 +357,10 @@ const styles = StyleSheet.create({
         borderRadius: 10,
     },
     addBtnText: { color: '#15803D', fontWeight: '700', fontSize: 13 },
-    statsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+    statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
     statPill: {
         flex: 1,
+        minWidth: 90,
         backgroundColor: 'rgba(255,255,255,0.16)',
         borderRadius: 12,
         paddingVertical: 10,
@@ -373,7 +380,7 @@ const styles = StyleSheet.create({
         shadowRadius: 8,
         elevation: 2,
     },
-    topSection: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
+    topSection: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' },
     imageBox: {
         width: 96,
         height: 96,
@@ -387,12 +394,12 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     itemImage: { width: '100%', height: '100%' },
-    infoCol: { flex: 1 },
-    titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-    itemTitle: { flex: 1, fontWeight: '800', color: '#0F172A' },
+    infoCol: { flex: 1, minWidth: 190 },
+    titleRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+    itemTitle: { flex: 1, minWidth: 140, fontWeight: '800', color: '#0F172A' },
     statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
     statusBadgeText: { fontSize: 11, fontWeight: '700' },
-    metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+    metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6 },
     catBadge: {
         backgroundColor: '#F1F5F9',
         paddingHorizontal: 8,
@@ -423,7 +430,7 @@ const styles = StyleSheet.create({
         paddingVertical: 5,
         borderRadius: 8,
     },
-    specText: { fontSize: 12, fontWeight: '600', color: '#334155', maxWidth: 180 },
+    specText: { fontSize: 12, fontWeight: '600', color: '#334155', flexShrink: 1 },
     aiNote: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -436,30 +443,34 @@ const styles = StyleSheet.create({
         marginTop: 12,
     },
     aiNoteText: { flex: 1, fontSize: 12, color: '#166534', lineHeight: 17 },
-    ratesGrid: { flexDirection: 'row', gap: 10, marginTop: 12 },
+    ratesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
     rateTile: {
         flex: 1,
+        minWidth: 88,
         backgroundColor: '#F8FAFC',
         borderWidth: 1,
         borderColor: '#E2E8F0',
         borderRadius: 10,
         paddingVertical: 8,
+        paddingHorizontal: 6,
         alignItems: 'center',
     },
     depositTile: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
     rateValue: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-    rateLabel: { fontSize: 11, color: '#64748B', marginTop: 2 },
+    rateLabel: { fontSize: 11, color: '#64748B', marginTop: 2, textAlign: 'center' },
     toggleRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
         alignItems: 'center',
+        gap: 8,
         marginTop: 12,
         paddingTop: 12,
         borderTopWidth: 1,
         borderTopColor: '#F1F5F9',
     },
-    toggleLabelWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    toggleLabel: { fontSize: 13, fontWeight: '600', color: '#1E293B' },
+    toggleLabelWrap: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+    toggleLabel: { fontSize: 13, fontWeight: '600', color: '#1E293B', flexShrink: 1 },
     escalateBtn: {
         flexDirection: 'row',
         alignItems: 'center',
